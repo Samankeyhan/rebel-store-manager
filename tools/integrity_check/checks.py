@@ -15,9 +15,10 @@ from fractions import Fraction
 from typing import Callable
 
 from db import jalali
-from db.costing import exact_quantity, per_unit_cost, recipe_batch_total
+from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_half_even
 from db.distributions import compute_share_amounts, get_profit_distribution
 from db.name_keys import find_name_collisions
+from db.order_lots import LOT_REASONS, replay
 from db.orders import REVENUE_ELIGIBLE_STATUSES, get_order, list_orders
 from db.payment_methods import compute_expected_settlement_date, compute_fee, get_payment_method
 from db.purchases import list_purchases
@@ -532,8 +533,10 @@ def check_voided_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
             result.fails.append(Row("orders", order["id"], "stock_committed", order["stock_committed"], 1))
         net = defaultdict(Fraction)
         moved_abs = defaultdict(Fraction)
+        # An order-linked ADJUSTMENT is the stock side of an edit on a counted item (section 20), not order stock.
         for row in conn.execute(
-            "SELECT item_type, item_id, quantity_change FROM stock_movements WHERE reference_order_id = ?",
+            "SELECT item_type, item_id, quantity_change FROM stock_movements "
+            "WHERE reference_order_id = ? AND reason <> 'ADJUSTMENT'",
             (order["id"],),
         ):
             net[(row["item_type"], row["item_id"])] += _exact(row["quantity_change"])
@@ -738,6 +741,62 @@ def check_cancelled_purchases(conn: sqlite3.Connection, schema: int) -> CheckRes
 # ------------------------------------------------------------------ registry
 
 
+# ------------------------------------------------------------------ l. order lots and edits
+
+
+def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 20 (lots and edits): per order, replaying its SALE / PACKAGING / PRODUCTION_CONSUMPTION movements
+    (`order_lots.replay`) never closes more than was open; every ADJUSTMENT that names an order was written by
+    `edit_order` (the stock side of an edit on a counted item); and a PENDING / PAID / COMPLETED order holds no open
+    PACKAGING lot without a kit, and with a kit its packaging_cost equals Σ quantity × frozen cost of its open PACKAGING
+    lots, rounded once (when every open lot has a frozen cost; older lots have none and are not compared)."""
+    result = CheckResult("l", "Order lots and edits")
+    placeholders = ", ".join("?" for _ in LOT_REASONS)
+    by_order = defaultdict(list)
+    for row in conn.execute(
+        f"SELECT id, item_type, item_id, quantity_change, reason, unit_cost_at_time, reference_order_id "
+        f"FROM stock_movements WHERE reference_order_id IS NOT NULL AND reason IN ({placeholders}) ORDER BY id",
+        LOT_REASONS,
+    ):
+        by_order[row["reference_order_id"]].append(row)
+    orders = {row["id"]: row for row in conn.execute(
+        "SELECT id, status, stock_committed, packaging_kit_id, packaging_cost FROM orders")}
+    compared = 0
+    for order_id, rows in sorted(by_order.items()):
+        lots, excess = replay(rows)
+        for (item_type, item_id, reason), quantity in sorted(excess.items()):
+            result.fails.append(Row("stock_movements", f"order {order_id}", f"{reason} {item_type.lower()} {item_id}",
+                                    quantity, 0, quantity, "given back more than the order holds out"))
+        order = orders.get(order_id)
+        if order is None or order["status"] not in REVENUE_ELIGIBLE_STATUSES or not order["stock_committed"]:
+            continue
+        packaging = [lot for (_, _, reason), bucket in lots.items() if reason == "PACKAGING" for lot in bucket]
+        if order["packaging_kit_id"] is None:
+            if packaging:
+                result.fails.append(Row("orders", order_id, "packaging_kit_id", None, "a kit",
+                                        note="open PACKAGING lots on an order with no kit"))
+            continue
+        if packaging and all(lot["cost"] is not None for lot in packaging):
+            compared += 1
+            expected = round_half_even(sum((lot["quantity"] * lot["cost"] for lot in packaging), Fraction(0)))
+            if order["packaging_cost"] != expected:
+                result.fails.append(_money_row("orders", order_id, "packaging_cost", order["packaging_cost"], expected,
+                                               "Σ quantity × frozen cost of the open PACKAGING lots"))
+    adjustments = conn.execute(
+        "SELECT m.id, m.reference_order_id, "
+        "(SELECT a.operation FROM audit_log a WHERE a.entity_type = 'stock_movements' "
+        " AND a.entity_id = CAST(m.id AS TEXT) AND a.action = 'INSERT') AS operation "
+        "FROM stock_movements m WHERE m.reason = 'ADJUSTMENT' AND m.reference_order_id IS NOT NULL ORDER BY m.id"
+    ).fetchall()
+    for row in adjustments:
+        if row["operation"] != "edit_order":
+            result.fails.append(Row("stock_movements", row["id"], "audit operation", row["operation"], "edit_order",
+                                    note=f"an ADJUSTMENT naming order {row['reference_order_id']}"))
+    result.summary = (f"{len(by_order)} orders replayed, {compared} packaging costs compared, "
+                      f"{len(adjustments)} order-linked adjustments")
+    return result
+
+
 @dataclass(frozen=True)
 class Check:
     key: str
@@ -762,6 +821,7 @@ CHECKS = [
     Check("i", "Voided orders and corrections", 14, check_voided_orders, "VOIDED exists from migration 014"),
     Check("j", "Supplier payables", 16, check_supplier_payables, "supplier payments are per purchase invoice from migration 016"),
     Check("k", "Cancelled and corrected purchases", 16, check_cancelled_purchases, "purchase invoices exist from migration 016"),
+    Check("l", "Order lots and edits", 14, check_order_lots, "frozen costs on order movements and VOIDED exist from migration 014"),
 ]
 
 

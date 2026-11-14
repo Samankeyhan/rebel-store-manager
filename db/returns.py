@@ -1,4 +1,4 @@
-"""Cancels/refunds an order (CANCELLED/REFUNDED), restores product stock, records RETURN stock movements."""
+"""Cancels/refunds an order (CANCELLED/REFUNDED), restores stock, records RETURN stock movements. A cancel returns the order's open lots (order_lots) and is refused with STOCKTAKE_AFTER_SALE when a stocktake after the sale point counted an item still out (accounting-rules section 20)."""
 
 import sqlite3
 
@@ -6,6 +6,8 @@ from db.audit import audited
 from db.connection import transaction
 from db.costing import blend_unit_cost, exact_quantity
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
+from db.order_lots import open_movements
+from db.order_voids import refuse_stocktake_after
 from db.orders import _fetch_order_items, replaced_by_order_id as _replaced_by
 from db.products import get_product
 
@@ -128,6 +130,10 @@ def process_return(
                             ),
                         )
             else:
+                # A stocktake after the sale already counted an item still out: putting it back would count it twice
+                # (accounting-rules section 20, the same rule as a void).
+                refuse_stocktake_after(conn, order)
+                open_lot_rows = open_movements(conn, order_id)
                 # CANCELLED: restore exactly what this order's commit actually
                 # deducted from finished stock, by reversing its own SALE
                 # movements — not the raw line quantity, since a made-to-order
@@ -140,6 +146,7 @@ def process_return(
                     FROM stock_movements
                     WHERE reason = 'SALE' AND reference_order_id = ?
                     GROUP BY item_id
+                    HAVING SUM(-quantity_change) > 0
                     """,
                     (order_id,),
                 ).fetchall()
@@ -170,14 +177,8 @@ def process_return(
                 # Restore exactly what this order's commit actually deducted, by
                 # reversing its own PACKAGING movements — not by re-reading the
                 # kit's current items, which may have changed since commit.
-                packaging_movements = conn.execute(
-                    """
-                    SELECT item_id, quantity_change
-                    FROM stock_movements
-                    WHERE reason = 'PACKAGING' AND reference_order_id = ?
-                    """,
-                    (order_id,),
-                ).fetchall()
+                # Only the open lots: an edit may have given part back already (order_lots).
+                packaging_movements = [m for m in open_lot_rows if m["reason"] == "PACKAGING"]
                 for movement in packaging_movements:
                     restored_quantity = abs(movement["quantity_change"])
                     conn.execute(
@@ -205,14 +206,7 @@ def process_return(
 
                 # Restore materials consumed manufacturing made-to-order lines,
                 # by reversing this order's own PRODUCTION_CONSUMPTION movements.
-                production_movements = conn.execute(
-                    """
-                    SELECT item_id, quantity_change
-                    FROM stock_movements
-                    WHERE reason = 'PRODUCTION_CONSUMPTION' AND reference_order_id = ?
-                    """,
-                    (order_id,),
-                ).fetchall()
+                production_movements = [m for m in open_lot_rows if m["reason"] == "PRODUCTION_CONSUMPTION"]
                 for movement in production_movements:
                     restored_quantity = abs(movement["quantity_change"])
                     conn.execute(

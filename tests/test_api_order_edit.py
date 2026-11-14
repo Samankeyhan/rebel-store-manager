@@ -82,7 +82,7 @@ def test_a_refusal_is_a_409_envelope_with_its_details_model(client, order):
 
 @pytest.mark.parametrize("body", [
     {}, {"shipping_charge": 1.5}, {"shipping_charge": "10"}, {"shipping_charge": True}, {"postage_cost": -1},
-    {"order_date": "10/11/2026"}, {"payment_method_id": "1"}, {"packaging_kit_id": None}, {"items": []},
+    {"order_date": "10/11/2026"}, {"payment_method_id": "1"}, {"channel": "WEBSITE"}, {"items": []},
     {"payment_method_id": None}, {"paid_date": None}, {"transaction_fee": 5},
 ])
 def test_bad_bodies_are_422_envelopes_and_write_nothing(client, order, body):
@@ -102,3 +102,63 @@ def test_a_future_date_is_422_date_in_future(client, order):
 def test_an_unknown_order_is_404(client):
     assert client.patch("/orders/999", json={"notes": "x"}).status_code == 404
     assert client.post("/orders/999/edit-preview", json={"notes": "x"}).status_code == 404
+
+
+def _kit(client, name="Fictional kit"):
+    material = client.post("/materials", json={"name": f"{name} box", "type": "STOCK", "unit_cost": 2_000,
+                                               "initial_stock": 10})
+    assert material.status_code == 201, material.text
+    kit = client.post("/packaging/kits", json={"name": name})
+    assert kit.status_code == 201, kit.text
+    added = client.post(f"/packaging/kits/{kit.json()['id']}/items",
+                        json={"material_id": material.json()["id"], "quantity": 1})
+    assert added.status_code in (200, 201), added.text
+    return kit.json()["id"], material.json()["id"]
+
+
+def test_patch_sets_a_kit_and_the_preview_lists_its_stock(client, order):
+    kit_id, material_id = _kit(client)
+    preview = client.post(f"/orders/{order['id']}/edit-preview", json={"packaging_kit_id": kit_id})
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["figures"]["packaging_cost"] == {"before": 0, "after": 2_000}
+    assert body["stock"] == [{"item_type": "MATERIAL", "item_id": material_id, "name": "Fictional kit box",
+                              "unit": "piece", "out": 1.0, "returned": 0.0, "unit_cost_before": 2_000,
+                              "unit_cost_after": 2_000, "counted_on": None}]
+    response = client.patch(f"/orders/{order['id']}", json={"packaging_kit_id": kit_id})
+    assert response.status_code == 200, response.text
+    assert response.json()["order"]["packaging_kit_id"] == kit_id
+    assert response.json()["order"]["packaging_cost"] == 2_000
+    cleared = client.patch(f"/orders/{order['id']}", json={"packaging_kit_id": None})
+    assert cleared.json()["order"]["packaging_kit_id"] is None and cleared.json()["order"]["packaging_cost"] == 0
+
+
+def test_patch_changes_a_line_price_and_the_preview_lists_the_line(client, order):
+    item = client.get(f"/orders/{order['id']}").json()["items"][0]
+    line = {"product_id": item["product_id"], "quantity": 1, "unit_price": 25_000, "discount_amount": 1_000}
+    preview = client.post(f"/orders/{order['id']}/edit-preview", json={"items": [line]}).json()
+    assert preview["lines"][0]["after"] == {"quantity": 1, "list_unit_price": 25_000, "discount_amount": 1_000,
+                                            "unit_cost_at_time": 9_000}
+    response = client.patch(f"/orders/{order['id']}", json={"items": [line]})
+    assert response.status_code == 200, response.text
+    assert response.json()["customer_total"] == 24_000
+
+
+@pytest.mark.parametrize("line", [
+    {"quantity": 1, "unit_price": 1.5}, {"quantity": 0, "unit_price": 1}, {"quantity": 1, "unit_price": 1, "x": 1},
+])
+def test_a_bad_line_is_a_422(client, order, line):
+    item = client.get(f"/orders/{order['id']}").json()["items"][0]
+    response = client.patch(f"/orders/{order['id']}", json={"items": [{"product_id": item["product_id"], **line}]})
+    assert response.status_code == 422
+    _error(response)
+
+
+def test_two_lines_of_one_product_are_a_422_with_its_details_model(client, order):
+    item = client.get(f"/orders/{order['id']}").json()["items"][0]
+    line = {"product_id": item["product_id"], "quantity": 1, "unit_price": 30_000}
+    response = client.patch(f"/orders/{order['id']}", json={"items": [line, line]})
+    assert response.status_code == 422
+    error = _error(response)
+    assert (error["code"], error["field"]) == ("ORDER_DUPLICATE_ITEM", "items.1.product_id")
+    assert error["details"] == {"index": 1, "product_id": item["product_id"]}

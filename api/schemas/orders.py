@@ -268,12 +268,29 @@ class VoidPreviewOut(BaseModel):
     order_jalali_month: int
 
 
-class OrderEdit(BaseModel):
-    """A light edit (accounting-rules section 20, "Light edit"): only the fields sent change; omitted = unchanged.
-    Days are local "YYYY-MM-DD"; order_date keeps the order's local time of day. payment_method_id and paid_date
-    cannot be cleared; transaction_fee only with payment_method_id or shipping_charge (omitted = recomputed)."""
+class OrderEditItem(BaseModel):
+    """One line of an edit: the stored products and quantities, with the unit price and discount to keep."""
 
     model_config = ConfigDict(extra="forbid")
+
+    product_id: StrictInt
+    quantity: WholeQuantity
+    unit_price: Money
+    discount_amount: Money = 0
+    discount_reason: str | None = None
+
+
+class OrderEdit(BaseModel):
+    """An edit in place (accounting-rules section 20, "Light edit" and "Edit: lines and kit"): only the fields sent
+    change; omitted = unchanged. Days are local "YYYY-MM-DD"; order_date keeps the order's local time of day.
+    payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge or
+    items (omitted = recomputed). `items` is the full list of lines (same products and quantities: price and discount
+    only); `packaging_kit_id` null = no kit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[OrderEditItem] | None = None
+    packaging_kit_id: StrictInt | None = None
 
     order_date: DateStr | None = None
     payment_method_id: StrictInt | None = None
@@ -292,7 +309,7 @@ class OrderEditBlockerOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: str
-    details: dict[str, str | int | list[str] | None]
+    details: dict[str, str | int | float | list[str] | None]
 
 
 class OrderEditChangeOut(BaseModel):
@@ -332,11 +349,50 @@ class OrderEditFiguresOut(BaseModel):
     order_day: FigureDayOut
     customer_total: FigureRialOut
     transaction_fee: FigureRialOut
+    cogs: FigureRialOut
+    packaging_cost: FigureRialOut
     profit: FigureRialOut
     expected_settlement_date: FigureDayOut
     paid_date: FigureDayOut
     # customer_total − fee while the order is pending settlement (None when it is not).
     settlement_amount: FigureRialOrNoneOut
+
+
+class OrderEditLineValueOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quantity: int
+    list_unit_price: Rial
+    discount_amount: Rial
+    unit_cost_at_time: Rial
+
+
+class OrderEditLineOut(BaseModel):
+    """A line whose price or discount changes, before and after."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: int
+    product_name: str
+    before: OrderEditLineValueOut
+    after: OrderEditLineValueOut
+
+
+class OrderEditStockOut(BaseModel):
+    """A material a kit change moves: how much goes out and comes back, its unit cost before and after, and the local
+    day of the stocktake that counted it after the sale (then its stock does not move, only the order's cost)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_type: str
+    item_id: int
+    name: str
+    unit: str | None
+    out: float
+    returned: float
+    unit_cost_before: Rial | None
+    unit_cost_after: Rial | None
+    counted_on: str | None
 
 
 class OrderEditPreviewOut(BaseModel):
@@ -349,4 +405,6 @@ class OrderEditPreviewOut(BaseModel):
     status: str
     changes: list[OrderEditChangeOut]
     figures: OrderEditFiguresOut
+    lines: list[OrderEditLineOut]
+    stock: list[OrderEditStockOut]
     blockers: list[OrderEditBlockerOut]

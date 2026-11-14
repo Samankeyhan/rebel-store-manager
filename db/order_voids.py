@@ -1,7 +1,7 @@
 """Voiding a sale entered by mistake (status VOIDED), docs/accounting-rules.md section 20. Not a customer return: `returns.process_return` stays for those.
 `plan_void` (read-only) lists what a void would put back and every rule that refuses it; `void_order` applies it in one transaction. The order row and its lines stay; only status, `void_reason` and `voided_at` change.
-Stock comes back by reversing the order's own SALE / PACKAGING / PRODUCTION_CONSUMPTION movements (RETURN movements, `reference_order_id` = the order). Each item's cost takes the returned stock at its frozen cost by weighted average (section 2, `costing.blend_unit_cost_exact`; materials treat 0 as "not entered"); a movement with no frozen cost (orders committed before section 20) comes back at the current cost, which then stays. Nothing is written for payment, fee or settlement: VOIDED is in no status list, so the order leaves every figure.
-Refused (in this order): ORDER_ALREADY_VOIDED, ORDER_HAS_RETURN, ORDER_NOT_COMMITTED, ORDER_ALREADY_SETTLED, PERIOD_ALREADY_DISTRIBUTED (the order's local day is closed), STOCKTAKE_AFTER_SALE (a count recorded after the sale covered an affected item).
+Stock comes back by reversing the order's open lots (`order_lots`: its own SALE / PACKAGING / PRODUCTION_CONSUMPTION movements net of an edit's give-backs) as RETURN movements, `reference_order_id` = the order. Each item's cost takes the returned stock at its frozen cost by weighted average (section 2, `order_lots.cost_after_return`; materials treat 0 as "not entered"); a movement with no frozen cost (orders committed before section 20) comes back at the current cost, which then stays. Nothing is written for payment, fee or settlement: VOIDED is in no status list, so the order leaves every figure.
+Refused (in this order): ORDER_ALREADY_VOIDED, ORDER_HAS_RETURN, ORDER_NOT_COMMITTED, ORDER_ALREADY_SETTLED, PERIOD_ALREADY_DISTRIBUTED (the order's local day is closed), STOCKTAKE_AFTER_SALE (a count recorded after the sale point covered an item the order still holds out).
 `correct_order` voids an order and records the right sale in ONE audit operation and transaction (`orders.record_order`: the day picked, today's costs), then sets the new order's `replaces_order_id`; the new day must not be closed either. Any refusal leaves both as they were."""
 
 import sqlite3
@@ -10,9 +10,10 @@ from fractions import Fraction
 from db import jalali
 from db.audit import audited
 from db.connection import transaction
-from db.costing import blend_unit_cost_exact, exact_quantity
+from db.costing import exact_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.names import stored_form
+from db.order_lots import cost_after_return, open_movements, sale_point
 from db.orders import VOIDED, _fetch_order_items, get_order, record_order, replaced_by_order_id
 from db.payment_methods import PAID_STATUSES
 from db.period_lock import refuse_closed_day
@@ -22,7 +23,6 @@ from db.timeutil import local_day, now_utc
 VOIDABLE_STATUSES = ("PENDING", "PAID", "COMPLETED")
 MAX_REASON_LENGTH = 500
 VOID_NOTE_PREFIX = "ابطال سفارش"
-_RETURNED_REASONS = ("SALE", "PACKAGING", "PRODUCTION_CONSUMPTION")
 
 
 def _order_row(conn: sqlite3.Connection, order_id: int) -> sqlite3.Row:
@@ -32,17 +32,9 @@ def _order_row(conn: sqlite3.Connection, order_id: int) -> sqlite3.Row:
     return order
 
 
-def _movements(conn: sqlite3.Connection, order_id: int) -> list[sqlite3.Row]:
-    placeholders = ", ".join("?" for _ in _RETURNED_REASONS)
-    return conn.execute(
-        f"""
-        SELECT id, item_type, item_id, quantity_change, reason, unit_cost_at_time
-        FROM stock_movements
-        WHERE reference_order_id = ? AND reason IN ({placeholders})
-        ORDER BY id
-        """,
-        (order_id, *_RETURNED_REASONS),
-    ).fetchall()
+def _movements(conn: sqlite3.Connection, order_id: int) -> list[dict]:
+    """The order's open lots as movements: what a void gives back."""
+    return open_movements(conn, order_id)
 
 
 # ----------------------------------------------------------------- the rules
@@ -90,13 +82,13 @@ def _item_name(conn: sqlite3.Connection, item_type: str, item_id: int) -> str:
 
 
 def _refuse_stocktake_after(conn: sqlite3.Connection, order: sqlite3.Row, movements: list[sqlite3.Row]) -> None:
-    """A stocktake ADJUSTMENT recorded after the sale's last movement, on an item the sale moved, already
+    """A stocktake ADJUSTMENT recorded after the sale point, on an item the order still holds out, already
     took that item's stock as the sale left it: returning the stock now would count it twice. A stocktake
     movement is one the audit log labels `apply_stocktake`, or one carrying the stocktake note."""
     if not movements:
         return
     affected = {(m["item_type"], m["item_id"]) for m in movements}
-    row = stocktake_after(conn, max(m["id"] for m in movements), affected)
+    row = stocktake_after(conn, sale_point(conn, order["id"]), affected)
     if row is not None:
         raise ConflictError(
             f"Order #{order['id']}: a stocktake recorded after this sale counted "
@@ -110,6 +102,12 @@ def _refuse_stocktake_after(conn: sqlite3.Connection, order: sqlite3.Row, moveme
                 "stocktake_date": local_day(row["movement_date"], conn).isoformat(),
             },
         )
+
+
+def refuse_stocktake_after(conn: sqlite3.Connection, order: sqlite3.Row) -> None:
+    """STOCKTAKE_AFTER_SALE when a stocktake after the order's sale point counted an item it still holds out (a void
+    and a cancel would put that stock back twice)."""
+    _refuse_stocktake_after(conn, order, _movements(conn, order["id"]))
 
 
 def _checks(conn: sqlite3.Connection, order: sqlite3.Row, movements: list[sqlite3.Row]):
@@ -178,17 +176,9 @@ def _plan_items(conn: sqlite3.Connection, order_id: int, movements: list[sqlite3
         item = conn.execute(f"SELECT {columns} FROM {table} WHERE id = ?", (item_id,)).fetchone()
         cost_before = item["unit_cost"]
         is_material = item_type == "MATERIAL"
-        known = [(exact_quantity(m["quantity"]), m["frozen"]) for m in group["movements"] if m["frozen"] is not None]
-        unknown = sum((exact_quantity(m["quantity"]) for m in group["movements"] if m["frozen"] is None), Fraction(0))
-        cost_after = cost_before
-        if known:
-            qty = sum((q for q, _ in known), Fraction(0))
-            value = sum((q * c for q, c in known), Fraction(0))
-            cost_known = cost_before is not None and not (is_material and cost_before == 0)
-            if unknown and cost_known:
-                qty += unknown  # comes back at today's cost
-                value += unknown * cost_before
-            cost_after = blend_unit_cost_exact(item["current_stock"], cost_before, qty, value, zero_is_unknown=is_material)
+        lots = [(exact_quantity(m["quantity"]), m["frozen"]) for m in group["movements"]]
+        unknown = any(frozen is None for _, frozen in lots)
+        cost_after = cost_after_return(item["current_stock"], cost_before, lots, is_material)
         total = sum((q for q in group["reasons"].values()), Fraction(0))
         row = {
             "item_id": item_id,

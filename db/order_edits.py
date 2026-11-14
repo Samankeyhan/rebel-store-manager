@@ -1,11 +1,19 @@
-"""Light order edit («ویرایش سفارش», docs/accounting-rules.md section 20, "Light edit"): a few fields of an order
-change in place, without a void and a new sale. Items, quantities, prices, discounts and the packaging kit are never
-edited here; they stay with `order_voids.correct_order`. No stock movement, item cost or settlement row is written.
+"""Order edit in place («ویرایش سفارش», docs/accounting-rules.md section 20, "Light edit" and "Edit: lines and kit"):
+fields of an order change without a void and a new sale, and the invoice number stays. Quantities and the set of lines
+are not edited here yet (they stay with `order_voids.correct_order`); no settlement row is written.
 
 Fields (`EDITABLE_FIELDS`):
+- items (money): the full list of lines as {product_id, quantity, unit_price, discount_amount, discount_reason}, the
+  same products and quantities as stored (one line per product, ORDER_DUPLICATE_ITEM); only the unit price, the line
+  discount and its reason change. list_price = quantity × unit_price; revenue, customer_total and the fee (recomputed
+  unless transaction_fee is given) follow; unit_cost_at_time and stock never change.
+- packaging_kit_id (money): a kit id or None. The order's open PACKAGING lots come back and the new kit is taken
+  (`order_edit_stock`: stock, costs, counted materials, packaging_cost); refused with INSUFFICIENT_STOCK when a
+  material is short, PACKAGING_KIT_INACTIVE / PACKAGING_KIT_NOT_FOUND for the kit.
 - money/date: order_date (a local day; the stored local time of day is kept), payment_method_id (active, never None),
-  transaction_fee (only with payment_method_id or shipping_charge: keeps a hand fee), paid_date, shipping_charge,
-  postage_cost. A method or shipping change recomputes the fee from the method's current rule unless
+  transaction_fee (only with payment_method_id, shipping_charge or items: keeps a hand fee), paid_date,
+  shipping_charge, postage_cost. A method, shipping or line price change recomputes the fee from the method's current
+  rule unless
   transaction_fee is given; a method or paid_date change on a paid order recomputes expected_settlement_date and
   the paid Jalali month (`orders._paid_fields`). A paid order with no paid_date (a legacy order) that gets a
   method takes the local day of its order_date, as `record_order` does.
@@ -19,6 +27,7 @@ Refused (conflicts, in this order; `plan_order_edit` lists them all as `blockers
 - ORDER_ALREADY_SETTLED: a money/date field of a settled order, except postage_cost (it is not in the settlement).
 - PERIOD_ALREADY_DISTRIBUTED: a money/date field when the order's old or new local day is closed (section 11).
 - MONTH_ALREADY_SETTLED: a new paid day or method lands in a month its DAY_OF_NEXT_MONTH method already settled.
+- INSUFFICIENT_STOCK: a new kit needs more of a material than there is (counted materials do not move, so never).
 Input errors (an unknown field, a wrong type, a negative amount, DATE_IN_FUTURE, PAYMENT_METHOD_REQUIRED,
 PAYMENT_METHOD_INACTIVE) are raised at once, by the preview too. A value equal to the stored one is no change.
 `edit_order` is one audited operation (one op_id; the triggers log each changed column before and after)."""
@@ -28,8 +37,9 @@ from datetime import date
 
 from db.audit import audited
 from db.connection import transaction
-from db.costing import check_money
+from db.costing import check_money, check_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from db.order_edit_stock import apply_kit_change, plan_kit_change
 from db.orders import (
     REVENUE_ELIGIBLE_STATUSES,
     VOIDED,
@@ -37,8 +47,10 @@ from db.orders import (
     _fetch_order_items,
     _paid_fields,
     _parse_paid_date,
+    _resolve_packaging_kit_id,
     compute_order_profit,
     compute_order_revenue,
+    list_unit_price,
     replaced_by_order_id,
 )
 from db.payment_methods import PAID_STATUSES, compute_fee, get_payment_method
@@ -48,16 +60,22 @@ from db.timeutil import local_day, move_to_local_day, parse_calendar_date, refus
 TEXT_FIELDS = ("payment_reference", "customer_name", "notes")
 MONEY_DATE_FIELDS = (
     "order_date", "payment_method_id", "transaction_fee", "paid_date", "shipping_charge", "postage_cost",
+    "items", "packaging_kit_id",
 )
 EDITABLE_FIELDS = (
     "order_date", "payment_method_id", "transaction_fee", "payment_reference", "paid_date",
-    "shipping_charge", "postage_cost", "customer_name", "notes",
+    "shipping_charge", "postage_cost", "customer_name", "notes", "items", "packaging_kit_id",
 )
+# The fields whose change recomputes the fee (and so may come with a hand transaction_fee).
+_FEE_FIELDS = ("payment_method_id", "shipping_charge", "items")
 # Money/date fields a settled order may still change: they are not part of the settlement.
 SETTLED_EDITABLE = ("postage_cost",)
 MAX_TEXT_LENGTH = 500
 # A changed column -> the field it is reported under.
-_COLUMN_FIELD = {"expected_settlement_date": "paid_date", "paid_jalali_year": "paid_date", "paid_jalali_month": "paid_date"}
+_COLUMN_FIELD = {
+    "expected_settlement_date": "paid_date", "paid_jalali_year": "paid_date", "paid_jalali_month": "paid_date",
+    "packaging_cost": "packaging_kit_id",
+}
 
 
 def _order_row(conn: sqlite3.Connection, order_id: int) -> sqlite3.Row:
@@ -112,13 +130,17 @@ def _clean(conn: sqlite3.Connection, changes: dict) -> dict:
         raise ValidationError(f"Cannot edit: {', '.join(unknown)}", field=unknown[0])
     if not changes:
         raise ValidationError("Nothing to edit", field="order")
-    if "transaction_fee" in changes and not {"payment_method_id", "shipping_charge"} & changes.keys():
+    if "transaction_fee" in changes and not set(_FEE_FIELDS) & changes.keys():
         raise ValidationError(
-            "transaction_fee is only edited with payment_method_id or shipping_charge", field="transaction_fee"
+            "transaction_fee is only edited with payment_method_id, shipping_charge or items", field="transaction_fee"
         )
     clean: dict = {}
     for key, value in changes.items():
-        if key in TEXT_FIELDS:
+        if key == "items":
+            clean[key] = _clean_items(value)
+        elif key == "packaging_kit_id":
+            clean[key] = None if value is None else _int(value, key)
+        elif key in TEXT_FIELDS:
             clean[key] = _text(value, key)
         elif key in ("shipping_charge", "postage_cost", "transaction_fee"):
             clean[key] = _amount(value, key)
@@ -135,6 +157,88 @@ def _clean(conn: sqlite3.Connection, changes: dict) -> dict:
                 )
             clean[key] = _int(value, key)
     return clean
+
+
+def _clean_items(value) -> list[dict]:
+    """The lines as sent, each checked (field items.N.<name>); one line per product."""
+    if not isinstance(value, (list, tuple)) or not value:
+        raise ValidationError("An order must have at least one item", field="items")
+    lines, seen = [], {}
+    for index, line in enumerate(value):
+        if not isinstance(line, dict):
+            raise ValidationError("Each item must be an object", field=f"items.{index}")
+        unknown = [key for key in line if key not in ("product_id", "quantity", "unit_price", "discount_amount", "discount_reason")]
+        if unknown:
+            raise ValidationError(f"Cannot edit: {', '.join(unknown)}", field=f"items.{index}.{unknown[0]}")
+        product_id = _int(line.get("product_id"), f"items.{index}.product_id")
+        if product_id in seen:
+            raise ValidationError(
+                f"Product {product_id} is on two lines; an order has one line per product",
+                field=f"items.{index}.product_id",
+                code=ErrorCode.ORDER_DUPLICATE_ITEM,
+                details={"index": index, "product_id": product_id},
+            )
+        seen[product_id] = index
+        quantity = line.get("quantity")
+        check_quantity(quantity, f"items.{index}.quantity", whole=True)
+        unit_price = _amount(line.get("unit_price"), f"items.{index}.unit_price")
+        discount = _amount(line.get("discount_amount", 0), f"items.{index}.discount_amount")
+        list_price = check_money(quantity * unit_price, f"items.{index}.unit_price")
+        if discount > list_price:
+            raise ValidationError(
+                f"Item {index}: discount_amount ({discount}) cannot exceed line total ({list_price})",
+                field=f"items.{index}.discount_amount",
+            )
+        lines.append({
+            "index": index, "product_id": product_id, "quantity": quantity, "list_price": list_price,
+            "discount_amount": discount, "discount_reason": _text(line.get("discount_reason"), f"items.{index}.discount_reason"),
+        })
+    return lines
+
+
+def _plan_items(conn: sqlite3.Connection, order: sqlite3.Row, lines: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(the order's lines after the edit, the stored rows to update) for a price/discount edit. The products and their
+    quantities must be the ones stored: lines are not added, removed or resized here."""
+    stored = [dict(row) for row in _fetch_order_items(conn, order["id"])]
+    by_product: dict[int, dict] = {}
+    for row in stored:
+        if row["product_id"] in by_product:
+            raise ValidationError(
+                "This order has two lines of one product; its lines cannot be edited here", field="items"
+            )
+        by_product[row["product_id"]] = row
+    if {line["product_id"] for line in lines} != set(by_product):
+        raise ValidationError("Lines cannot be added or removed here", field="items")
+    after, updates = [], []
+    for line in lines:
+        row = by_product[line["product_id"]]
+        if line["quantity"] != row["quantity"]:
+            raise ValidationError(
+                "Quantities cannot be changed here", field=f"items.{line['index']}.quantity"
+            )
+        new = {**row, "list_price": line["list_price"], "discount_amount": line["discount_amount"],
+               "discount_reason": line["discount_reason"]}
+        old_reason = (row["discount_reason"] or "").strip() or None
+        if (new["list_price"], new["discount_amount"], new["discount_reason"]) != (row["list_price"], row["discount_amount"], old_reason):
+            # The legacy display value, as record_order stores it (section 7).
+            new["unit_price"] = (new["list_price"] - new["discount_amount"]) // new["quantity"]
+            updates.append({"before": row, "after": new})
+        after.append(new)
+    after.sort(key=lambda r: r["id"])
+    return after, updates
+
+
+def _line_view(row: dict) -> dict:
+    return {
+        "quantity": row["quantity"],
+        "list_unit_price": list_unit_price(row),
+        "discount_amount": row["discount_amount"],
+        "unit_cost_at_time": row["unit_cost_at_time"],
+    }
+
+
+def _cogs(items) -> int:
+    return sum(item["unit_cost_at_time"] * item["quantity"] for item in items)
 
 
 # ----------------------------------------------------------------- the plan
@@ -169,12 +273,26 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
         columns["payment_method_id"] = method["id"]
 
     items = _fetch_order_items(conn, order["id"])
+    new_items, item_updates = list(items), []
+    if "items" in clean:
+        new_items, item_updates = _plan_items(conn, order, clean["items"])
+
+    kit_plan = None
+    if "packaging_kit_id" in clean and clean["packaging_kit_id"] != order["packaging_kit_id"]:
+        kit_id = clean["packaging_kit_id"]
+        if kit_id is not None:
+            _resolve_packaging_kit_id(conn, {}, kit_id)  # PACKAGING_KIT_NOT_FOUND / PACKAGING_KIT_INACTIVE
+        kit_plan = plan_kit_change(conn, order, kit_id)
+        columns["packaging_kit_id"] = kit_id
+        if kit_plan["packaging_cost"] != order["packaging_cost"]:
+            columns["packaging_cost"] = kit_plan["packaging_cost"]
+
     after = {**dict(order), **columns}
-    customer_total = compute_order_revenue(after, items)
+    customer_total = compute_order_revenue(after, new_items)
     check_money(customer_total, "shipping_charge")
     if "transaction_fee" in clean:
         fee = clean["transaction_fee"]
-    elif ("payment_method_id" in columns or "shipping_charge" in columns) and method is not None:
+    elif ("payment_method_id" in columns or "shipping_charge" in columns or item_updates) and method is not None:
         fee = compute_fee(customer_total, method)
     else:
         fee = order["transaction_fee"]
@@ -196,8 +314,10 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
     after = {**dict(order), **columns}
     requested = set(clean)
     changed = {_COLUMN_FIELD.get(column, column) for column in columns}
+    if item_updates:
+        changed.add("items")
     money_date = [key for key in MONEY_DATE_FIELDS if key in changed]
-    checks = _checks(conn, order, money_date, requested, old_day, new_day, method, paid_day)
+    checks = _checks(conn, order, money_date, requested, old_day, new_day, method, paid_day, kit_plan)
 
     def _figure(before, value):
         return {"before": before, "after": value}
@@ -219,7 +339,9 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
             "order_day": _figure(old_day.isoformat(), new_day.isoformat()),
             "customer_total": _figure(compute_order_revenue(order, items), customer_total),
             "transaction_fee": _figure(order["transaction_fee"], fee),
-            "profit": _figure(compute_order_profit(order, items), compute_order_profit(after, items)),
+            "cogs": _figure(_cogs(items), _cogs(new_items)),
+            "packaging_cost": _figure(order["packaging_cost"], after["packaging_cost"]),
+            "profit": _figure(compute_order_profit(order, items), compute_order_profit(after, new_items)),
             "expected_settlement_date": _figure(order["expected_settlement_date"], after["expected_settlement_date"]
             ),
             "paid_date": _figure(order["paid_date"], after["paid_date"]),
@@ -227,8 +349,18 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
                 _settlement_amount(after, customer_total),
             ),
         },
+        "lines": [
+            {
+                "product_id": u["before"]["product_id"],
+                "product_name": u["before"]["product_name"],
+                "before": _line_view(u["before"]),
+                "after": _line_view(u["after"]),
+            }
+            for u in item_updates
+        ],
+        "stock": kit_plan["rows"] if kit_plan else [],
     }
-    return columns, preview, checks
+    return columns, preview, checks, {"items": item_updates, "kit": kit_plan}
 
 
 def _settlement_amount(order, customer_total: int) -> int | None:
@@ -238,7 +370,7 @@ def _settlement_amount(order, customer_total: int) -> int | None:
     return customer_total - order["transaction_fee"]
 
 
-def _checks(conn, order, money_date: list, requested: set, old_day: date, new_day: date, method, paid_day):
+def _checks(conn, order, money_date: list, requested: set, old_day: date, new_day: date, method, paid_day, kit_plan=None):
     """The refusal rules, in the order they are reported."""
     def voided():
         if order["status"] == VOIDED:
@@ -287,7 +419,11 @@ def _checks(conn, order, money_date: list, requested: set, old_day: date, new_da
         if paid_day is not None:
             _check_month_open(conn, method, paid_day)
 
-    return (voided, status, not_paid, settled, closed, month)
+    def stock():
+        if kit_plan is not None and kit_plan["shortage"] is not None:
+            raise kit_plan["shortage"]
+
+    return (voided, status, not_paid, settled, closed, month, stock)
 
 
 def _blocker(check) -> dict | None:
@@ -304,7 +440,7 @@ def plan_order_edit(conn: sqlite3.Connection, order_id: int, changes: dict) -> d
     amount pending settlement, before and after) and every rule that refuses it now (`blockers`, empty when it may be
     saved). Input errors raise, as the edit would."""
     order = _order_row(conn, order_id)
-    _, preview, checks = _plan(conn, order, changes)
+    _, preview, checks, _ = _plan(conn, order, changes)
     preview["blockers"] = [b for b in (_blocker(check) for check in checks) if b is not None]
     return preview
 
@@ -315,9 +451,17 @@ def edit_order(conn: sqlite3.Connection, order_id: int, **changes) -> None:
     values all equal the stored ones writes nothing."""
     with transaction(conn):
         order = _order_row(conn, order_id)
-        columns, _, checks = _plan(conn, order, changes)
+        columns, _, checks, extra = _plan(conn, order, changes)
         for check in checks:
             check()
+        for update in extra["items"]:
+            new = update["after"]
+            conn.execute(
+                "UPDATE order_items SET list_price = ?, discount_amount = ?, discount_reason = ?, unit_price = ? WHERE id = ?",
+                (new["list_price"], new["discount_amount"], new["discount_reason"], new["unit_price"], new["id"]),
+            )
+        if extra["kit"] is not None:
+            apply_kit_change(conn, order, extra["kit"])
         if columns:
             assignments = ", ".join(f"{name} = ?" for name in columns)
             conn.execute(f"UPDATE orders SET {assignments} WHERE id = ?", [*columns.values(), order_id])

@@ -138,3 +138,20 @@ def test_every_page_of_the_real_export_is_served():
 def test_frontend_out_is_not_committed():
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
     assert "frontend/out/" in ignored
+
+
+def test_pages_and_payloads_are_revalidated_and_hashed_assets_cached_for_good(tmp_path):
+    """After a rebuild a browser must not keep an old screen: pages and .txt payloads say no-cache (a 304 when
+    unchanged), the content-hashed /_next/static/ files are immutable."""
+    folder = fake_export(tmp_path / "out")
+    (folder / "orders" / "index.txt").write_text("payload", encoding="utf-8")
+    with TestClient(create_app(folder)) as client:
+        for path in ("/", "/orders/", "/orders/index.txt"):
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert response.headers["cache-control"] == "no-cache", path
+            again = client.get(path, headers={"if-none-match": response.headers["etag"]})
+            assert again.status_code == 304 and again.headers["cache-control"] == "no-cache", path
+        asset = client.get("/_next/static/app.js")
+        assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert "cache-control" not in client.get("/api/health").headers

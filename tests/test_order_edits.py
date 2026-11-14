@@ -438,7 +438,7 @@ def test_a_closed_day_refuses_postage_but_takes_text(test_db, shop):
     assert _row(test_db, order_id)["customer_name"] == "Fine"
 
 
-@pytest.mark.parametrize("changes", [{}, {"items": []}, {"packaging_kit_id": None}, {"status": "PAID"}])
+@pytest.mark.parametrize("changes", [{}, {"items": []}, {"channel": "WEBSITE"}, {"status": "PAID"}])
 def test_an_empty_or_unknown_edit_is_refused(test_db, shop, changes):
     order_id = _sell(test_db, shop)
     with pytest.raises(ValidationError):

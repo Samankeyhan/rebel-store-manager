@@ -28,13 +28,31 @@ NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>Rebel Store Manager</
 <code>start-rebel.cmd --rebuild</code>. The API itself works at <a href="/api/health">/api/health</a>.</p>"""
 
 
+IMMUTABLE = "public, max-age=31536000, immutable"
+REVALIDATE = "no-cache"
+
+
+class ScreenFiles(StaticFiles):
+    """The exported screens with explicit caching. Without a Cache-Control header a browser caches pages by its own
+    estimate, so after a rebuild it may keep showing an old screen for some visits. Pages (HTML) and the page payloads
+    (.txt) are revalidated on every visit (`no-cache`: a cheap 304 when unchanged); `/_next/static/` files have a
+    content hash in their name and never change, so they are cached for good."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            normalized = path.replace("\\", "/")
+            response.headers["Cache-Control"] = IMMUTABLE if normalized.startswith("_next/static/") else REVALIDATE
+        return response
+
+
 def create_app(frontend_dir: Path | str | None = None) -> FastAPI:
     directory = Path(frontend_dir) if frontend_dir is not None else FRONTEND_DIR
     root = FastAPI(title="Rebel Store Manager", lifespan=service_lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     root.mount("/api", api_app)  # API docs are at /api/docs
     if (directory / "index.html").is_file():
         # html=True: "/orders/" -> orders/index.html, "/orders" redirects to "/orders/", an unknown page gets 404.html
-        root.mount("/", StaticFiles(directory=directory, html=True), name="screens")
+        root.mount("/", ScreenFiles(directory=directory, html=True), name="screens")
     else:
 
         @root.get("/", include_in_schema=False)

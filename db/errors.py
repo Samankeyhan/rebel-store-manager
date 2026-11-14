@@ -70,6 +70,8 @@ class ErrorCode(StrEnum):
                                      that are not in the status it moves from (PAID for PAID -> COMPLETED); nothing changed
     ORDER_EDIT_NOT_ALLOWED           order_id, status, fields (the money/date fields asked for): a light edit of
                                      amounts or dates on an order that is not PENDING/PAID/COMPLETED and committed
+    ORDER_DUPLICATE_ITEM             index (0-based line), product_id (field items.N.product_id): an order edit sent two
+                                     lines of one product (an order has one line per product)
     SUPPLIER_REQUIRED_FOR_CREDIT     - (field supplier_id): a purchase not paid in full needs a supplier
     SUPPLIER_PAYMENT_EXCEEDS_DUE     purchase_id (the purchase invoice), outstanding: an allocation is larger than what
                                      the purchase still owes
@@ -182,6 +184,7 @@ class ErrorCode(StrEnum):
     VOID_REASON_REQUIRED = "VOID_REASON_REQUIRED"
     ORDER_BULK_NOT_ELIGIBLE = "ORDER_BULK_NOT_ELIGIBLE"
     ORDER_EDIT_NOT_ALLOWED = "ORDER_EDIT_NOT_ALLOWED"
+    ORDER_DUPLICATE_ITEM = "ORDER_DUPLICATE_ITEM"
 
     # Supplier payables
     SUPPLIER_REQUIRED_FOR_CREDIT = "SUPPLIER_REQUIRED_FOR_CREDIT"
