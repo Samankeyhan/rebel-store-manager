@@ -181,6 +181,12 @@ class OrderEditNotAllowedDetails(_Details):
     fields: list[str]
 
 
+class OrderReturnNotAllowedDetails(_Details):
+    order_id: int
+    status: str
+    target: str
+
+
 class OrderDuplicateItemDetails(_Details):
     index: int
     product_id: int
@@ -363,6 +369,7 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.ORDER_BULK_NOT_ELIGIBLE: OrderBulkNotEligibleDetails,
     C.ORDER_EDIT_NOT_ALLOWED: OrderEditNotAllowedDetails,
     C.ORDER_DUPLICATE_ITEM: OrderDuplicateItemDetails,
+    C.ORDER_RETURN_NOT_ALLOWED: OrderReturnNotAllowedDetails,
     C.BACKUP_FAILED: BackupFailedDetails,
     C.NAME_DUPLICATE: NameDuplicateDetails,
     C.CATEGORY_DUPLICATE_NAME: NameDuplicateDetails,

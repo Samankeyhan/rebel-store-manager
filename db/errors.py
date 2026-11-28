@@ -70,6 +70,8 @@ class ErrorCode(StrEnum):
                                      that are not in the status it moves from (PAID for PAID -> COMPLETED); nothing changed
     ORDER_EDIT_NOT_ALLOWED           order_id, status, fields (the money/date fields asked for): a light edit of
                                      amounts or dates on an order that is not PENDING/PAID/COMPLETED and committed
+    ORDER_RETURN_NOT_ALLOWED         order_id, status (the order's), target (CANCELLED | REFUNDED): the order cannot be
+                                     cancelled or refunded from its status, or it already was
     ORDER_DUPLICATE_ITEM             index (0-based line), product_id (field items.N.product_id): an order edit sent two
                                      lines of one product (an order has one line per product)
     SUPPLIER_REQUIRED_FOR_CREDIT     - (field supplier_id): a purchase not paid in full needs a supplier
@@ -185,6 +187,7 @@ class ErrorCode(StrEnum):
     ORDER_BULK_NOT_ELIGIBLE = "ORDER_BULK_NOT_ELIGIBLE"
     ORDER_EDIT_NOT_ALLOWED = "ORDER_EDIT_NOT_ALLOWED"
     ORDER_DUPLICATE_ITEM = "ORDER_DUPLICATE_ITEM"
+    ORDER_RETURN_NOT_ALLOWED = "ORDER_RETURN_NOT_ALLOWED"
 
     # Supplier payables
     SUPPLIER_REQUIRED_FOR_CREDIT = "SUPPLIER_REQUIRED_FOR_CREDIT"

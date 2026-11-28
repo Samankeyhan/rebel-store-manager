@@ -20,7 +20,7 @@ import { DateField } from "@/components/common/date-field"
 import { InlineMessage, Label, Help } from "@/components/record-sale/primitives"
 import { statusName } from "@/components/common/status"
 import { cn } from "@/lib/utils"
-import type { Catalog, OrderDetail, VoidPreview } from "@/lib/api"
+import { getReturnPreview, type Catalog, type OrderDetail, type ReturnPreview, type VoidPreview } from "@/lib/api"
 import { formatJalali, utcToLocal } from "@/lib/jalali"
 import { blockerRefusal } from "@/lib/order-correction"
 import { formatNumber, formatQuantity } from "@/lib/persian-numbers"
@@ -42,18 +42,10 @@ function joinLines(parts: string[]): string {
   return `${parts.slice(0, -1).join("، ")} و ${parts[parts.length - 1]}`
 }
 
-function lineList(items: OrderDetail["items"]): string {
-  return joinLines(items.map((i) => `${formatNumber(i.quantity)} «${i.product_name}»`))
-}
-
 export function kitName(detail: OrderDetail, catalog: Catalog | null): string | null {
   const id = detail.order.packaging_kit_id
   if (id == null) return null
   return catalog?.kits.find((k) => k.id === id)?.name ?? D.unknownKit
-}
-
-function madeToOrderIds(catalog: Catalog | null): Set<number> {
-  return new Set((catalog?.products ?? []).filter((p) => p.made_to_order).map((p) => p.id))
 }
 
 function ReasonField({
@@ -105,6 +97,93 @@ type DialogProps = {
   busy: boolean
 }
 
+/** Units of a material for a line («۰٫۵ لیتر»); "piece" is shown as «عدد», as everywhere. */
+function unitText(unit: string): string {
+  return unit === "piece" ? "عدد" : unit
+}
+
+type BackProduct = { name: string; quantity: number }
+type BackMaterial = { name: string; unit: string; reasons: Record<string, number> }
+
+/**
+ * What a cancel, a void and a correction put back to stock, as the preview of the order's open lots lists it:
+ * the finished products, the materials made at the sale (what a made-to-order line took when it was sold) and
+ * the packaging materials, each with its quantity. Nothing is guessed from the catalog.
+ */
+export function StockBackEffects({ products, materials }: { products: BackProduct[]; materials: BackMaterial[] }) {
+  const made = materials.filter((m) => m.reasons.PRODUCTION_CONSUMPTION != null)
+  const pack = materials.filter((m) => m.reasons.PACKAGING != null)
+  const line = (m: BackMaterial, reason: string) => `${formatQuantity(m.reasons[reason])} ${unitText(m.unit)} «${m.name}»`
+  return (
+    <>
+      {products.length > 0 && (
+        <Effect tone="up" icon={Package} lead={D.voidProductsLead}>
+          {joinLines(products.map((p) => `${formatNumber(p.quantity)} «${p.name}»`))}.
+        </Effect>
+      )}
+      {made.length > 0 && (
+        <Effect tone="up" icon={Box} lead={D.stockMadeLead}>
+          {joinLines(made.map((m) => line(m, "PRODUCTION_CONSUMPTION")))}.
+        </Effect>
+      )}
+      {pack.length > 0 && (
+        <Effect tone="up" icon={Box} lead={D.stockPackLead}>
+          {joinLines(pack.map((m) => line(m, "PACKAGING")))}.
+        </Effect>
+      )}
+      {products.length === 0 && materials.length === 0 && (
+        <Effect tone="flat" icon={Package}>
+          {D.voidNothingBack}
+        </Effect>
+      )}
+    </>
+  )
+}
+
+export type ReturnLoad = { status: "loading" } | { status: "error" } | { status: "ready"; preview: ReturnPreview }
+
+/** The return-preview of an order while its dialog is open (read again each time it opens). */
+function useReturnPreview(orderId: number, target: "CANCELLED" | "REFUNDED", open: boolean): ReturnLoad {
+  const [loaded, setLoaded] = React.useState<{ key: string; load: ReturnLoad } | null>(null)
+  const key = open ? `${orderId}|${target}` : null
+  React.useEffect(() => {
+    if (key == null) return
+    let cancelled = false
+    getReturnPreview(orderId, target).then(
+      (preview) => !cancelled && setLoaded({ key, load: { status: "ready", preview } }),
+      () => !cancelled && setLoaded({ key, load: { status: "error" } })
+    )
+    return () => {
+      cancelled = true
+      setLoaded(null)
+    }
+  }, [key, orderId, target])
+  return key != null && loaded?.key === key ? loaded.load : { status: "loading" }
+}
+
+/** The blockers of a return-preview, in Persian; empty when it may be done. */
+function returnBlockerTexts(preview: ReturnPreview): string[] {
+  return preview.blockers.map((b) => {
+    const refusal = blockerRefusal(b)
+    return refusal ? D.voidRefusal(refusal) : b.code
+  })
+}
+
+/** Loading, failure and refusal rows of a return-preview; null when it is ready and nothing refuses it. */
+function ReturnState({ load }: { load: ReturnLoad }) {
+  if (load.status === "loading") return <p className="text-[13px] text-text-3">{D.returnLoading}</p>
+  if (load.status === "error") return <InlineMessage severity="error">{D.returnPreviewFailed}</InlineMessage>
+  return (
+    <>
+      {returnBlockerTexts(load.preview).map((text) => (
+        <InlineMessage key={text} severity="error">
+          {text}
+        </InlineMessage>
+      ))}
+    </>
+  )
+}
+
 /**
  * Cancel: only from DRAFT/PENDING/PAID (never shipped). Restores products
  * and packaging if stock was committed; postage is not a cost; the fee is
@@ -115,13 +194,12 @@ export function CancelDialog({
   onConfirm,
   ...p
 }: DialogProps & { onConfirm: (reason: string | null) => void }) {
-  const { order, items } = p.detail
+  const { order } = p.detail
   const committed = !!order.stock_committed
   const [reason, setReason] = React.useState("")
-  const mto = madeToOrderIds(p.catalog)
-  const normalLines = items.filter((i) => !mto.has(i.product_id))
-  const mtoLines = items.filter((i) => mto.has(i.product_id))
-  const kit = kitName(p.detail, p.catalog)
+  // A draft took nothing out of stock: nothing to read. Else what the cancel puts back, from the order's open lots.
+  const load = useReturnPreview(order.id, "CANCELLED", p.open && committed)
+  const refused = load.status === "ready" && load.preview.blockers.length > 0
   const localDay = utcToLocal(order.order_date, p.timeZone)
   const month = localDay ? formatJalali(localDay.iso, "MMMM") : ""
   const inv = order.invoice_number ?? ""
@@ -140,25 +218,16 @@ export function CancelDialog({
       subtitle={committed ? D.cancelSubtitle(statusName(order.status)) : D.cancelSubtitleDraft(statusName(order.status))}
       confirmLabel={D.cancelOrder}
       confirmIcon={Ban}
+      confirmDisabled={committed && (load.status !== "ready" || refused)}
       onConfirm={() => onConfirm(committed && reason.trim() ? reason.trim() : null)}
     >
       <WhichAction>{D.cancelWrongEntry}</WhichAction>
       {committed ? (
         <>
-          {normalLines.length > 0 && (
-            <Effect tone="up" icon={Package} lead={D.effProductsLead}>
-              {lineList(normalLines)}.
-            </Effect>
-          )}
-          {mtoLines.map((i) => (
-            <Effect key={i.id} tone="up" icon={Package}>
-              {D.effMadeToOrder(i.product_name)}
-            </Effect>
-          ))}
-          {kit && (
-            <Effect tone="up" icon={Box} lead={D.effPackagingLead}>
-              {formatNumber(1)} «{kit}».
-            </Effect>
+          {load.status === "ready" && !refused ? (
+            <StockBackEffects products={load.preview.products} materials={load.preview.materials} />
+          ) : (
+            <ReturnState load={load} />
           )}
           <Effect tone="flat" icon={MirroredTruck} lead={D.effNoPostageLead}>
             {D.effNoPostageBody}
@@ -212,8 +281,10 @@ export function RefundDialog({
   onConfirm,
   ...p
 }: DialogProps & { onConfirm: (reason: string | null) => void }) {
-  const { order, items } = p.detail
+  const { order } = p.detail
   const [reason, setReason] = React.useState("")
+  const load = useReturnPreview(order.id, "REFUNDED", p.open)
+  const refused = load.status === "ready" && load.preview.blockers.length > 0
   const loss = refundLoss(order)
   const inv = order.invoice_number ?? ""
 
@@ -231,12 +302,17 @@ export function RefundDialog({
       subtitle={D.refundSubtitle}
       confirmLabel={D.refundOrder}
       confirmIcon={MirroredUndo}
+      confirmDisabled={load.status !== "ready" || refused}
       onConfirm={() => onConfirm(reason.trim() || null)}
       width={580}
     >
-      <Effect tone="up" icon={PackageCheck} lead={D.effOnlyProductsLead}>
-        {lineList(items)}.
-      </Effect>
+      {load.status === "ready" && !refused ? (
+        <Effect tone="up" icon={PackageCheck} lead={D.effOnlyProductsLead}>
+          {joinLines(load.preview.products.map((i) => `${formatNumber(i.quantity)} «${i.name}»`))}.
+        </Effect>
+      ) : (
+        <ReturnState load={load} />
+      )}
       <Effect tone="down" icon={Box} lead={D.effLossLead}>
         <span className="tabular-nums">
           {D.effLossBody(order.packaging_cost, order.postage_cost, order.transaction_fee, loss)}
@@ -290,11 +366,6 @@ function WhichAction({ children }: { children: React.ReactNode }) {
 
 export type PreviewLoad = { status: "loading" } | { status: "error" } | { status: "ready"; preview: VoidPreview }
 
-/** Units of a material for a line («۰٫۵ لیتر»); "piece" is shown as «عدد», as everywhere. */
-function unitText(unit: string): string {
-  return unit === "piece" ? "عدد" : unit
-}
-
 /** The effect rows of a void, all from the void-preview (what the server will do), nothing computed here. */
 export function VoidEffects({ preview }: { preview: VoidPreview }) {
   const month = formatJalali(preview.order_day, "MMMM yyyy")
@@ -304,29 +375,7 @@ export function VoidEffects({ preview }: { preview: VoidPreview }) {
   const legacy = [...preview.products, ...preview.materials].filter((i) => i.frozen_cost_known === 0)
   return (
     <>
-      {preview.products.length > 0 && (
-        <Effect tone="up" icon={Package} lead={D.voidProductsLead}>
-          {joinLines(preview.products.map((p) => `${formatNumber(p.quantity)} «${p.name}»`))}.
-        </Effect>
-      )}
-      {preview.materials.length > 0 && (
-        <Effect tone="up" icon={Box} lead={D.voidMaterialsLead}>
-          {joinLines(
-            preview.materials.map((m) => {
-              const why = Object.keys(m.reasons)
-                .map((r) => (r === "PACKAGING" ? D.voidReasonPack : D.voidReasonMade))
-                .join("، ")
-              return `${formatQuantity(m.quantity)} ${unitText(m.unit)} «${m.name}» (${why})`
-            })
-          )}
-          .
-        </Effect>
-      )}
-      {preview.products.length === 0 && preview.materials.length === 0 && (
-        <Effect tone="flat" icon={Package}>
-          {D.voidNothingBack}
-        </Effect>
-      )}
+      <StockBackEffects products={preview.products} materials={preview.materials} />
       {costChanges.length > 0 && (
         <Effect tone="flat" icon={History} lead={D.voidCostLead}>
           <span className="tabular-nums">

@@ -255,17 +255,14 @@ export const D = {
   // ── commit confirm (NEW: design has no confirmation for leaving DRAFT) ──
   commitTitle: (status: string) => `تغییر وضعیت به «${status}»؟`,
   commitBody:
-    "پیش‌نویس هنوز موجودی را رزرو نکرده است. با این تغییر، کالا و بسته‌بندی همین حالا از موجودی کم می‌شوند و بهای تمام‌شده، بسته‌بندی و هزینه پست روی سفارش ثبت می‌شوند.",
+    "پیش‌نویس هنوز موجودی را رزرو نکرده است. با این تغییر، کالا و بسته‌بندی همین حالا از موجودی کم می‌شوند؛ برای واحدهای ساخت‌به‌سفارشی که موجودی ندارند، متریال ساخت آن‌ها هم از موجودی متریال کم می‌شود. بهای تمام‌شده، بسته‌بندی و هزینه پست روی سفارش ثبت می‌شوند.",
   commitConfirm: (status: string) => `تغییر به ${status}`,
 
   // ── cancel dialog ──
   cancelTitle: (inv: string) => `لغو سفارش ${inv}؟`,
   cancelSubtitle: (status: string) => `این سفارش «${status}» است و هنوز ارسال نشده. با لغو:`,
   cancelSubtitleDraft: (status: string) => `این سفارش «${status}» است. با لغو:`, // NEW
-  effProductsLead: "کالا به موجودی برمی‌گردد:",
-  effMadeToOrder: (name: string) => `متریال مصرف‌شده برای ساخت «${name}» به موجودی برمی‌گردد.`, // NEW
   effDraftNothing: "پیش‌نویس موجودی رزرو نکرده بود؛ چیزی به موجودی برنمی‌گردد.", // NEW
-  effPackagingLead: "بسته‌بندی به موجودی برمی‌گردد:",
   effNoPostageLead: "بدون هزینه پست:",
   effNoPostageBody: "سفارش ارسال نشده، پس هزینه پستی ثبت نمی‌شود.",
   effFeeLead: "تنها زیان، کارمزد تراکنش است:",
@@ -305,9 +302,11 @@ export const D = {
   voidTitle: (inv: string) => `باطل‌کردن سفارش ${inv}؟`, // NEW
   voidSubtitle: "با باطل‌کردن:", // NEW
   voidProductsLead: "کالا به موجودی برمی‌گردد:", // NEW
-  voidMaterialsLead: "متریال به موجودی برمی‌گردد:", // NEW
-  voidReasonMade: "تولید سفارشی", // NEW
-  voidReasonPack: "بسته‌بندی", // NEW
+  // What a cancel, a refund, a void and a correction put back, read from the preview of the same open lots the operation writes.
+  stockMadeLead: "متریال ساخت هنگام فروش به موجودی برمی‌گردد:", // NEW
+  stockPackLead: "متریال بسته‌بندی به موجودی برمی‌گردد:", // NEW
+  returnLoading: "در حال بررسی آنچه به موجودی برمی‌گردد…", // NEW
+  returnPreviewFailed: "آنچه به موجودی برمی‌گردد خوانده نشد؛ دوباره تلاش کنید.", // NEW
   voidNothingBack: "این سفارش کالا یا متریالی از موجودی کم نکرده بود؛ چیزی برنمی‌گردد.", // NEW
   voidCostLead: "بهای واحد تغییر می‌کند:", // NEW
   voidCost: (name: string, before: number, after: number) => `«${name}» از ${formatMoney(before)} به ${formatMoney(after)}`, // NEW
@@ -343,9 +342,14 @@ export const D = {
       case "closed":
         return `سود تا ${formatJalali(r.periodEnd)} بین شرکا تقسیم شده؛ فروش‌های این روزها دیگر تغییر نمی‌کند.`
       case "stocktake":
-        return `«${r.itemName}» بعد از این فروش در شمارش موجودی ${formatJalali(r.stocktakeDate)} شمرده شده است. باطل‌کردن یا اصلاح، کالای این سفارش را به موجودی برمی‌گرداند و آن شمارش دوبار حساب می‌شود. برای تاریخ، روش پرداخت، هزینهٔ ارسال یا پست از «ویرایش سفارش» استفاده کنید.`
+        return `«${r.itemName}» بعد از این فروش در شمارش موجودی ${formatJalali(r.stocktakeDate)} شمرده شده است. لغو، باطل‌کردن یا اصلاح، کالای این سفارش را به موجودی برمی‌گرداند و آن شمارش دوبار حساب می‌شود. برای تاریخ، روش پرداخت، هزینهٔ ارسال یا پست از «ویرایش سفارش» استفاده کنید.`
       case "reason":
         return "دلیل باطل‌کردن را بنویسید."
+      case "notAllowed":
+        if (r.status === "CANCELLED" || r.status === "REFUNDED") return "برای این سفارش قبلاً لغو یا مرجوعی ثبت شده است."
+        return r.target === "REFUNDED"
+          ? "مرجوعی فقط برای سفارش پرداخت‌شده یا تکمیل‌شده ثبت می‌شود."
+          : "لغو فقط برای پیش‌نویس، در انتظار یا پرداخت‌شده ممکن است؛ سفارش تکمیل‌شده را مرجوع یا باطل کنید."
     }
   }, // NEW
 

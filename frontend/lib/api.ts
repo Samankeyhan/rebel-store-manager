@@ -190,6 +190,16 @@ export function getVoidPreview(orderId: number): Promise<VoidPreview> {
   return apiFetch<VoidPreview>(`/orders/${orderId}/void-preview`)
 }
 
+export type ReturnPreview = Schemas["ReturnPreviewOut"]
+
+/**
+ * What cancelling (CANCELLED) or refunding (REFUNDED) the order would put back to stock, from the same open lots the
+ * write reads, and every rule that refuses it now (`blockers`).
+ */
+export function getReturnPreview(orderId: number, status: "CANCELLED" | "REFUNDED"): Promise<ReturnPreview> {
+  return apiFetch<ReturnPreview>(`/orders/${orderId}/return-preview?status=${status}`)
+}
+
 /** Void a sale entered by mistake (reason required): 409 with a void-preview code, 422 VOID_REASON_REQUIRED. */
 export function voidOrder(orderId: number, reason: string): Promise<OrderDetail> {
   return apiFetch<OrderDetail>(`/orders/${orderId}/void`, { method: "POST", body: JSON.stringify({ reason }) })

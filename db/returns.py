@@ -1,12 +1,13 @@
-"""Cancels/refunds an order (CANCELLED/REFUNDED), restores stock, records RETURN stock movements. A cancel returns the order's open lots (order_lots) and is refused with STOCKTAKE_AFTER_SALE when a stocktake after the sale point counted an item still out (accounting-rules section 20)."""
+"""Cancels/refunds an order (CANCELLED/REFUNDED), restores stock, records RETURN stock movements. A cancel returns the order's open lots (order_lots) and is refused with STOCKTAKE_AFTER_SALE when a stocktake after the sale point counted an item still out (accounting-rules section 20).
+`plan_return` (read-only) lists what a cancel or a refund would put back and every rule that refuses it now; a cancel's products come from the same open-lot summary (`order_lots.summarize_returns`) the plan lists, so the screen announces what is written."""
 
 import sqlite3
 
 from db.audit import audited
 from db.connection import transaction
 from db.costing import blend_unit_cost, exact_quantity
-from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
-from db.order_lots import open_movements
+from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from db.order_lots import open_movements, summarize_returns
 from db.order_voids import refuse_stocktake_after
 from db.orders import _fetch_order_items, replaced_by_order_id as _replaced_by
 from db.products import get_product
@@ -17,13 +18,7 @@ _CANCELLED_ALLOWED_FROM = {"DRAFT", "PENDING", "PAID"}
 _REFUNDED_ALLOWED_FROM = {"PAID", "COMPLETED"}
 
 
-@audited()
-def process_return(
-    conn: sqlite3.Connection,
-    order_id: int,
-    new_status: str,
-    reason: str | None = None,
-) -> None:
+def _check_target(new_status: str) -> None:
     if new_status not in RETURN_STATUSES:
         valid = ", ".join(RETURN_STATUSES)
         raise ValidationError(
@@ -32,6 +27,93 @@ def process_return(
             field="new_status",
         )
 
+
+def _refuse_status(conn: sqlite3.Connection, order: sqlite3.Row, new_status: str) -> None:
+    """The status rules of a cancel or a refund (the same for the write and for its plan)."""
+    order_id = order["id"]
+    current_status = order["status"]
+    if current_status == "VOIDED":
+        raise ConflictError(
+            f"Order #{order_id} was voided (entered by mistake); it has nothing to return.",
+            code=ErrorCode.ORDER_ALREADY_VOIDED,
+            details={
+                "order_id": order_id,
+                "voided_at": order["voided_at"],
+                "replaced_by_order_id": _replaced_by(conn, order_id),
+            },
+        )
+    refused = {"order_id": order_id, "status": current_status, "target": new_status}
+    if current_status in RETURN_STATUSES:
+        raise ConflictError(
+            f"Order #{order_id} is already {current_status}.",
+            code=ErrorCode.ORDER_RETURN_NOT_ALLOWED,
+            details=refused,
+        )
+    if new_status == "CANCELLED" and current_status not in _CANCELLED_ALLOWED_FROM:
+        raise ConflictError(
+            f"Cannot cancel order #{order_id} from status {current_status}.",
+            code=ErrorCode.ORDER_RETURN_NOT_ALLOWED,
+            details=refused,
+        )
+    if new_status == "REFUNDED" and current_status not in _REFUNDED_ALLOWED_FROM:
+        raise ConflictError(
+            f"Cannot refund order #{order_id} from status {current_status}.",
+            code=ErrorCode.ORDER_RETURN_NOT_ALLOWED,
+            details=refused,
+        )
+
+
+def plan_return(conn: sqlite3.Connection, order_id: int, new_status: str) -> dict:
+    """Read-only: what cancelling (CANCELLED) or refunding (REFUNDED) the order would put back, and every rule that
+    refuses it now (`blockers`: the code and details the write would answer with; empty when it may be done).
+    A cancel lists the order's open lots: products back to stock, and materials (made at the sale, packaging) with
+    the reason. A refund lists the line products only (packaging and materials are used up). A DRAFT put nothing out,
+    so a cancel of it lists nothing. Nothing is listed while the status refuses."""
+    _check_target(new_status)
+    order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    if order is None:
+        raise NotFoundError(f"Order with id {order_id} does not exist")
+    blockers: list[dict] = []
+    products: list[dict] = []
+    materials: list[dict] = []
+
+    def blocked(check) -> bool:
+        try:
+            check()
+        except AppError as exc:
+            blockers.append({"code": str(exc.code), "details": exc.details})
+            return True
+        return False
+
+    if not blocked(lambda: _refuse_status(conn, order, new_status)) and order["stock_committed"]:
+        if new_status == "CANCELLED":
+            if not blocked(lambda: refuse_stocktake_after(conn, order)):
+                products, materials = summarize_returns(conn, open_movements(conn, order_id))
+        else:
+            products = [
+                {"item_id": item["product_id"], "name": item["product_name"], "quantity": item["quantity"]}
+                for item in _fetch_order_items(conn, order_id)
+            ]
+    return {
+        "order_id": order_id,
+        "invoice_number": order["invoice_number"],
+        "status": order["status"],
+        "target": new_status,
+        "blockers": blockers,
+        "products": products,
+        "materials": materials,
+    }
+
+
+@audited()
+def process_return(
+    conn: sqlite3.Connection,
+    order_id: int,
+    new_status: str,
+    reason: str | None = None,
+) -> None:
+    _check_target(new_status)
+
     with transaction(conn):
         order = conn.execute(
             "SELECT * FROM orders WHERE id = ?", (order_id,)
@@ -39,30 +121,7 @@ def process_return(
         if order is None:
             raise NotFoundError(f"Order with id {order_id} does not exist")
 
-        current_status = order["status"]
-        if current_status == "VOIDED":
-            raise ConflictError(
-                f"Order #{order_id} was voided (entered by mistake); it has nothing to return.",
-                code=ErrorCode.ORDER_ALREADY_VOIDED,
-                details={
-                    "order_id": order_id,
-                    "voided_at": order["voided_at"],
-                    "replaced_by_order_id": _replaced_by(conn, order_id),
-                },
-            )
-        if current_status in RETURN_STATUSES:
-            raise ConflictError(
-                f"Order #{order_id} is already {current_status}."
-            )
-
-        if new_status == "CANCELLED" and current_status not in _CANCELLED_ALLOWED_FROM:
-            raise ConflictError(
-                f"Cannot cancel order #{order_id} from status {current_status}."
-            )
-        if new_status == "REFUNDED" and current_status not in _REFUNDED_ALLOWED_FROM:
-            raise ConflictError(
-                f"Cannot refund order #{order_id} from status {current_status}."
-            )
+        _refuse_status(conn, order, new_status)
 
         if order["stock_committed"]:
             items = _fetch_order_items(conn, order_id)
@@ -140,24 +199,15 @@ def process_return(
                 # line may have been partly or wholly manufactured rather than
                 # taken from stock, and no finished units were ever removed
                 # for that manufactured portion.
-                sale_movements = conn.execute(
-                    """
-                    SELECT item_id, SUM(-quantity_change) AS restored_quantity
-                    FROM stock_movements
-                    WHERE reason = 'SALE' AND reference_order_id = ?
-                    GROUP BY item_id
-                    HAVING SUM(-quantity_change) > 0
-                    """,
-                    (order_id,),
-                ).fetchall()
-                for movement in sale_movements:
+                products, _ = summarize_returns(conn, [m for m in open_lot_rows if m["item_type"] == "PRODUCT"])
+                for product in products:
                     conn.execute(
                         """
                         UPDATE products
                         SET current_stock = current_stock + ?
                         WHERE id = ?
                         """,
-                        (movement["restored_quantity"], movement["item_id"]),
+                        (product["quantity"], product["item_id"]),
                     )
                     conn.execute(
                         """
@@ -167,8 +217,8 @@ def process_return(
                         VALUES ('PRODUCT', ?, ?, 'RETURN', ?, ?)
                         """,
                         (
-                            movement["item_id"],
-                            movement["restored_quantity"],
+                            product["item_id"],
+                            product["quantity"],
                             order_id,
                             reason,
                         ),

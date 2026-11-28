@@ -82,11 +82,16 @@ export type VoidRefusal =
   | { kind: "closed"; periodEnd: string; date: string }
   | { kind: "stocktake"; itemName: string; stocktakeDate: string }
   | { kind: "reason" }
+  /** A cancel or a refund the order's status does not allow (or already done): `status` is the order's. */
+  | { kind: "notAllowed"; status: string; target: string }
 
 export function voidRefusal(e: CodedError): VoidRefusal | null {
   if (e.status === 422 && hasCode(e, "VOID_REASON_REQUIRED")) return { kind: "reason" }
   if (e.status !== 409) return null
   if (hasCode(e, "ORDER_ALREADY_VOIDED")) return { kind: "voided", replacedBy: detailNum(e, "replaced_by_order_id") }
+  if (hasCode(e, "ORDER_RETURN_NOT_ALLOWED")) {
+    return { kind: "notAllowed", status: detailStr(e, "status") ?? "", target: detailStr(e, "target") ?? "" }
+  }
   if (hasCode(e, "ORDER_HAS_RETURN")) return { kind: "returned", status: detailStr(e, "status") ?? "" }
   if (hasCode(e, "ORDER_NOT_COMMITTED")) return { kind: "draft" }
   if (hasCode(e, "ORDER_ALREADY_SETTLED")) return { kind: "settled", settlementId: detailNum(e, "settlement_id") }

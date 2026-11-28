@@ -268,6 +268,40 @@ class VoidPreviewOut(BaseModel):
     order_jalali_month: int
 
 
+class ReturnProductOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: int
+    name: str
+    quantity: int
+
+
+class ReturnMaterialOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: int
+    name: str
+    unit: str
+    quantity: float
+    # SALE never; PACKAGING / PRODUCTION_CONSUMPTION -> quantity put back for that reason.
+    reasons: dict[str, float]
+
+
+class ReturnPreviewOut(BaseModel):
+    """What cancelling or refunding the order would put back (from the same open lots the write uses); `blockers` is
+    empty when it may be done."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: int
+    invoice_number: str | None
+    status: str
+    target: str
+    blockers: list[VoidBlockerOut]
+    products: list[ReturnProductOut]
+    materials: list[ReturnMaterialOut]
+
+
 class OrderEditItem(BaseModel):
     """One line of an edit: the stored products and quantities, with the unit price and discount to keep."""
 

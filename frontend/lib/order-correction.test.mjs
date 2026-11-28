@@ -71,6 +71,13 @@ test("voidRefusal: each code with its details", () => {
     kind: "stocktake", itemName: "کاغذ", stocktakeDate: "2026-10-15",
   })
   assert.deepEqual(e("VOID_REASON_REQUIRED", {}, 422), { kind: "reason" })
+  assert.deepEqual(e("ORDER_RETURN_NOT_ALLOWED", { order_id: 4, status: "COMPLETED", target: "CANCELLED" }), {
+    kind: "notAllowed", status: "COMPLETED", target: "CANCELLED",
+  })
+  // A return-preview blocker is read like the 409 the cancel or the refund would answer with.
+  assert.deepEqual(blockerRefusal({ code: "ORDER_RETURN_NOT_ALLOWED", details: { order_id: 4, status: "CANCELLED", target: "CANCELLED" } }), {
+    kind: "notAllowed", status: "CANCELLED", target: "CANCELLED",
+  })
 })
 
 test("voidRefusal: anything else is not a void refusal", () => {

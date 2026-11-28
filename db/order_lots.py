@@ -10,6 +10,8 @@ from its own movements. Read-only; `order_voids`, `returns` and `order_edits` bu
   cancel is refused (STOCKTAKE_AFTER_SALE) and an edit changes only the order's books (an order movement plus an
   ADJUSTMENT pair with net stock 0, `order_edits`). For an order never edited this is the same as checking after its last
   movement: all of an order's commit movements are written in one transaction.
+- `summarize_returns` / `returned_items` list per item what the open lots put back (products and materials with the reason); the void, the cancel and the previews that announce them all read it.
+- `summarize_returns` / `returned_items` list per item what the open lots put back (products, and materials with the reason): the void, the cancel and the previews that announce them read them, so what is announced is what is written.
 - `cost_after_return` is the weighted average of returned lots (section 2), shared by the void and the edit."""
 
 import sqlite3
@@ -81,6 +83,34 @@ def open_movements(conn: sqlite3.Connection, order_id: int) -> list[dict]:
                 "reason": reason, "unit_cost_at_time": lot["cost"],
             })
     return sorted(rows, key=lambda r: r["id"])
+
+
+def summarize_returns(conn: sqlite3.Connection, rows) -> tuple[list[dict], list[dict]]:
+    """(products, materials) that open-lot movements `rows` (`open_movements`) put back, one entry per item: a product
+    {item_id, name, quantity}; a material {item_id, name, unit, quantity, reasons: {reason: quantity}}. A void, a cancel
+    and the screens that announce them read this one summary of the same rows, so what is announced is what is written."""
+    reasons: dict[tuple, dict[str, Fraction]] = {}
+    for row in rows:
+        bucket = reasons.setdefault((row["item_type"], row["item_id"]), {})
+        bucket[row["reason"]] = bucket.get(row["reason"], Fraction(0)) - exact_quantity(row["quantity_change"])
+    products, materials = [], []
+    for (item_type, item_id), by_reason in reasons.items():
+        total = sum(by_reason.values(), Fraction(0))
+        if item_type == "PRODUCT":
+            item = conn.execute("SELECT name FROM products WHERE id = ?", (item_id,)).fetchone()
+            products.append({"item_id": item_id, "name": item["name"], "quantity": int(total)})
+        else:
+            item = conn.execute("SELECT name, unit FROM materials WHERE id = ?", (item_id,)).fetchone()
+            materials.append({
+                "item_id": item_id, "name": item["name"], "unit": item["unit"], "quantity": float(total),
+                "reasons": {reason: float(quantity) for reason, quantity in by_reason.items()},
+            })
+    return products, materials
+
+
+def returned_items(conn: sqlite3.Connection, order_id: int) -> tuple[list[dict], list[dict]]:
+    """What a void or a cancel of the order puts back, from its open lots: `summarize_returns(open_movements)`."""
+    return summarize_returns(conn, open_movements(conn, order_id))
 
 
 def sale_point(conn: sqlite3.Connection, order_id: int) -> int | None:

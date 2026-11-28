@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
@@ -20,6 +21,7 @@ from api.schemas.orders import (
     OrderReturn,
     OrderStatusUpdate,
     OrderVoid,
+    ReturnPreviewOut,
     VoidPreviewOut,
 )
 from db.orders import (
@@ -33,7 +35,7 @@ from db.orders import (
 )
 from db.order_edits import edit_order, plan_order_edit
 from db.order_voids import correct_order, plan_void, void_order
-from db.returns import process_return
+from db.returns import plan_return, process_return
 from pdf.invoice import generate_invoice_pdf
 
 router = APIRouter(tags=["orders"])
@@ -214,6 +216,16 @@ def change_paid_date(
     new day falls in a month its DAY_OF_NEXT_MONTH method has already settled."""
     set_paid_date(conn, order_id, body.paid_date)
     return OrderDetailOut.model_validate(get_order(conn, order_id))
+
+
+@router.get("/orders/{order_id}/return-preview", response_model=ReturnPreviewOut)
+def read_return_preview(
+    order_id: int, status: Literal["CANCELLED", "REFUNDED"], conn: sqlite3.Connection = Depends(get_db)
+) -> ReturnPreviewOut:
+    """Read-only: what cancelling (`status=CANCELLED`) or refunding (`REFUNDED`) this order would put back to stock,
+    from the same open lots the write reads, and every rule that refuses it now (`blockers`: the ErrorCode and
+    details the write would answer with). Accounting rules section 20."""
+    return ReturnPreviewOut.model_validate(plan_return(conn, order_id, status))
 
 
 @router.post("/orders/{order_id}/return", response_model=OrderDetailOut)
