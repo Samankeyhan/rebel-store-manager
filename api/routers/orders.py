@@ -164,18 +164,21 @@ def correct(order_id: int, body: OrderCorrection, conn: sqlite3.Connection = Dep
 def read_edit_preview(
     order_id: int, body: OrderEdit, conn: sqlite3.Connection = Depends(get_db)
 ) -> OrderEditPreviewOut:
-    """Read-only: what PATCH /orders/{order_id} with this body would change (each field and the derived figures,
-    before and after) and every rule that refuses it now (`blockers`). Input errors are 422, as the edit's."""
+    """Read-only: what PATCH /orders/{order_id} with this body would change (each field, each line added, removed or
+    changed, the stock it moves, and the derived figures, before and after) and every rule that refuses it now
+    (`blockers`, one per refused line too). Input errors are 422, as the edit's."""
     changes = body.model_dump(exclude_unset=True)
     return OrderEditPreviewOut.model_validate(plan_order_edit(conn, order_id, changes))
 
 
 @router.patch("/orders/{order_id}", response_model=OrderDetailOut)
 def edit(order_id: int, body: OrderEdit, conn: sqlite3.Connection = Depends(get_db)) -> OrderDetailOut:
-    """Light edit (accounting-rules section 20): change the sent fields in place, in one audited operation. Items,
-    quantities, prices and the packaging kit go through /correct. 409 ORDER_ALREADY_VOIDED, ORDER_EDIT_NOT_ALLOWED,
-    ORDER_NOT_PAID, ORDER_ALREADY_SETTLED (postage_cost and the text fields are still allowed),
-    PERIOD_ALREADY_DISTRIBUTED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value."""
+    """Edit in place (accounting-rules section 20): change the sent fields, lines included, in one audited operation;
+    the invoice number stays. `items` is the full list of lines: quantities may change and products be added or removed
+    (stock moves with them), 409 RECIPE_CHANGED_SINCE_SALE when made units would go back by a recipe changed since the
+    sale, 422 INSUFFICIENT_STOCK, PRODUCT_INACTIVE, PRODUCT_NO_UNIT_COST, PRODUCT_NO_RECIPE, ORDER_DUPLICATE_ITEM.
+    409 ORDER_ALREADY_VOIDED, ORDER_EDIT_NOT_ALLOWED, ORDER_NOT_PAID, ORDER_ALREADY_SETTLED (postage_cost and the text
+    fields are still allowed), PERIOD_ALREADY_DISTRIBUTED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value."""
     edit_order(conn, order_id, **body.model_dump(exclude_unset=True))
     return OrderDetailOut.model_validate(get_order(conn, order_id))
 

@@ -10,7 +10,6 @@ from its own movements. Read-only; `order_voids`, `returns` and `order_edits` bu
   cancel is refused (STOCKTAKE_AFTER_SALE) and an edit changes only the order's books (an order movement plus an
   ADJUSTMENT pair with net stock 0, `order_edits`). For an order never edited this is the same as checking after its last
   movement: all of an order's commit movements are written in one transaction.
-- `summarize_returns` / `returned_items` list per item what the open lots put back (products and materials with the reason); the void, the cancel and the previews that announce them all read it.
 - `summarize_returns` / `returned_items` list per item what the open lots put back (products, and materials with the reason): the void, the cancel and the previews that announce them read them, so what is announced is what is written.
 - `cost_after_return` is the weighted average of returned lots (section 2), shared by the void and the edit."""
 
