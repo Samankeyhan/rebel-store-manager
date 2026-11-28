@@ -749,7 +749,10 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
     (`order_lots.replay`) never closes more than was open; every ADJUSTMENT that names an order was written by
     `edit_order` (the stock side of an edit on a counted item); and a PENDING / PAID / COMPLETED order holds no open
     PACKAGING lot without a kit, and with a kit its packaging_cost equals Σ quantity × frozen cost of its open PACKAGING
-    lots, rounded once (when every open lot has a frozen cost; older lots have none and are not compared)."""
+    lots, rounded once (when every open lot has a frozen cost; older lots have none and are not compared). Lines follow
+    the lots (a line edit moves both): per product the open SALE units are at most the line quantity (none for a product
+    with no line), and an order with no line holding made units (open SALE units below its quantity) has no open
+    PRODUCTION_CONSUMPTION lot."""
     result = CheckResult("l", "Order lots and edits")
     placeholders = ", ".join("?" for _ in LOT_REASONS)
     by_order = defaultdict(list)
@@ -761,6 +764,9 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
         by_order[row["reference_order_id"]].append(row)
     orders = {row["id"]: row for row in conn.execute(
         "SELECT id, status, stock_committed, packaging_kit_id, packaging_cost FROM orders")}
+    line_quantity: dict[int, dict[int, int]] = defaultdict(dict)
+    for row in conn.execute("SELECT order_id, product_id, SUM(quantity) AS quantity FROM order_items GROUP BY order_id, product_id"):
+        line_quantity[row["order_id"]][row["product_id"]] = row["quantity"]
     compared = 0
     for order_id, rows in sorted(by_order.items()):
         lots, excess = replay(rows)
@@ -770,6 +776,23 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
         order = orders.get(order_id)
         if order is None or order["status"] not in REVENUE_ELIGIBLE_STATUSES or not order["stock_committed"]:
             continue
+        sold = line_quantity.get(order_id, {})
+        made_any = False
+        for (item_type, item_id, reason), bucket in sorted(lots.items()):
+            if reason != "SALE" or item_type != "PRODUCT":
+                continue
+            open_units = sum((lot["quantity"] for lot in bucket), Fraction(0))
+            if open_units > sold.get(item_id, 0):
+                result.fails.append(Row("order_items", f"order {order_id}", f"SALE product {item_id}", float(open_units),
+                                        f"<= {sold.get(item_id, 0)}", note="open SALE units above the line quantity"))
+        for product_id, quantity in sold.items():
+            open_units = sum((lot["quantity"] for lot in lots.get(("PRODUCT", product_id, "SALE"), [])), Fraction(0))
+            made_any = made_any or open_units < quantity
+        consumed = [lot for (item_type, _, reason), bucket in lots.items()
+                    if item_type == "MATERIAL" and reason == "PRODUCTION_CONSUMPTION" for lot in bucket]
+        if consumed and not made_any:
+            result.fails.append(Row("orders", order_id, "PRODUCTION_CONSUMPTION", len(consumed), 0,
+                                    note="open materials of made units on an order with no made units"))
         packaging = [lot for (_, _, reason), bucket in lots.items() if reason == "PACKAGING" for lot in bucket]
         if order["packaging_kit_id"] is None:
             if packaging:

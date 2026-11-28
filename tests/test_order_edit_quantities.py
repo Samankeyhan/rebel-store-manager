@@ -549,3 +549,47 @@ def test_a_line_edit_is_one_audited_operation(test_db, shop):
     assert len({r["op_id"] for r in rows}) == 1
     assert {r["entity_type"] for r in rows} >= {"order_items", "stock_movements", "products"}
 
+
+# ------------------------------------------------------------------ integrity check l: lines follow the lots
+
+
+def test_check_l_passes_after_every_kind_of_line_edit(test_db, mto, shop):
+    from tests.test_integrity_check import fails, run
+
+    for quantity in (4, 2, 1, 6):
+        edit_order(test_db, mto["order"], items=_set_qty(test_db, mto["order"], mto["album"], quantity))
+    order_id = _sell(test_db, [_line(shop["lp"], 3), _line(shop["other"], 1)], status="PAID")
+    edit_order(test_db, order_id, items=_set_qty(test_db, order_id, shop["lp"], 1) + [])
+    edit_order(test_db, order_id, items=[i for i in _items(test_db, order_id) if i["product_id"] == shop["lp"]])
+    results = run(test_db)
+    assert fails(results, "l") == []
+    assert results["l"].error is None
+
+
+def test_check_l_names_open_sale_units_above_the_line_and_materials_of_no_made_units(test_db, shop):
+    from tests.test_integrity_check import fails, run, writable
+
+    order_id = _sell(test_db, [_line(shop["lp"], 2)])
+    test_db.commit()
+    raw = writable(test_db)
+    raw.execute("INSERT INTO stock_movements (item_type, item_id, quantity_change, reason, reference_order_id) "
+                "VALUES ('PRODUCT', ?, -1, 'SALE', ?)", (shop["lp"], order_id))
+    raw.execute("INSERT INTO stock_movements (item_type, item_id, quantity_change, reason, reference_order_id) "
+                "VALUES ('PRODUCT', ?, -1, 'SALE', ?)", (shop["other"], order_id))
+    raw.close()
+    rows = fails(run(test_db), "l")
+    assert any("open SALE units above the line quantity" in r for r in rows)
+    assert sum("above the line quantity" in r for r in rows) == 2  # a product with no line has none open either
+
+
+def test_check_l_names_made_materials_on_an_order_with_no_made_units(test_db, shop):
+    from tests.test_integrity_check import fails, run, writable
+
+    material = add_material(test_db, "Ghost", "STOCK", 100, initial_stock=5)
+    order_id = _sell(test_db, [_line(shop["lp"], 1)])
+    test_db.commit()
+    raw = writable(test_db)
+    raw.execute("INSERT INTO stock_movements (item_type, item_id, quantity_change, reason, reference_order_id) "
+                "VALUES ('MATERIAL', ?, -1, 'PRODUCTION_CONSUMPTION', ?)", (material, order_id))
+    raw.close()
+    assert any("no made units" in r for r in fails(run(test_db), "l"))
