@@ -532,6 +532,30 @@ export function CommitConfirm({
   )
 }
 
+/** COMPLETED → PAID: a completion marked by mistake (not sent). The status only; nothing else changes. */
+export function BackToPaidConfirm({
+  onConfirm,
+  ...p
+}: Omit<DialogProps, "catalog" | "timeZone"> & { onConfirm: () => void }) {
+  return (
+    <ConfirmShell
+      open={p.open}
+      onOpenChange={p.onOpenChange}
+      mobile={p.mobile}
+      busy={p.busy}
+      danger={false}
+      icon={Undo2}
+      title={D.backTitle(p.detail.order.invoice_number ?? "")}
+      confirmLabel={D.backConfirm}
+      onConfirm={onConfirm}
+      width={480}
+    >
+      <p className="text-[13px] leading-[22px] text-text-2">{D.backBody}</p>
+      <p className="text-[13px] leading-[22px] text-text-3">{D.backNext}</p>
+    </ConfirmShell>
+  )
+}
+
 /** PENDING → PAID / COMPLETED: the order becomes paid; ask for the payment day (default the store's today). */
 export function PaidConfirm({
   target,

@@ -46,7 +46,8 @@ _ALLOWED_TRANSITIONS = {
     "DRAFT": {"PENDING", "PAID", "COMPLETED"},
     "PENDING": {"PAID", "COMPLETED"},
     "PAID": {"COMPLETED"},
-    "COMPLETED": set(),
+    # Marked completed by mistake (not sent): back to PAID, status only (accounting-rules section 7).
+    "COMPLETED": {"PAID"},
 }
 
 
@@ -908,7 +909,8 @@ def update_order_status(
 ) -> None:
     """Moving from DRAFT/PENDING into PAID/COMPLETED is the payment: it sets
     paid_date (default today) and freezes the settlement fields. PAID→COMPLETED
-    is not a new payment, so paid_date is refused there, never ignored."""
+    is not a new payment, so paid_date is refused there, never ignored. COMPLETED→PAID undoes a completion
+    marked by mistake: the status only, no money, stock, date, fee, settlement or cost change."""
     _validate_status(new_status)
 
     order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()

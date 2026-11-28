@@ -61,6 +61,8 @@ export type Actions = {
   /** «ویرایش سفارش» (light edit): offered for every order that is not VOIDED. */
   canEdit: boolean
   onEdit: () => void
+  /** «بازگشت به پرداخت‌شده»: a COMPLETED order goes back to PAID (the status only). */
+  onBack: () => void
   onVoid: () => void
   onCorrect: () => void
 }
@@ -140,6 +142,7 @@ export function HeaderCard({
         </div>
         {!last && <div className="flex justify-end">{print}</div>}
         <EditButton actions={actions} mobile />
+        <BackToPaidButton order={order} actions={actions} mobile />
       </section>
     )
   }
@@ -193,6 +196,7 @@ export function HeaderCard({
         )}
         {print}
         <EditButton actions={actions} />
+        <BackToPaidButton order={order} actions={actions} />
         <span className="grow" />
         {CAN_CANCEL.has(order.status) && (
           <Btn
@@ -263,6 +267,17 @@ function EditButton({ actions, mobile = false }: { actions: Actions; mobile?: bo
     <Btn size={mobile ? "lg" : "md"} className={mobile ? "h-12 w-full" : undefined} disabled={actions.busy} onClick={actions.onEdit}>
       <SquarePen className="size-4" />
       {D.editOrder}
+    </Btn>
+  )
+}
+
+/** «بازگشت به پرداخت‌شده»: only for a COMPLETED order (marked completed but not sent). */
+function BackToPaidButton({ order, actions, mobile = false }: { order: OrderDetail["order"]; actions: Actions; mobile?: boolean }) {
+  if (order.status !== "COMPLETED") return null
+  return (
+    <Btn size={mobile ? "lg" : "md"} className={mobile ? "h-12 w-full" : undefined} disabled={actions.busy} onClick={actions.onBack}>
+      <Undo2 className="size-4 -scale-x-100" />
+      {D.backToPaid}
     </Btn>
   )
 }

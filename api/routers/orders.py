@@ -186,8 +186,9 @@ def change_order_status(
     body: OrderStatusUpdate,
     conn: sqlite3.Connection = Depends(get_db),
 ) -> OrderDetailOut:
-    """Move an order forward (DRAFT → PENDING/PAID/COMPLETED, PENDING →
-    PAID/COMPLETED, PAID → COMPLETED). Anything else is a 409. CANCELLED and
+    """Move an order (DRAFT → PENDING/PAID/COMPLETED, PENDING → PAID/COMPLETED,
+    PAID → COMPLETED, and COMPLETED → PAID for a completion marked by mistake:
+    the status only, nothing else changes). Anything else is a 409. CANCELLED and
     REFUNDED go through /orders/{order_id}/return. Becoming paid sets
     paid_date (body value, default today)."""
     update_order_status(conn, order_id, body.status, paid_date=body.paid_date)

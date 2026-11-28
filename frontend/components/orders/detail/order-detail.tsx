@@ -33,6 +33,7 @@ import { paymentErrorText } from "@/components/payment-methods/copy"
 import { canVoid, voidRefusal } from "@/lib/order-correction"
 import { canEdit } from "@/lib/order-edit"
 import {
+  BackToPaidConfirm,
   CancelDialog,
   ChangePaidDateDialog,
   CommitConfirm,
@@ -61,6 +62,7 @@ type Dialog =
   | { kind: "paid"; target: string }
   | { kind: "paidDate" }
   | { kind: "void" }
+  | { kind: "back" }
   | null
 
 const PAID = new Set(["PAID", "COMPLETED"])
@@ -282,6 +284,7 @@ export function OrderDetail() {
       if (becomesPaid(target)) return openWithDay({ kind: "paid", target }, today())
       void forward(target)
     },
+    onBack: () => setDialog({ kind: "back" }),
     onCancel: () => setDialog({ kind: "cancel" }),
     onRefund: () => setDialog({ kind: "refund" }),
     onChangePaidDate: () => openWithDay({ kind: "paidDate" }, d.order.paid_date ?? today()),
@@ -353,6 +356,11 @@ export function OrderDetail() {
         onConfirm={(reason) =>
           run(d, () => returnOrder(d.order.id, "REFUNDED", reason), () => D.toastRefunded)
         }
+      />
+      <BackToPaidConfirm
+        {...dialogProps}
+        open={dialog?.kind === "back"}
+        onConfirm={() => run(d, () => changeOrderStatus(d.order.id, "PAID", null), (r) => D.toastStatus(statusName(r.order.status)))}
       />
       <CommitConfirm
         {...dialogProps}

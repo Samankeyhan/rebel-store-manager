@@ -169,6 +169,12 @@ export const D = {
   refundOrder: "ثبت مرجوعی",
   sensitive: "عملیات حساس",
   terminalCompleted: "سفارش تکمیل شده است.",
+  // ── COMPLETED → PAID (marked completed but not sent) ──
+  backToPaid: "بازگشت به پرداخت‌شده", // NEW
+  backTitle: (inv: string) => `برگرداندن سفارش ${inv} به «پرداخت‌شده»؟`, // NEW
+  backBody: "فقط وضعیت سفارش عوض می‌شود. موجودی، مبلغ‌ها، تاریخ پرداخت، کارمزد و تسویه تغییری نمی‌کنند.", // NEW
+  backNext: "بعد از آن می‌توانید سفارش را لغو کنید یا دوباره تکمیل‌شده کنید.", // NEW
+  backConfirm: "برگرداندن به پرداخت‌شده", // NEW
   terminalCancelled: "سفارش لغو شده؛ عملیاتی باقی نمانده.",
   terminalRefunded: "مرجوعی ثبت شده؛ عملیاتی باقی نمانده.",
   terminalVoided: "این سفارش باطل شده؛ عملیاتی باقی نمانده.", // NEW
