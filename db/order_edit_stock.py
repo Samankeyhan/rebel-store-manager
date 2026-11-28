@@ -28,7 +28,7 @@ from db.packaging import get_kit
 EDIT_NOTE_PREFIX = "ویرایش سفارش"
 _PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 # Quantities compare to 1e-9 (section 17): a lot left with less than this is closed whole.
-_EPS = Fraction(1, 10**9)
+_EPS = Fraction(1, 1_000_000_000)
 
 
 def _jalali_text(day_iso: str) -> str:
