@@ -1,5 +1,6 @@
 """Customer-facing Persian RTL A4 invoice for an order (rendered for any status; a VOIDED order is marked «باطل» with its replacement's number). Shows only what the customer pays: item prices, line discounts, shipping charge, total.
-Never postage, packaging, fees, unit cost or COGS. Amounts are integer Rial, converted for display only via `db/currency.py`."""
+Never postage, packaging, fees, unit cost or COGS. Amounts are integer Rial, converted for display only via `db/currency.py`.
+Pages: the footer band (the logo and the page number) is reserved on every page; the table header repeats on each page; the totals and the thank-you line are only on the last page; «صفحه ۱ از ۲» shows only with two or more pages. A short invoice is one page. `_plan_pages` decides the rows of each page before anything is drawn. Long product names wrap. The date is the local day, Jalali, in Persian digits («۷ آذر ۱۴۰۵»)."""
 
 import sqlite3
 from pathlib import Path
@@ -20,8 +21,10 @@ from config.store_info import (
     STORE_NAME,
     STORE_PHONE,
 )
+from db import jalali
 from db.currency import currency_label, format_display_number, get_display_currency
 from db.orders import get_order
+from db.timeutil import local_day
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FONTS_DIR = PROJECT_ROOT / "fonts"
@@ -35,6 +38,13 @@ FOOTER_ABOVE_MARGIN = 14
 HEADER_LOGO_TO_NAME_GAP = 22
 HEADER_TEXT_GAP = 20
 HEADER_BOTTOM_GAP = 28
+NAME_LINE_HEIGHT = 14  # a product name that wraps: each further line
+FOOTER_GAP = 14  # between the last table / totals line and the footer band
+PAGE_NUMBER_Y = 40  # baseline of «صفحه ۱ از ۲», below the footer logo
+CONTINUATION_GAP = LINE_HEIGHT * 2  # under the invoice number on pages 2, 3, ...
+# Below the last row: the rule, subtotal, shipping (if any), the total and the thank-you line (see _draw_totals_section).
+TOTALS_NEED = 88
+TOTALS_NEED_WITH_SHIPPING = 106
 
 THANK_YOU_TEXT = "با تشکر از خرید شما"
 THANK_YOU_HEART = "\u2764"  # ❤ (U+2764); ❤️+VS16 leaves a tofu box in Helvetica
@@ -43,6 +53,10 @@ THANK_YOU_HEART_GAP = 5
 THANK_YOU_HEART_COLOR = colors.HexColor("#E53935")
 
 PERSIAN_DIGIT_MAP = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+JALALI_MONTHS = (
+    "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+)
 # U+066B ARABIC DECIMAL SEPARATOR, the Persian decimal mark.
 PERSIAN_DECIMAL_MARK = "٫"
 
@@ -113,21 +127,39 @@ def _resolve_output_dir(output_dir: str) -> Path:
     return path
 
 
-def _truncate_to_width(
-    text: str,
-    font: str,
-    size: int,
-    max_width: float,
-) -> str:
-    if pdfmetrics.stringWidth(text, font, size) <= max_width:
-        return text
-    ellipsis = "…"
-    trimmed = text
-    while trimmed and pdfmetrics.stringWidth(
-        trimmed + ellipsis, font, size
-    ) > max_width:
-        trimmed = trimmed[:-1]
-    return trimmed + ellipsis if trimmed else ellipsis
+def jalali_date_text(day) -> str:
+    """A calendar day as «۷ آذر ۱۴۰۵»: Jalali, Persian digits, the month's name."""
+    jy, jm, jd = jalali.to_jalali(day)
+    return f"{jd} {JALALI_MONTHS[jm - 1]} {jy}".translate(PERSIAN_DIGIT_MAP)
+
+
+def _width(text: str, font: str, size: int) -> float:
+    return pdfmetrics.stringWidth(prepare_persian(text), font, size)
+
+
+def _wrap_name(text: str, font: str, size: int, max_width: float) -> list[str]:
+    """The product name split into lines (logical order, each fits `max_width` once shaped): at spaces, and inside a
+    word only when that one word is wider than the column. Never cut short with an ellipsis."""
+    lines: list[str] = []
+    current = ""
+    for word in text.split():
+        candidate = f"{current} {word}" if current else word
+        if _width(candidate, font, size) <= max_width:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+            current = ""
+        while _width(word, font, size) > max_width and len(word) > 1:
+            cut = len(word) - 1
+            while cut > 1 and _width(word[:cut], font, size) > max_width:
+                cut -= 1
+            lines.append(word[:cut])
+            word = word[cut:]
+        current = word
+    if current or not lines:
+        lines.append(current)
+    return lines
 
 
 def _draw_persian_right(
@@ -207,27 +239,45 @@ def _draw_store_header(c: canvas.Canvas, right: float, y: float) -> float:
     return y - HEADER_BOTTOM_GAP
 
 
-def _draw_footer(c: canvas.Canvas, page_width: float) -> None:
+def _footer_image(page_width: float):
+    """(image, width, height) of the footer logo as drawn, or None when there is no footer file."""
     footer_path = PROJECT_ROOT / FOOTER_PATH
     if not footer_path.is_file():
-        return
-
+        return None
     usable_width = page_width - 2 * PAGE_MARGIN
     img = ImageReader(str(footer_path))
     img_w, img_h = img.getSize()
     scale = min(FOOTER_MAX_HEIGHT / img_h, usable_width / img_w)
-    draw_w = img_w * scale
-    draw_h = img_h * scale
-    x = (page_width - draw_w) / 2
-    y = PAGE_MARGIN + FOOTER_ABOVE_MARGIN
+    return img, img_w * scale, img_h * scale
+
+
+def _content_bottom(page_width: float) -> float:
+    """The lowest baseline the table, the totals and the thank-you line may use on any page: the top of the
+    footer logo, and a gap above it."""
+    footer = _footer_image(page_width)
+    top = PAGE_MARGIN + FOOTER_ABOVE_MARGIN + (footer[2] if footer else 0)
+    return top + FOOTER_GAP
+
+
+def _draw_footer(c: canvas.Canvas, page_width: float) -> None:
+    footer = _footer_image(page_width)
+    if footer is None:
+        return
+    img, draw_w, draw_h = footer
     c.drawImage(
         img,
-        x,
-        y,
+        (page_width - draw_w) / 2,
+        PAGE_MARGIN + FOOTER_ABOVE_MARGIN,
         width=draw_w,
         height=draw_h,
         mask="auto",
     )
+
+
+def _draw_page_number(c: canvas.Canvas, page_width: float, number: int, total: int) -> None:
+    text = f"صفحه {number} از {total}".translate(PERSIAN_DIGIT_MAP)
+    c.setFont("Vazir", 9)
+    c.drawCentredString(page_width / 2, PAGE_NUMBER_Y, prepare_persian(text))
 
 
 def _draw_table_header(c: canvas.Canvas, y: float) -> float:
@@ -241,12 +291,43 @@ def _draw_table_header(c: canvas.Canvas, y: float) -> float:
     return y - TABLE_ROW_HEIGHT
 
 
-def _draw_line_item(c: canvas.Canvas, item, y: float, currency: str) -> float:
+def _name_lines(item) -> list[str]:
+    return _wrap_name(item["product_name"], "Vazir", 10, PRODUCT_NAME_MAX_WIDTH)
+
+
+def _row_extent(item, name_lines: list[str]) -> tuple[float, float]:
+    """(how far the cursor moves down for the row, how far its lowest baseline is below the row's first baseline)."""
+    after_name = (len(name_lines) - 1) * NAME_LINE_HEIGHT + TABLE_ROW_HEIGHT
+    if item["discount_amount"] > 0:
+        return after_name + LINE_HEIGHT, after_name
+    return after_name, after_name - TABLE_ROW_HEIGHT
+
+
+def _plan_pages(
+    items: list, first_y: float, later_y: float, bottom: float, totals_need: float
+) -> list[tuple[list, bool]]:
+    """[(rows, has_totals)] per page. `first_y` / `later_y` is where the first row's baseline goes on page 1 / pages
+    2, 3, ...; no baseline goes below `bottom`; the totals block (and the thank-you line) needs `totals_need` below
+    the last row's cursor and is only on the last page: it gets a page of its own when it does not fit."""
+    pages: list[list] = [[]]
+    y = first_y
+    for item in items:
+        lines = _name_lines(item)
+        advance, lowest = _row_extent(item, lines)
+        if y - lowest < bottom and pages[-1]:
+            pages.append([])
+            y = later_y
+        pages[-1].append((item, lines))
+        y -= advance
+    if y - totals_need < bottom:
+        pages.append([])
+    return [(rows, number == len(pages) - 1) for number, rows in enumerate(pages)]
+
+
+def _draw_line_item(c: canvas.Canvas, item, name_lines: list[str], y: float, currency: str) -> float:
     c.setFont("Vazir", 10)
-    product_name = _truncate_to_width(
-        item["product_name"], "Vazir", 10, PRODUCT_NAME_MAX_WIDTH
-    )
-    c.drawRightString(COL_PRODUCT, y, prepare_persian(product_name))
+    for number, line in enumerate(name_lines):
+        c.drawRightString(COL_PRODUCT, y - number * NAME_LINE_HEIGHT, prepare_persian(line))
 
     qty_text = prepare_persian(str(item["quantity"]))
     c.drawRightString(COL_QUANTITY, y, qty_text)
@@ -255,7 +336,7 @@ def _draw_line_item(c: canvas.Canvas, item, y: float, currency: str) -> float:
     _draw_amount_right(c, COL_UNIT_PRICE, y, item["list_unit_price"], currency, size=10)
     _draw_amount_right(c, COL_LINE_TOTAL, y, _line_total(item), currency, size=10)
 
-    y -= TABLE_ROW_HEIGHT
+    y -= (len(name_lines) - 1) * NAME_LINE_HEIGHT + TABLE_ROW_HEIGHT
 
     if item["discount_amount"] > 0:
         reason = item["discount_reason"] or ""
@@ -351,10 +432,8 @@ def generate_invoice_pdf(
         _draw_persian_right(c, right, y, mark, font="Vazir-Bold", size=11)
         y -= LINE_HEIGHT
 
-    order_date = order["order_date"]
-    if " " in order_date:
-        order_date = order_date.split(" ")[0]
-    _draw_persian_right(c, right, y, f"تاریخ: {order_date}")
+    order_day = jalali_date_text(local_day(order["order_date"], conn))
+    _draw_persian_right(c, right, y, f"تاریخ: {order_day}")
     y -= LINE_HEIGHT * 1.5
 
     customer_name = order["customer_name"]
@@ -367,14 +446,28 @@ def generate_invoice_pdf(
     y -= LINE_HEIGHT * 2
 
     y = _draw_table_header(c, y)
-    for item in items:
-        y = _draw_line_item(c, item, y, currency)
 
-    y = _draw_totals_section(c, order, items, final_total, y, currency)
+    # Everything that goes on each page is decided here, before page 1 is finished (it carries «از N»).
+    later_start = page_height - PAGE_MARGIN - CONTINUATION_GAP
+    later_y = later_start - 6 - TABLE_ROW_HEIGHT  # where _draw_table_header leaves the cursor
+    totals_need = TOTALS_NEED_WITH_SHIPPING if order["shipping_charge"] > 0 else TOTALS_NEED
+    pages = _plan_pages(items, y, later_y, _content_bottom(page_width), totals_need)
 
-    _draw_thank_you_line(c, right, y)
-
-    _draw_footer(c, page_width)
+    for number, (rows, has_totals) in enumerate(pages, start=1):
+        if number > 1:
+            c.showPage()
+            _draw_persian_right(
+                c, right, page_height - PAGE_MARGIN, f"شماره فاکتور: {invoice_num}", font="Vazir-Bold", size=11
+            )
+            y = _draw_table_header(c, later_start)
+        for item, name_lines in rows:
+            y = _draw_line_item(c, item, name_lines, y, currency)
+        if has_totals:
+            y = _draw_totals_section(c, order, items, final_total, y, currency)
+            _draw_thank_you_line(c, right, y)
+        _draw_footer(c, page_width)
+        if len(pages) > 1:
+            _draw_page_number(c, page_width, number, len(pages))
 
     c.save()
     return str(filepath)
