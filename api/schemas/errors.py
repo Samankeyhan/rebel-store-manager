@@ -192,6 +192,19 @@ class OrderDuplicateItemDetails(_Details):
     product_id: int
 
 
+class RecipeChangedSinceSaleDetails(_Details):
+    order_id: int
+    product_id: int
+    product_name: str
+    changed_at: str | None
+
+
+class ProductInactiveDetails(_Details):
+    index: int
+    product_id: int
+    product_name: str
+
+
 class StocktakeAfterSaleDetails(_Details):
     order_id: int
     item_type: str
@@ -369,6 +382,8 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.ORDER_BULK_NOT_ELIGIBLE: OrderBulkNotEligibleDetails,
     C.ORDER_EDIT_NOT_ALLOWED: OrderEditNotAllowedDetails,
     C.ORDER_DUPLICATE_ITEM: OrderDuplicateItemDetails,
+    C.RECIPE_CHANGED_SINCE_SALE: RecipeChangedSinceSaleDetails,
+    C.PRODUCT_INACTIVE: ProductInactiveDetails,
     C.ORDER_RETURN_NOT_ALLOWED: OrderReturnNotAllowedDetails,
     C.BACKUP_FAILED: BackupFailedDetails,
     C.NAME_DUPLICATE: NameDuplicateDetails,

@@ -74,6 +74,12 @@ class ErrorCode(StrEnum):
                                      cancelled or refunded from its status, or it already was
     ORDER_DUPLICATE_ITEM             index (0-based line), product_id (field items.N.product_id): an order edit sent two
                                      lines of one product (an order has one line per product)
+    RECIPE_CHANGED_SINCE_SALE        order_id, product_id, product_name, changed_at (UTC moment of the first recipe
+                                     change after the sale; None = the recipe history of that sale is unknown): an
+                                     order edit would give back materials of made units by a recipe that is not the
+                                     one they were made with
+    PRODUCT_INACTIVE                 index (0-based line), product_id, product_name (field items.N.product_id): an order
+                                     edit adds units of an archived product
     SUPPLIER_REQUIRED_FOR_CREDIT     - (field supplier_id): a purchase not paid in full needs a supplier
     SUPPLIER_PAYMENT_EXCEEDS_DUE     purchase_id (the purchase invoice), outstanding: an allocation is larger than what
                                      the purchase still owes
@@ -187,6 +193,8 @@ class ErrorCode(StrEnum):
     ORDER_BULK_NOT_ELIGIBLE = "ORDER_BULK_NOT_ELIGIBLE"
     ORDER_EDIT_NOT_ALLOWED = "ORDER_EDIT_NOT_ALLOWED"
     ORDER_DUPLICATE_ITEM = "ORDER_DUPLICATE_ITEM"
+    RECIPE_CHANGED_SINCE_SALE = "RECIPE_CHANGED_SINCE_SALE"
+    PRODUCT_INACTIVE = "PRODUCT_INACTIVE"
     ORDER_RETURN_NOT_ALLOWED = "ORDER_RETURN_NOT_ALLOWED"
 
     # Supplier payables

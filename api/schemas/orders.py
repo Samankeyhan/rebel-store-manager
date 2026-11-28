@@ -303,7 +303,7 @@ class ReturnPreviewOut(BaseModel):
 
 
 class OrderEditItem(BaseModel):
-    """One line of an edit: the stored products and quantities, with the unit price and discount to keep."""
+    """One line of an edit: a product (one line per product), its new quantity, unit price and discount."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -318,8 +318,9 @@ class OrderEdit(BaseModel):
     """An edit in place (accounting-rules section 20, "Light edit" and "Edit: lines and kit"): only the fields sent
     change; omitted = unchanged. Days are local "YYYY-MM-DD"; order_date keeps the order's local time of day.
     payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge or
-    items (omitted = recomputed). `items` is the full list of lines (same products and quantities: price and discount
-    only); `packaging_kit_id` null = no kit."""
+    items (omitted = recomputed). `items` is the full list of lines, at least one, one per product: a quantity may change,
+    a product may be added (a line that is not stored) or removed (a stored product that is not listed), and every
+    price and discount; `packaging_kit_id` null = no kit."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -402,19 +403,29 @@ class OrderEditLineValueOut(BaseModel):
 
 
 class OrderEditLineOut(BaseModel):
-    """A line whose price or discount changes, before and after."""
+    """A line the edit changes (`change` changed: quantity, price, discount or cost), adds (no `before`) or removes
+    (no `after`), before and after."""
 
     model_config = ConfigDict(extra="forbid")
 
+    change: Literal["added", "removed", "changed"]
     product_id: int
     product_name: str
-    before: OrderEditLineValueOut
-    after: OrderEditLineValueOut
+    before: OrderEditLineValueOut | None
+    after: OrderEditLineValueOut | None
+
+
+class OrderEditStockReasonOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    out: float
+    returned: float
 
 
 class OrderEditStockOut(BaseModel):
-    """A material a kit change moves: how much goes out and comes back, its unit cost before and after, and the local
-    day of the stocktake that counted it after the sale (then its stock does not move, only the order's cost)."""
+    """A product or material an edit moves (lines and kit): how much goes out and comes back, in total and per reason
+    (SALE, PRODUCTION_CONSUMPTION, PACKAGING), its unit cost before and after, and the local day of the stocktake that
+    counted it after the sale (then its stock does not move, only the order's cost). A product has no unit."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -427,6 +438,7 @@ class OrderEditStockOut(BaseModel):
     unit_cost_before: Rial | None
     unit_cost_after: Rial | None
     counted_on: str | None
+    reasons: dict[str, OrderEditStockReasonOut]
 
 
 class OrderEditPreviewOut(BaseModel):

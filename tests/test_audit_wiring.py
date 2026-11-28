@@ -24,6 +24,7 @@ NOT_AUDITED_OPERATIONS = {
     "transaction",
     "audit_trigger_sql",  # builds migration SQL text; writes nothing
     "stocktake_after",  # read-only; its SQL only names the audit action 'INSERT'
+    "recipe_change_after",  # read-only; its SQL only names the audit actions 'INSERT' / 'DELETE'
 }
 
 _WRITES = re.compile(r"\b(INSERT|UPDATE|DELETE)\b|\btransaction\(")

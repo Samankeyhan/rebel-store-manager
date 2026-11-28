@@ -144,6 +144,45 @@ def get_recipe(conn: sqlite3.Connection, product_id: int) -> list[dict]:
     return [dict(row) for row in rows]
 
 
+def recipe_change_after(conn: sqlite3.Connection, product_id: int, movement_id: int | None) -> dict:
+    """Read-only: whether the recipe of `product_id` changed after stock movement `movement_id` was written, read from
+    the audit log: {known, changed_at}. `known` is False when the movement's own audit INSERT is not in the log (a sale
+    older than the log), and the recipe history of that sale is then unknown. `changed_at` is the UTC moment of the first
+    recipe row INSERT / UPDATE / DELETE of this product logged after it (None: none). An UPDATE row holds only the
+    changed columns, so its product is found from the row itself or from its INSERT / DELETE row."""
+    if movement_id is None:
+        return {"known": False, "changed_at": None}
+    anchor = conn.execute(
+        "SELECT id FROM audit_log WHERE entity_type = 'stock_movements' AND entity_id = ? AND action = 'INSERT'",
+        (str(movement_id),),
+    ).fetchone()
+    if anchor is None:
+        return {"known": False, "changed_at": None}
+    rows = conn.execute(
+        """
+        SELECT a.ts,
+               COALESCE(
+                   json_extract(COALESCE(a.after_json, a.before_json), '$.product_id'),
+                   (SELECT r.product_id FROM product_recipe r WHERE r.id = CAST(a.entity_id AS INTEGER)),
+                   (SELECT json_extract(COALESCE(b.after_json, b.before_json), '$.product_id')
+                    FROM audit_log b
+                    WHERE b.entity_type = 'product_recipe' AND b.entity_id = a.entity_id
+                      AND b.action IN ('INSERT', 'DELETE')
+                    ORDER BY b.id LIMIT 1)
+               ) AS product_id,
+               json_extract(a.before_json, '$.product_id') AS before_product
+        FROM audit_log a
+        WHERE a.entity_type = 'product_recipe' AND a.id > ?
+        ORDER BY a.id
+        """,
+        (anchor["id"],),
+    ).fetchall()
+    for row in rows:
+        if row["product_id"] == product_id or row["before_product"] == product_id:
+            return {"known": True, "changed_at": row["ts"]}
+    return {"known": True, "changed_at": None}
+
+
 def recipe_costs(conn: sqlite3.Connection, product_ids: list[int] | None = None) -> dict[int, dict]:
     """What one unit of each product costs to make from its recipe today, for display only (accounting rules section 13).
 

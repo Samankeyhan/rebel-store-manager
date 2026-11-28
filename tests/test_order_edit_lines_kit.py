@@ -362,12 +362,10 @@ def test_unchanged_lines_write_nothing(test_db, shop):
 
 
 @pytest.mark.parametrize("change, field", [
-    (lambda items, shop: items[0].update(quantity=3), "items.0.quantity"),
-    (lambda items, shop: items.append({"product_id": shop["other"], "quantity": 1, "unit_price": 5}), "items"),
     (lambda items, shop: items[0].update(discount_amount=2_000_001), "items.0.discount_amount"),
     (lambda items, shop: items[0].update(unit_price=-1), "items.0.unit_price"),
 ])
-def test_lines_cannot_be_resized_added_or_overdiscounted(test_db, shop, change, field):
+def test_lines_cannot_be_overdiscounted_or_negatively_priced(test_db, shop, change, field):
     order_id = _sell(test_db, shop)
     items = _items(test_db, order_id)
     change(items, shop)
@@ -394,7 +392,7 @@ def test_the_preview_lists_changed_lines(test_db, shop):
     items[1]["discount_amount"] = 50_000
     preview = plan_order_edit(test_db, order_id, {"items": items})
     assert preview["lines"] == [{
-        "product_id": shop["other"], "product_name": "Second LP",
+        "change": "changed", "product_id": shop["other"], "product_name": "Second LP",
         "before": {"quantity": 1, "list_unit_price": 300_000, "discount_amount": 0, "unit_cost_at_time": 150_000},
         "after": {"quantity": 1, "list_unit_price": 300_000, "discount_amount": 50_000, "unit_cost_at_time": 150_000},
     }]
