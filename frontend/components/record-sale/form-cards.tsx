@@ -10,8 +10,9 @@ import { CHANNEL_IDS, CHANNELS, STATUS_IDS, STATUSES, T, type Channel, type Sale
 import { channelSummaryLine, resolveKit, type Summary } from "./derive"
 import { moneyProps } from "./money-field"
 import { FeeField, PaidDateField, PaymentMethodField, ReferenceField, SaleDateField, type PaymentUi } from "./payment-fields"
-import { Help, Label, MoneyInput, OptionTile, PostageBadge, SectionCard, cardClass } from "./primitives"
-import type { Action, FormState, KitChoice } from "./state"
+import { statusName } from "@/components/common/status"
+import { Help, Label, Lockable, MoneyInput, OptionTile, PostageBadge, SectionCard, cardClass } from "./primitives"
+import { fieldLocked, type Action, type FormState, type KitChoice } from "./state"
 
 type CardProps = {
   state: FormState
@@ -26,7 +27,29 @@ type CardProps = {
 // ── [1] کانال فروش و مشتری ──────────────────────────────────────────────
 
 export function ChannelCard({ state, catalog, dispatch, onChannel, mobile, payment }: CardProps) {
-  const radios = (
+  const editing = state.editOf != null
+  const lockedChannel = (
+    <p className="flex items-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-surface-2 px-3 py-2 text-[13px]">
+      <Lock className="size-3.5 shrink-0 text-text-3" aria-hidden />
+      <span>{T.editChannelLocked(CHANNELS[state.channel].name)}</span>
+    </p>
+  )
+  const notes = editing ? (
+    <div className={cn("flex flex-col gap-1.5", !mobile && "max-w-[520px]")}>
+      <Label htmlFor="sale-notes" optional>
+        {T.editNotesLabel}
+      </Label>
+      <textarea
+        id="sale-notes"
+        value={state.notes}
+        maxLength={500}
+        rows={2}
+        onChange={(e) => dispatch({ type: "notes", value: e.target.value })}
+        className="w-full rounded-lg border border-border-strong bg-card px-3 py-2 text-sm outline-none focus:border-heading focus:ring-3 focus:ring-ring/30"
+      />
+    </div>
+  ) : null
+  const radios = editing ? lockedChannel : (
     <div
       role="radiogroup"
       aria-label={T.channelLabel}
@@ -97,7 +120,10 @@ export function ChannelCard({ state, catalog, dispatch, onChannel, mobile, payme
         {radios}
         <p className="text-xs leading-[19px] text-text-3">{channelSummaryLine(state, catalog)}</p>
         {customer}
-        <SaleDateField state={state} dispatch={dispatch} payment={payment} mobile />
+        <Lockable locked={fieldLocked(state, "money")}>
+          <SaleDateField state={state} dispatch={dispatch} payment={payment} mobile />
+        </Lockable>
+        {notes}
       </section>
     )
   }
@@ -105,9 +131,12 @@ export function ChannelCard({ state, catalog, dispatch, onChannel, mobile, payme
   return (
     <SectionCard id="s1" title={T.channelCard} caption={T.channelCardCaption} bodyClassName="flex flex-col gap-4">
       {radios}
-      <p className="text-xs leading-[19px] text-text-3">{T.channelHelp}</p>
+      {!editing && <p className="text-xs leading-[19px] text-text-3">{T.channelHelp}</p>}
       {customer}
-      <SaleDateField state={state} dispatch={dispatch} payment={payment} mobile={false} />
+      <Lockable locked={fieldLocked(state, "money")}>
+        <SaleDateField state={state} dispatch={dispatch} payment={payment} mobile={false} />
+      </Lockable>
+      {notes}
     </SectionCard>
   )
 }
@@ -214,24 +243,40 @@ export function ShippingCard({ state, catalog, dispatch, summary, mobile }: Card
         <h2 id="s3" className="text-sm font-bold text-heading">
           {T.shippingCard}
         </h2>
-        {shipping}
-        {kits}
+        <Lockable locked={fieldLocked(state, "money")}>{shipping}</Lockable>
+        <Lockable locked={fieldLocked(state, "money")}>{kits}</Lockable>
       </section>
     )
   }
   return (
     <SectionCard id="s3" title={T.shippingCard} bodyClassName="flex flex-col gap-[18px]">
-      {shipping}
-      {kits}
+      <Lockable locked={fieldLocked(state, "money")}>{shipping}</Lockable>
+      <Lockable locked={fieldLocked(state, "money")}>{kits}</Lockable>
     </SectionCard>
   )
 }
 
 // ── [4a] هزینه‌های داخلی ─────────────────────────────────────────────────
 
+/** «ویرایش سفارش»: the order's own postage cost, editable (its frozen figure; a cost, never on the invoice). */
+function EditPostageField({ state, dispatch, mobile }: Pick<CardProps, "state" | "dispatch" | "mobile">) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor="sale-postage">{T.editPostageLabel}</Label>
+      <MoneyInput
+        id="sale-postage"
+        {...moneyProps(state, dispatch, "postage", state.postage ?? 0, (n) => dispatch({ type: "postage", value: n }))}
+        className={mobile ? "h-11" : undefined}
+      />
+      <Help>{T.editPostageHelp}</Help>
+    </div>
+  )
+}
+
 export function InternalCostsCard({ state, catalog, dispatch, summary, mobile, payment }: CardProps) {
   const paymentProps = { state, dispatch, payment, mobile }
   const window = catalog.settings.postage_estimate_window
+  const editing = state.editOf != null
   if (mobile) {
     return (
       <section className={cn(cardClass, "flex flex-col gap-3.5 bg-surface-2 p-3.5")} aria-labelledby="s4">
@@ -239,19 +284,27 @@ export function InternalCostsCard({ state, catalog, dispatch, summary, mobile, p
           <Lock className="size-4" aria-hidden />
           {T.internalCard}
         </h2>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-xs font-semibold">{T.postageLabelMobile}</span>
-          <div className="flex h-11 items-center rounded-lg border border-dashed border-border-strong bg-card px-3">
-            <b className={cn(!summary.postageOn && "text-text-3")}>
-              <Money value={summary.postage} />
-            </b>
+        {editing ? (
+          <Lockable locked={fieldLocked(state, "postage")}>
+            <EditPostageField state={state} dispatch={dispatch} mobile />
+          </Lockable>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs font-semibold">{T.postageLabelMobile}</span>
+            <div className="flex h-11 items-center rounded-lg border border-dashed border-border-strong bg-card px-3">
+              <b className={cn(!summary.postageOn && "text-text-3")}>
+                <Money value={summary.postage} />
+              </b>
+            </div>
+            <span className="text-[11px] leading-[17px] text-text-3">
+              {summary.postageOn ? T.postageHint(window) : T.postageHelpOff(CHANNELS[state.channel].name)}
+            </span>
           </div>
-          <span className="text-[11px] leading-[17px] text-text-3">
-            {summary.postageOn ? T.postageHint(window) : T.postageHelpOff(CHANNELS[state.channel].name)}
-          </span>
-        </div>
-        <PaymentMethodField {...paymentProps} />
-        <FeeField {...paymentProps} summary={summary} />
+        )}
+        <Lockable locked={fieldLocked(state, "money")}>
+          <PaymentMethodField {...paymentProps} />
+          <FeeField {...paymentProps} summary={summary} />
+        </Lockable>
         <ReferenceField state={state} dispatch={dispatch} mobile />
         <Help>{T.internalMobileNote}</Help>
       </section>
@@ -265,18 +318,26 @@ export function InternalCostsCard({ state, catalog, dispatch, summary, mobile, p
       icon={<Lock className="size-4" aria-hidden />}
       bodyClassName="flex flex-col gap-3.5"
     >
-      <div className="flex flex-col gap-1.5">
-        <Label>{T.postageLabel}</Label>
-        <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-dashed border-border-strong bg-surface-2 px-3">
-          <span className={cn("font-bold tabular-nums", !summary.postageOn && "text-text-3")}>
-            {formatMoney(summary.postage)}
-          </span>
-          <PostageBadge on={summary.postageOn} />
+      {editing ? (
+        <Lockable locked={fieldLocked(state, "postage")}>
+          <EditPostageField state={state} dispatch={dispatch} mobile={false} />
+        </Lockable>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <Label>{T.postageLabel}</Label>
+          <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-dashed border-border-strong bg-surface-2 px-3">
+            <span className={cn("font-bold tabular-nums", !summary.postageOn && "text-text-3")}>
+              {formatMoney(summary.postage)}
+            </span>
+            <PostageBadge on={summary.postageOn} />
+          </div>
+          <Help>{summary.postageOn ? T.postageHelpOn(window) : T.postageHelpOff(CHANNELS[state.channel].name)}</Help>
         </div>
-        <Help>{summary.postageOn ? T.postageHelpOn(window) : T.postageHelpOff(CHANNELS[state.channel].name)}</Help>
-      </div>
-      <PaymentMethodField {...paymentProps} />
-      <FeeField {...paymentProps} summary={summary} />
+      )}
+      <Lockable locked={fieldLocked(state, "money")}>
+        <PaymentMethodField {...paymentProps} />
+        <FeeField {...paymentProps} summary={summary} />
+      </Lockable>
       <ReferenceField state={state} dispatch={dispatch} mobile={false} />
     </SectionCard>
   )
@@ -285,6 +346,20 @@ export function InternalCostsCard({ state, catalog, dispatch, summary, mobile, p
 // ── [4b] وضعیت سفارش ─────────────────────────────────────────────────────
 
 export function StatusCard({ state, dispatch, mobile, payment }: CardProps) {
+  if (state.editOf != null) {
+    // An edit keeps the status (it moves on the order screen); only the payment day can change here.
+    return (
+      <SectionCard id="s5" title={T.statusCard} bodyClassName="flex flex-col gap-3">
+        <p className="flex items-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-surface-2 px-3 py-2 text-[13px]">
+          <Lock className="size-3.5 shrink-0 text-text-3" aria-hidden />
+          <span>{T.editStatusLocked(statusName(state.editStatus ?? state.status))}</span>
+        </p>
+        <Lockable locked={fieldLocked(state, "paidDate")}>
+          <PaidDateField state={state} dispatch={dispatch} payment={payment} mobile={mobile} />
+        </Lockable>
+      </SectionCard>
+    )
+  }
   const seg = (
     <div
       role="radiogroup"

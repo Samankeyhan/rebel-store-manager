@@ -5,6 +5,7 @@
 
 import type { Catalog, OrderCreate, OrderDetail, PaymentMethod, Schemas } from "@/lib/api"
 import type { CorrectionPrefill } from "@/lib/order-correction"
+import type { EditLocks, FullEditForm } from "@/lib/order-edit"
 import type { Channel, SaleStatus } from "./copy"
 
 export type Product = Schemas["ProductOut"]
@@ -69,7 +70,7 @@ export type ServerIssue =
  * sign, too large). Its last exact value stays in the
  * form; the field id is listed here, and while any is, nothing is submitted.
  */
-export type MoneyField = `price:${number}` | `discount:${number}` | "shipping" | "fee"
+export type MoneyField = `price:${number}` | `discount:${number}` | "shipping" | "fee" | "postage"
 
 export const priceField = (key: number): MoneyField => `price:${key}`
 export const discountField = (key: number): MoneyField => `discount:${key}`
@@ -109,7 +110,24 @@ export type FormState = {
   correctionOf: number | null
   /** Why the replaced order was wrong; required to save a correction. */
   correctionReason: string
+  /**
+   * Edit mode («ویرایش سفارش», PATCH /orders/{id}): the order edited in place, else null. Its channel, status,
+   * products and quantities stay; postage and notes are on the form only then.
+   */
+  editOf: number | null
+  /** Edit mode: the order's postage cost (integer Rial; the frozen figure, not an estimate). */
+  postage: number | null
+  /** Edit mode: the order's notes. */
+  notes: string
+  /** Edit mode: which fields the order can take (lib/order-edit.ts editLocks); null for a sale or a correction. */
+  editLocks: EditLocks | null
+  /** Edit mode: the order's own status (DRAFT, PENDING, PAID, COMPLETED, CANCELLED, REFUNDED); null otherwise. */
+  editStatus: string | null
 }
+
+/** Edit mode: a group of fields the order cannot take (its status, a settlement). `money` = date, method, shipping, lines, kit. */
+export const fieldLocked = (state: FormState, group: "money" | "postage" | "paidDate"): boolean =>
+  state.editLocks != null && !state.editLocks[group]
 
 export function emptyLine(key: number): Line {
   return {
@@ -144,6 +162,39 @@ export function initialState(firstLineKey: number): FormState {
     result: null,
     correctionOf: null,
     correctionReason: "",
+    editOf: null,
+    postage: null,
+    notes: "",
+    editLocks: null,
+    editStatus: null,
+  }
+}
+
+/**
+ * The form for «ویرایش سفارش»: every field of the order (the correction prefill), plus its postage and notes.
+ * Nothing is sent until the owner changes something (lib/order-edit.ts fullEditBody compares with this state).
+ * The sale day stays explicit (never "today"), so a midnight between opening and saving is not a change.
+ */
+export function editState(
+  prefill: CorrectionPrefill,
+  order: { id: number; status: string; postage_cost: number; notes: string | null },
+  /** What the order can take now (lib/order-edit.ts editLocks, read by the caller). */
+  locks: EditLocks,
+  nextKey: () => number,
+  today: string
+): FormState {
+  const known: SaleStatus[] = ["DRAFT", "PENDING", "PAID", "COMPLETED"]
+  const status = (known as string[]).includes(order.status) ? (order.status as SaleStatus) : "PENDING"
+  return {
+    ...correctionState(prefill, order.id, nextKey, today),
+    correctionOf: null,
+    editOf: order.id,
+    orderDate: prefill.orderDate,
+    status,
+    postage: order.postage_cost,
+    notes: order.notes ?? "",
+    editLocks: locks,
+    editStatus: order.status,
   }
 }
 
@@ -230,6 +281,8 @@ export type Action =
   | { type: "moneyInvalid"; field: MoneyField; invalid: boolean }
   | { type: "status"; status: SaleStatus }
   | { type: "correctionReason"; value: string }
+  | { type: "postage"; value: number }
+  | { type: "notes"; value: string }
   | { type: "submitStart" }
   | { type: "submitError"; issue: ServerIssue }
   | { type: "submitSuccess"; result: OrderDetail }
@@ -257,6 +310,8 @@ function patchLine(lines: Line[], key: number, patch: LinePatch): Line[] {
 export function reducer(state: FormState, action: Action): FormState {
   switch (action.type) {
     case "channel":
+      // An edit keeps the order's channel (PATCH /orders/{id} has no channel).
+      if (state.editOf != null) return state
       // §5: shipping and kit fall back to the new channel's defaults, and
       // every line whose price wasn't typed by hand is re-priced.
       const repriced = new Set<MoneyField>()
@@ -347,12 +402,18 @@ export function reducer(state: FormState, action: Action): FormState {
       })
     }
     case "status":
+      // An edit keeps the order's status (it changes on the order screen).
+      if (state.editOf != null) return state
       // A correction is recorded as a sale, never a draft (the server refuses one).
       if (action.status === "DRAFT" && state.correctionOf != null) return state
       // DRAFT and PENDING aren't paid: no payment day.
       return edit(state, { status: action.status, paidDate: PAID.includes(action.status) ? state.paidDate : null })
     case "correctionReason":
       return edit(state, { correctionReason: action.value })
+    case "postage":
+      return edit(state, { postage: action.value })
+    case "notes":
+      return edit(state, { notes: action.value })
     case "submitStart":
       return { ...state, saving: true, serverIssue: null }
     case "submitError":
@@ -444,6 +505,37 @@ export function buildOrderBody(state: FormState, resolved: ResolvedMethod, today
     status: state.status,
     ...(state.orderDate ? { order_date: state.orderDate } : {}),
     ...(paid ? { paid_date: paid } : {}),
+  }
+}
+
+/** The kit the form picks, as an id (null = none): "default" is the channel's default kit. */
+export function kitIdOf(state: FormState, catalog: Catalog): number | null {
+  if (state.kit.kind === "kit") return state.kit.id
+  if (state.kit.kind === "none") return null
+  return catalog.settings.channels[state.channel]?.default_packaging_kit_id ?? null
+}
+
+/** The edit form reduced to what PATCH /orders/{id} can change (lib/order-edit.ts fullEditBody). */
+export function fullEditForm(state: FormState, catalog: Catalog, resolved: ResolvedMethod, today: string): FullEditForm {
+  return {
+    orderDay: orderDay(state, today),
+    paid: PAID.includes(state.status),
+    paidDay: paidDay(state, today),
+    methodId: resolved.kind === "method" ? resolved.method.id : null,
+    shipping: state.invalidMoney.includes("shipping") ? null : (state.shipping ?? defaultShipping(state, catalog)),
+    postage: state.invalidMoney.includes("postage") ? null : state.postage,
+    kitId: kitIdOf(state, catalog),
+    lines: state.lines.map((l) => ({
+      productId: l.productId as number,
+      qty: l.qty,
+      unitPrice: l.unitPrice,
+      discount: l.discountOpen ? l.discount : 0,
+      discountReason: l.discountOpen ? l.discountReason : "",
+    })),
+    manualFee: state.feeMode === "manual" ? state.fee : null,
+    reference: state.reference,
+    customerName: state.customerName,
+    notes: state.notes,
   }
 }
 

@@ -16,6 +16,19 @@ import { currencyLabel, moneyInputDisplay, moneyInputTextOf, parseMoneyInput, ty
 import { useCurrency } from "@/lib/use-currency"
 import { T } from "./copy"
 
+/**
+ * «ویرایش سفارش»: a group of fields the order cannot take now (its status, a settlement). A disabled fieldset
+ * makes every input and button inside read-only at once; the server still names the refusal in the review.
+ */
+export function Lockable({ locked, children }: { locked: boolean; children: React.ReactNode }) {
+  if (!locked) return <>{children}</>
+  return (
+    <fieldset disabled className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0 opacity-60">
+      {children}
+    </fieldset>
+  )
+}
+
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
 
 const btnVariants = {

@@ -35,7 +35,7 @@ export function BulkBar({
       className={cn(
         "flex flex-col gap-2 border-border bg-card",
         mobile
-          ? "fixed inset-x-0 bottom-0 z-30 border-t px-4 pt-3 pb-5"
+          ? "border-t px-4 pt-3 pb-5"
           : "rounded-xl border px-4 py-3 shadow-[0_1px_2px_rgba(18,22,38,.06)]"
       )}
     >

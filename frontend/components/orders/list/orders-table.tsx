@@ -145,7 +145,7 @@ export function OrdersTable({
           <table className="w-full border-separate border-spacing-0 text-[13.5px]">
             <thead>
               <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
-                <th scope="col" className="w-10 pe-0!">
+                <th scope="col" className="sticky start-0 z-20 w-10 pe-0!">
                   <input
                     type="checkbox"
                     aria-label={L.selectShown}
@@ -187,7 +187,7 @@ export function OrdersTable({
                     selected.has(o.id) && "[&>td]:bg-surface-2"
                   )}
                 >
-                  <td className="pe-0!" onClick={(e) => e.stopPropagation()}>
+                  <td className="sticky start-0 z-10 bg-card pe-0!" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label={L.selectRow(o.invoice_number ?? `#${o.id}`)}
@@ -210,8 +210,16 @@ export function OrdersTable({
                   <td>
                     <ChannelBadge channel={o.channel} />
                   </td>
-                  <td className="max-w-[140px] truncate text-text-2">{o.payment_method_name ?? "—"}</td>
-                  <td className="max-w-[260px] truncate">{o.customer_name || "—"}</td>
+                  <td className="text-text-2">
+                    <span className="block max-w-[140px] truncate" title={o.payment_method_name ?? undefined}>
+                      {o.payment_method_name ?? "—"}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="block max-w-[260px] truncate" title={o.customer_name ?? undefined}>
+                      {o.customer_name || "—"}
+                    </span>
+                  </td>
                   <td>
                     <StatusBadge status={o.status} />
                   </td>

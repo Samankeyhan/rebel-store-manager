@@ -109,7 +109,28 @@ export function resolveKit(state: FormState, catalog: Catalog): Kit | null {
 export { defaultShipping, orderTotal } from "./state"
 
 /** What the screen knows about the order's payment method and its fee (`methods`: null when the list couldn't be loaded). */
-export type PaymentView = { resolved: ResolvedMethod; preview: FeePreview; methods: PaymentMethod[] | null }
+export type PaymentView = {
+  resolved: ResolvedMethod
+  preview: FeePreview
+  methods: PaymentMethod[] | null
+  /**
+   * «ویرایش سفارش»: the order's frozen figures (its lines keep their cost; the kit and the fee keep theirs until
+   * a change recomputes them). A preview: the review step shows what the server will do.
+   */
+  frozen?: FrozenOrder
+}
+
+/** The stored figures of the order being edited (OrderDetailOut), in integer Rial. */
+export type FrozenOrder = {
+  /** Σ quantity × unit_cost_at_time. */
+  cogs: number
+  packagingCost: number
+  kitId: number | null
+  fee: number
+  /** The customer total the fee was computed on. */
+  total: number
+  methodId: number | null
+}
 
 export function derive(
   state: FormState,
@@ -118,6 +139,9 @@ export function derive(
   recipes: Record<number, RecipeState>,
   payment: PaymentView
 ): Derived {
+  // «ویرایش سفارش»: the order's products and quantities stay and its stock is already taken, so none of the
+  // new-sale checks on stock, recipes or costs apply; the server names any refusal in the review.
+  const editing = state.editOf != null
   const blocking = state.status !== "DRAFT"
   const sev: Severity = blocking ? "error" : "warn"
   const issue = state.serverIssue
@@ -134,7 +158,7 @@ export function derive(
     const index = i + 1
     const product = line.productId == null ? null : products.get(line.productId) ?? null
     const madeToOrder = !!product?.made_to_order
-    const recipe = product && madeToOrder ? recipes[product.id] ?? { status: "loading" } : null
+    const recipe = product && madeToOrder && !editing ? recipes[product.id] ?? { status: "loading" } : null
     const gross = line.qty * line.unitPrice
     const lineDiscount = line.discountOpen ? line.discount : 0
     const messages: LineMessage[] = []
@@ -155,10 +179,10 @@ export function derive(
       errors.push(T.v6)
     }
 
-    let meta: string = T.pickProductHelp
+    let meta: string = editing && product ? categoryPath(product) : T.pickProductHelp
     let stockPill: LineView["stockPill"] = null
 
-    if (product) {
+    if (product && !editing) {
       const stock = product.current_stock
       if (madeToOrder) {
         // §13: made-to-order is manufactured at sale — never blocked for
@@ -306,30 +330,45 @@ export function derive(
   if (moneyBlocked(state)) errors.push(T.vMoney)
   // A payment method the API would refuse, or one we couldn't load: never sent as "no method".
   const resolved = payment.resolved
-  if (resolved.kind === "inactive") errors.push(T.vMethodInactive(resolved.method.name))
-  if (resolved.kind === "unavailable") errors.push(T.vMethodUnavailable)
+  if (!editing && resolved.kind === "inactive") errors.push(T.vMethodInactive(resolved.method.name))
+  if (!editing && resolved.kind === "unavailable") errors.push(T.vMethodUnavailable)
   // A sale always has a payment method (every status, DRAFT too): none chosen blocks saving.
   const block = methodBlock(
     resolved.kind,
     payment.methods ? payment.methods.filter((m) => m.is_active === 1).length : null
   )
-  if (block === "pick") errors.push(T.vMethodRequired)
-  if (block === "create") errors.push(T.vNoMethods)
+  if (!editing && block === "pick") errors.push(T.vMethodRequired)
+  if (!editing && block === "create") errors.push(T.vNoMethods)
 
   const ch = catalog.settings.channels[state.channel]
   const shippingDefault = defaultShipping(state, catalog)
   const shipping = state.shipping ?? shippingDefault
   const kit = resolveKit(state, catalog)
-  const kitCost = kit?.kit_cost ?? 0
+  const frozen = editing ? payment.frozen : undefined
+  // An edit keeps the kit's frozen cost until the kit changes; then today's cost, as the server will use.
+  const kitCost = frozen && (kit?.id ?? null) === frozen.kitId ? frozen.packagingCost : (kit?.kit_cost ?? 0)
   const postageOn = !!ch?.applies_postage
-  const postage = postageOn ? catalog.postage_estimate : 0
+  // An edit shows the order's own postage (the field on the form); a new sale the current estimate.
+  const postage = editing ? (state.postage ?? 0) : postageOn ? catalog.postage_estimate : 0
+  if (frozen) {
+    cost = frozen.cogs
+    costKnown = true
+  }
   const itemsNet = itemsGross - discount
   // The same function the fee preview is asked with (and that the backend's customer_total matches).
   const total = orderTotal(state, catalog)
   const feeSource: Summary["feeSource"] =
     resolved.kind !== "method" ? "none" : state.feeMode === "manual" ? "manual" : "auto"
-  const fee =
-    feeSource !== "auto" ? state.fee : payment.preview.status === "ready" ? payment.preview.fee : null
+  // An edit keeps the stored fee while nothing the fee depends on (method, total) changed.
+  const methodId = resolved.kind === "method" ? resolved.method.id : null
+  const feeKept = !!frozen && state.feeMode === "auto" && methodId === frozen.methodId && total === frozen.total
+  const fee = feeKept
+    ? frozen.fee
+    : feeSource !== "auto"
+      ? state.fee
+      : payment.preview.status === "ready"
+        ? payment.preview.fee
+        : null
   // A preview mirroring the backend's profit formula; unknown until the fee is.
   const profit = costKnown && fee !== null ? total - cost - kitCost - postage - fee : null
   const shipCost = kitCost + postage
@@ -337,7 +376,7 @@ export function derive(
   // A correction is never saved as a draft, so no message offers it.
   const correcting = state.correctionOf != null
   if (correcting && !state.correctionReason.trim()) errors.push(T.correctReasonMissing)
-  const shownLines = correcting
+  const shownLines = correcting || editing
     ? lines.map((v) => ({ ...v, messages: v.messages.map((m) => ({ ...m, toDraft: false })) }))
     : lines
 

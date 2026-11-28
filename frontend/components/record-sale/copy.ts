@@ -282,6 +282,21 @@ export const T = {
   correctNotVoidable: "فقط سفارش‌های در انتظار، پرداخت‌شده یا تکمیل‌شده که کالایشان کسر شده اصلاح می‌شوند.", // NEW
   correctBackToOrder: "بازگشت به سفارش", // NEW
   correctLoadFailed: "سفارشی که باید اصلاح شود خوانده نشد.", // NEW
+  // ── «ویرایش سفارش» (the same form, in place; the invoice number stays) ──
+  editTitle: "ویرایش سفارش", // NEW
+  editBody: "شمارهٔ فاکتور همین می‌ماند. تاریخ، پرداخت، قیمت و تخفیف اقلام، هزینهٔ ارسال، بسته‌بندی، پست، مشتری و یادداشت را تغییر دهید؛ پیش از ذخیره، اثر هر تغییر را می‌بینید.", // NEW
+  editLinesLocked: "محصول و تعداد اقلام در این نسخه فقط با «اصلاح سفارش» تغییر می‌کند؛ قیمت و تخفیف را همین‌جا تغییر دهید.", // NEW
+  editChannelLocked: (channel: string) => `کانال فروش: ${channel} (در ویرایش تغییر نمی‌کند)`, // NEW
+  editStatusLocked: (status: string) => `وضعیت: ${status} (از صفحهٔ سفارش تغییر می‌کند)`, // NEW
+  editPostageLabel: "هزینهٔ پست (هزینهٔ فروشگاه)", // NEW
+  editPostageHelp: "فقط سود این سفارش تغییر می‌کند؛ روی فاکتور نمی‌آید.", // NEW
+  editNotesLabel: "یادداشت", // NEW
+  editReview: "بررسی تغییرات", // NEW
+  editNoChange: "هنوز چیزی تغییر نکرده است.", // NEW
+  editLoadFailed: "سفارشی که باید ویرایش شود خوانده نشد.", // NEW
+  editBackToOrder: "بازگشت به سفارش", // NEW
+  editBlockedTitle: "این سفارش را نمی‌توان ویرایش کرد", // NEW
+  editVoided: "این سفارش باطل شده و دیگر ویرایش نمی‌شود.", // NEW
   saveDraft: "ذخیره پیش‌نویس",
   saving: "در حال ثبت…",
   cancel: "انصراف",

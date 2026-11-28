@@ -8,6 +8,7 @@ import {
   ApiError,
   correctOrder,
   createOrder,
+  editOrder,
   getCatalog,
   getOrder,
   getVoidPreview,
@@ -20,6 +21,8 @@ import {
 import { refusedProductId } from "@/lib/error-codes"
 import { formatJalali, utcToLocal } from "@/lib/jalali"
 import { canVoid, catalogAfterVoid, correctionPrefill, voidRefusal } from "@/lib/order-correction"
+import { editLocks, editRefusal, fullEditBody, type FullEditForm } from "@/lib/order-edit"
+import { EditReviewDialog } from "@/components/orders/detail/edit-review"
 import { D as OrderCopy } from "@/components/orders/copy"
 import { voidBlockerTexts } from "@/components/orders/detail/dialogs"
 import { isFutureOrderDateError, isStaleSaleDay } from "@/lib/sale-date"
@@ -27,7 +30,7 @@ import { classifyPaymentError } from "@/lib/payment-methods"
 import { DEFAULT_TZ, storeToday } from "@/lib/store-day"
 import { paymentErrorText } from "@/components/payment-methods/copy"
 import { T, type Channel } from "./copy"
-import { derive, orderTotal } from "./derive"
+import { derive, orderTotal, type FrozenOrder } from "./derive"
 import type { PaymentUi } from "./payment-fields"
 import { useFeePreview } from "./use-fee-preview"
 import { Btn } from "./primitives"
@@ -35,9 +38,13 @@ import { ChannelCard, InternalCostsCard, ShippingCard, StatusCard } from "./form
 import { ItemsCard } from "./items-card"
 import { MobileSummarySheet, SummaryPanel } from "./summary-panel"
 import { CorrectionBlocked, CorrectionCard } from "./correction-card"
+import { EditBlocked, EditCard } from "./edit-card"
 import {
   buildOrderBody,
   correctionState,
+  editState,
+  fieldLocked,
+  fullEditForm,
   initialState,
   moneyBlocked,
   orderDay,
@@ -58,7 +65,7 @@ type Load =
   | { status: "loading" }
   | { status: "error"; code: string }
   /** methods: every payment method (inactive included), or null when that request failed. */
-  | { status: "ready"; catalog: Catalog; methods: PaymentMethod[] | null; correction: Correction | null }
+  | { status: "ready"; catalog: Catalog; methods: PaymentMethod[] | null; correction: Correction | null; edit: OrderDetail | null }
 
 function loadErrorCode(error: unknown): string {
   if (error instanceof ApiError && error.status > 0) return `CATALOG_${error.status}`
@@ -138,6 +145,9 @@ export function RecordSale() {
   const params = useSearchParams()
   const raw = params.get("correct") ?? ""
   const correctId = /^\d+$/.test(raw) ? Number(raw) : null
+  // /sales/new/?edit=N opens «ویرایش سفارش»: the order edited in place (a correction wins if both are given).
+  const rawEdit = params.get("edit") ?? ""
+  const editId = correctId == null && /^\d+$/.test(rawEdit) ? Number(rawEdit) : null
 
   React.useEffect(() => {
     let cancelled = false
@@ -147,14 +157,15 @@ export function RecordSale() {
       correctId == null
         ? Promise.resolve(null)
         : Promise.all([getOrder(correctId), getVoidPreview(correctId)]).then(([detail, preview]) => ({ detail, preview }))
-    Promise.all([getCatalog(), listPaymentMethods(true).catch(() => null), correction]).then(
-      ([catalog, methods, c]) => !cancelled && setLoad({ status: "ready", catalog, methods, correction: c }),
+    const edit: Promise<OrderDetail | null> = editId == null ? Promise.resolve(null) : getOrder(editId)
+    Promise.all([getCatalog(), listPaymentMethods(true).catch(() => null), correction, edit]).then(
+      ([catalog, methods, c, e]) => !cancelled && setLoad({ status: "ready", catalog, methods, correction: c, edit: e }),
       (error: unknown) => !cancelled && setLoad({ status: "error", code: loadErrorCode(error) })
     )
     return () => {
       cancelled = true
     }
-  }, [attempt, correctId])
+  }, [attempt, correctId, editId])
 
   const reload = React.useCallback(() => {
     setLoad({ status: "loading" })
@@ -163,6 +174,8 @@ export function RecordSale() {
 
   if (load.status === "loading") return <LoadingView mobile={mobile} />
   if (load.status === "error") return <LoadErrorView code={load.code} onRetry={reload} mobile={mobile} />
+  const e = load.edit
+  if (e && e.order.status === "VOIDED") return <EditBlocked orderId={e.order.id} reason={T.editVoided} mobile={mobile} />
   if (load.catalog.products.length === 0) return <EmptyView mobile={mobile} />
   const c = load.correction
   if (c && (!canVoid(c.detail.order) || c.preview.blockers.length > 0)) {
@@ -171,10 +184,11 @@ export function RecordSale() {
   }
   return (
     <SaleForm
-      key={c ? `correct-${c.detail.order.id}` : "new"}
+      key={c ? `correct-${c.detail.order.id}` : e ? `edit-${e.order.id}` : "new"}
       baseCatalog={load.catalog}
       initialMethods={load.methods}
       correction={c}
+      edit={e}
       mobile={mobile}
       onNewSale={reload}
     />
@@ -187,6 +201,7 @@ function SaleForm({
   baseCatalog,
   initialMethods,
   correction,
+  edit,
   mobile,
   onNewSale,
 }: {
@@ -194,6 +209,8 @@ function SaleForm({
   initialMethods: PaymentMethod[] | null
   /** «اصلاح سفارش»: the order this sale replaces; null for a new sale. */
   correction: Correction | null
+  /** «ویرایش سفارش»: the order edited in place; null otherwise. */
+  edit: OrderDetail | null
   mobile: boolean
   /** Refetches the catalog so the next sale sees fresh stock and costs. */
   onNewSale: () => void
@@ -205,6 +222,12 @@ function SaleForm({
     [baseCatalog, correction]
   )
   const [state, dispatch] = React.useReducer(reducer, undefined, () => {
+    if (edit) {
+      const tz = baseCatalog.settings.timezone || DEFAULT_TZ
+      const today = currentStoreDay(tz)
+      const day = utcToLocal(edit.order.order_date, tz)?.iso ?? today
+      return editState(correctionPrefill(edit, day), edit.order, editLocks(edit.order), nextLineKey, today)
+    }
     if (!correction) return initialState(nextLineKey())
     const tz = baseCatalog.settings.timezone || DEFAULT_TZ
     const today = currentStoreDay(tz)
@@ -220,7 +243,8 @@ function SaleForm({
     .map((l) => (l.productId == null ? null : products.get(l.productId)))
     .filter((p) => p?.made_to_order)
     .map((p) => p!.id)
-  const recipes = useRecipes(mtoIds)
+  // An edit keeps its products and quantities and its stock is already taken: no recipe is read.
+  const recipes = useRecipes(edit ? [] : mtoIds)
 
   // Payment method and its fee (the backend computes it; we only ask for a preview).
   const [methods, setMethods] = React.useState(initialMethods)
@@ -252,7 +276,25 @@ function SaleForm({
   )
   const payment: PaymentUi = { methods, resolved, preview, today, retryMethods: reloadMethods, methodsLoading }
 
-  const d = derive(state, catalog, products, recipes, { resolved, preview, methods })
+  // «ویرایش سفارش»: the order's stored figures; a preview only, the review step shows what the server will do.
+  const frozen: FrozenOrder | undefined = edit
+    ? {
+        cogs: edit.items.reduce((sum, i) => sum + i.quantity * i.unit_cost_at_time, 0),
+        packagingCost: edit.order.packaging_cost,
+        kitId: edit.order.packaging_kit_id,
+        fee: edit.order.transaction_fee,
+        total: edit.customer_total,
+        methodId: edit.order.payment_method_id,
+      }
+    : undefined
+  const d = derive(state, catalog, products, recipes, { resolved, preview, methods, frozen })
+
+  // The form as the order was loaded (its own method id, even before the methods list is read), and what differs now.
+  const [editInitial] = React.useState<FullEditForm | null>(() =>
+    edit ? { ...fullEditForm(state, catalog, resolved, today), methodId: edit.order.payment_method_id } : null
+  )
+  const editBody = editInitial ? fullEditBody(editInitial, fullEditForm(state, catalog, resolved, today)) : null
+  const [reviewOpen, setReviewOpen] = React.useState(false)
 
   const onChannel = (channel: Channel) => dispatch({ type: "channel", channel, products })
   const toDraft = () => dispatch({ type: "status", status: "DRAFT" })
@@ -262,8 +304,8 @@ function SaleForm({
     setOpenPicker(key)
   }
   const cancel = () => {
-    if (correction) {
-      router.push(`/orders/view/?id=${correction.detail.order.id}`)
+    if (correction || edit) {
+      router.push(`/orders/view/?id=${(correction?.detail ?? edit!).order.id}`)
       return
     }
     setOpenPicker(null)
@@ -276,6 +318,11 @@ function SaleForm({
   const [staleDay, setStaleDay] = React.useState<string | null>(null)
   const save = async () => {
     if (!canSave) return
+    // An edit asks the server what it would do first (the review), then saves from there.
+    if (edit) {
+      setReviewOpen(true)
+      return
+    }
     const now = currentStoreDay(timeZone)
     const day = orderDay(state, now)
     if (isStaleSaleDay(day, now)) {
@@ -283,6 +330,23 @@ function SaleForm({
       return
     }
     await submit()
+  }
+  const saveEdit = async () => {
+    if (!edit || !editBody || state.saving) return
+    dispatch({ type: "submitStart" })
+    try {
+      await editOrder(edit.order.id, editBody)
+      router.push(`/orders/view/?id=${edit.order.id}`)
+    } catch (error) {
+      setReviewOpen(false)
+      const refused = error instanceof ApiError ? editRefusal(error) : null
+      const name = resolved.kind === "method" || resolved.kind === "inactive" ? resolved.method.name : null
+      const issue: ServerIssue = refused
+        ? { kind: "generic", message: OrderCopy.editRefusal(refused), code: (error as ApiError).code ?? "ORDERS_409" }
+        : classifyOrderError(error, state, catalog, name)
+      dispatch({ type: "submitError", issue })
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
   }
   const submit = async () => {
     if (!canSave) return
@@ -358,6 +422,21 @@ function SaleForm({
     </Dialog>
   )
 
+  const reviewDialog =
+    edit && editBody ? (
+      <EditReviewDialog
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+        orderId={edit.order.id}
+        invoice={edit.order.invoice_number ?? ""}
+        body={editBody}
+        names={{ methods, kits: catalog.kits.map((k) => ({ id: k.id, name: k.name })) }}
+        mobile={mobile}
+        busy={state.saving}
+        onSave={saveEdit}
+      />
+    ) : null
+
   const closeToast = React.useCallback(() => setToast(null), [])
   const toastNode = toast ? <Toast invoice={toast} onClose={closeToast} /> : null
 
@@ -371,13 +450,13 @@ function SaleForm({
   }
 
   const cardProps = { state, catalog, dispatch, onChannel, summary: d.summary, mobile, payment }
-  const draft = correction ? undefined : toDraft
+  const draft = correction || edit ? undefined : toDraft
   const saveProps = {
     status: state.status,
     disabled: d.saveDisabled,
     saving: state.saving,
     onSave: save,
-    label: correction ? T.saveCorrection : undefined,
+    label: correction ? T.saveCorrection : edit ? T.editReview : undefined,
   }
   const serverAlert = <ServerAlert issue={state.serverIssue} onDraft={draft} />
 
@@ -393,6 +472,7 @@ function SaleForm({
           mobile={mobile}
         />
       )}
+      {edit && <EditCard detail={edit} mobile={mobile} />}
       <Banners banners={d.banners} onDraft={draft} />
       <ChannelCard {...cardProps} />
       <ItemsCard
@@ -406,6 +486,8 @@ function SaleForm({
         openPicker={openPicker}
         setOpenPicker={setOpenPicker}
         mobile={mobile}
+        locked={!!edit}
+        pricesLocked={!!edit && fieldLocked(state, "money")}
       />
       <ShippingCard {...cardProps} />
       {mobile ? (
@@ -435,6 +517,7 @@ function SaleForm({
         />
         {toastNode}
         {staleDialog}
+        {reviewDialog}
       </div>
     )
   }
@@ -455,6 +538,7 @@ function SaleForm({
       />
       {toastNode}
       {staleDialog}
+      {reviewDialog}
     </div>
   )
 }

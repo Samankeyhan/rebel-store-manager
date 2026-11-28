@@ -1,7 +1,7 @@
-// Run with `npm test`. The light order edit: locks, the changed-fields body, the proposed paid day, refusals.
+// Run with `npm test`. The order edit: locks, the changed-fields body of the full form, refusals.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { canEdit, editBlockerRefusal, editBody, editFormFrom, editLocks, editRefusal, formBlocked, proposedPaidDate } from "./order-edit.ts"
+import { canEdit, editBlockerRefusal, editLocks, editRefusal, fullEditBody } from "./order-edit.ts"
 
 const order = {
   status: "PAID",
@@ -28,41 +28,70 @@ test("locks follow status, commit and settlement", () => {
   assert.equal(canEdit({ status: "CANCELLED" }), true)
 })
 
+const line = (productId, over = {}) => ({ productId, qty: 2, unitPrice: 900_000, discount: 0, discountReason: "", ...over })
+const initial = {
+  orderDay: "2026-10-25", paid: true, paidDay: "2026-10-25", methodId: 3, shipping: 1_800_000, postage: 1_250_000,
+  kitId: 4, lines: [line(10), line(11, { qty: 1, unitPrice: 500_000 })], manualFee: null,
+  reference: "", customerName: "مشتری الف", notes: "",
+}
+
 test("an untouched form sends nothing", () => {
-  const initial = editFormFrom(order, "2026-10-25")
-  assert.deepEqual(editBody(initial, { ...initial }), {})
-  assert.deepEqual(editBody(initial, { ...initial, customerName: "  مشتری الف " }), {})
+  assert.deepEqual(fullEditBody(initial, { ...initial }), {})
+  assert.deepEqual(fullEditBody(initial, { ...initial, customerName: "  مشتری الف " }), {})
 })
 
 test("only changed fields are sent, text trimmed and blank as null", () => {
-  const initial = editFormFrom(order, "2026-10-25")
   const form = {
-    ...initial, orderDate: "2026-10-26", paymentMethodId: 1, shipping: 0, postage: 1_250_005,
-    customerName: "   ", notes: " یادداشت ", paidDate: "2026-10-26",
+    ...initial, orderDay: "2026-10-26", methodId: 1, shipping: 0, postage: 1_250_005, paidDay: "2026-10-26",
+    customerName: "   ", notes: " یادداشت ", reference: " ref ",
   }
-  assert.deepEqual(editBody(initial, form), {
+  assert.deepEqual(fullEditBody(initial, form), {
     order_date: "2026-10-26", payment_method_id: 1, paid_date: "2026-10-26", shipping_charge: 0,
-    postage_cost: 1_250_005, customer_name: null, notes: "یادداشت",
+    postage_cost: 1_250_005, customer_name: null, notes: "یادداشت", payment_reference: "ref",
   })
 })
 
-test("a money field with no exact amount is left out and blocks saving", () => {
-  const initial = editFormFrom(order, "2026-10-25")
-  const form = { ...initial, shipping: null }
-  assert.deepEqual(editBody(initial, form), {})
-  assert.equal(formBlocked(form), true)
-  assert.equal(formBlocked(initial), false)
+test("a money field with no exact amount (null) is left out", () => {
+  assert.deepEqual(fullEditBody(initial, { ...initial, shipping: null, postage: null }), {})
 })
 
-test("the paid day follows the order day only when it was the order's own day", () => {
-  const same = editFormFrom(order, "2026-10-25")
-  assert.equal(proposedPaidDate(same, same, "2026-10-27"), "2026-10-27")
-  const later = editFormFrom({ ...order, paid_date: "2026-10-26" }, "2026-10-25")
-  assert.equal(proposedPaidDate(later, later, "2026-10-27"), "2026-10-26")
-  // The user moved the paid day by hand: it stays.
-  assert.equal(proposedPaidDate(same, { ...same, paidDate: "2026-10-20" }, "2026-10-27"), "2026-10-20")
-  const unpaid = editFormFrom({ ...order, paid_date: null }, "2026-10-25")
-  assert.equal(proposedPaidDate(unpaid, unpaid, "2026-10-27"), "")
+test("the paid day is sent only for a paid order, and a missing method is not a change", () => {
+  assert.deepEqual(fullEditBody({ ...initial, paid: false }, { ...initial, paid: false, paidDay: "2026-10-30" }), {})
+  assert.deepEqual(fullEditBody(initial, { ...initial, methodId: null }), {})
+})
+
+test("one changed price sends every line, a closed discount as 0 with no reason", () => {
+  const form = { ...initial, lines: [line(10, { unitPrice: 950_000 }), line(11, { qty: 1, unitPrice: 500_000, discountReason: "x" })] }
+  assert.deepEqual(fullEditBody(initial, form).items, [
+    { product_id: 10, quantity: 2, unit_price: 950_000, discount_amount: 0, discount_reason: null },
+    { product_id: 11, quantity: 1, unit_price: 500_000, discount_amount: 0, discount_reason: null },
+  ])
+})
+
+test("a discount goes with its trimmed reason, and a reason alone is not a discount", () => {
+  const form = { ...initial, lines: [line(10, { discount: 100_000, discountReason: " مشتری ثابت " }), line(11, { qty: 1, unitPrice: 500_000 })] }
+  assert.deepEqual(fullEditBody(initial, form).items?.[0], {
+    product_id: 10, quantity: 2, unit_price: 900_000, discount_amount: 100_000, discount_reason: "مشتری ثابت",
+  })
+  const noAmount = { ...initial, lines: [line(10, { discountReason: "فقط دلیل" }), initial.lines[1]] }
+  assert.equal(fullEditBody(initial, noAmount).items?.[0].discount_reason, null)
+})
+
+test("the kit: another one sends its id, none sends null, unchanged sends nothing", () => {
+  assert.equal(fullEditBody(initial, { ...initial, kitId: 7 }).packaging_kit_id, 7)
+  const none = fullEditBody(initial, { ...initial, kitId: null })
+  assert.equal("packaging_kit_id" in none, true)
+  assert.equal(none.packaging_kit_id, null)
+  assert.equal("packaging_kit_id" in fullEditBody(initial, { ...initial }), false)
+})
+
+test("a hand fee goes only with a change that recomputes the fee", () => {
+  assert.deepEqual(fullEditBody(initial, { ...initial, manualFee: 50_000 }), {})
+  assert.equal(fullEditBody(initial, { ...initial, manualFee: 50_000, shipping: 0 }).transaction_fee, 50_000)
+  assert.equal(fullEditBody(initial, { ...initial, manualFee: 50_000, methodId: 1 }).transaction_fee, 50_000)
+  assert.equal(fullEditBody(initial, { ...initial, manualFee: 50_000, lines: [line(10, { unitPrice: 1 }), initial.lines[1]] }).transaction_fee, 50_000)
+  // Postage and text do not recompute the fee: a hand fee would be refused with them.
+  assert.equal("transaction_fee" in fullEditBody(initial, { ...initial, manualFee: 50_000, postage: 1 }), false)
 })
 
 test("refusals are read from code and details", () => {

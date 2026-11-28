@@ -1,0 +1,201 @@
+"use client"
+
+import * as React from "react"
+import { ArrowLeft, ClipboardCheck } from "lucide-react"
+import { InlineMessage } from "@/components/record-sale/primitives"
+import { getEditPreview, type OrderEditBody, type OrderEditPreview, type PaymentMethod } from "@/lib/api"
+import { formatJalali } from "@/lib/jalali"
+import { formatMoney } from "@/lib/money"
+import { DAY_FIELDS, MONEY_FIELDS, editBlockerRefusal } from "@/lib/order-edit"
+import { formatQuantity } from "@/lib/persian-numbers"
+import { D } from "../copy"
+import { ConfirmShell } from "./confirm-shell"
+
+/** Names for the ids a preview carries (payment methods and kits). */
+export type ReviewNames = { methods: PaymentMethod[] | null; kits: { id: number; name: string }[] }
+
+const MONEY_FIGURES = ["customer_total", "profit", "settlement_amount", "cogs", "packaging_cost"]
+const DAY_FIGURES = ["order_day", "expected_settlement_date"]
+
+/** One value of the before → after list, shown in its unit. */
+export function shown(field: string, value: unknown, names: ReviewNames): string {
+  if (field === "packaging_kit_id") {
+    return value == null ? D.editNoKit : (names.kits.find((k) => k.id === value)?.name ?? String(value))
+  }
+  if (value == null || value === "") return D.editNone
+  if (MONEY_FIELDS.includes(field) || MONEY_FIGURES.includes(field)) {
+    return typeof value === "number" ? formatMoney(value) : String(value)
+  }
+  if (DAY_FIELDS.includes(field) || DAY_FIGURES.includes(field)) return formatJalali(String(value))
+  if (field === "payment_method_id") return names.methods?.find((m) => m.id === value)?.name ?? String(value)
+  return String(value)
+}
+
+export function BeforeAfter({ label, before, after, note }: { label: string; before: string; after: string; note?: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-lg bg-surface-2 px-3 py-2 text-[13px] leading-[21px]">
+      <span className="font-semibold text-text-2">{label}</span>
+      <span className="flex flex-wrap items-center gap-x-2 tabular-nums">
+        <span className="text-text-3 line-through decoration-text-3/50">{before}</span>
+        <ArrowLeft className="size-3.5 shrink-0 text-text-3" aria-hidden />
+        <b>{after}</b>
+      </span>
+      {note && <span className="text-xs text-text-3">{note}</span>}
+    </div>
+  )
+}
+
+/** The Persian refusals of a preview. */
+export function editBlockerTexts(preview: OrderEditPreview): string[] {
+  return preview.blockers.map((b) => {
+    const r = editBlockerRefusal(b)
+    if (r) return D.editRefusal(r)
+    if (b.code === "INSUFFICIENT_STOCK") {
+      return D.editShortStock(String(b.details.item_name ?? ""), Number(b.details.needed ?? 0), Number(b.details.available ?? 0))
+    }
+    return b.code
+  })
+}
+
+/**
+ * What the server's edit preview says: each changed field, each changed line, the stock a kit change moves (with
+ * the materials a stocktake already counted) and the figures, before → after, and every refusal.
+ */
+export function EditReviewBody({ preview, names }: { preview: OrderEditPreview; names: ReviewNames }) {
+  const blockers = editBlockerTexts(preview)
+  const figures = (Object.entries(preview.figures) as [string, { before: unknown; after: unknown }][]).filter(
+    ([, f]) => f.before !== f.after
+  )
+  const nothing = preview.changes.length === 0 && preview.lines.length === 0
+  return (
+    <>
+      {blockers.map((text) => (
+        <InlineMessage key={text} severity="error">
+          {text}
+        </InlineMessage>
+      ))}
+      {nothing ? (
+        <p className="text-[13px] text-text-3">{D.editNoChange}</p>
+      ) : (
+        <>
+          <p className="text-[13px] font-semibold">{D.editReviewLead}</p>
+          {preview.changes.map((c) => (
+            <BeforeAfter
+              key={c.field}
+              label={D.editFieldName(c.field)}
+              before={shown(c.field, c.before, names)}
+              after={shown(c.field, c.after, names)}
+            />
+          ))}
+          {preview.lines.map((l) => (
+            <BeforeAfter
+              key={l.product_id}
+              label={D.editLineName(l.product_name)}
+              before={D.editLineValue(l.before.quantity, l.before.list_unit_price, l.before.discount_amount)}
+              after={D.editLineValue(l.after.quantity, l.after.list_unit_price, l.after.discount_amount)}
+            />
+          ))}
+        </>
+      )}
+      {preview.stock.length > 0 && (
+        <>
+          <p className="text-[13px] font-semibold">{D.editStockLead}</p>
+          {preview.stock.map((s) => (
+            <BeforeAfter
+              key={`${s.item_type}${s.item_id}`}
+              label={D.editStockLine(s.name, formatQuantity(s.out), formatQuantity(s.returned), s.unit ?? "")}
+              before={s.unit_cost_before == null ? D.editNone : formatMoney(s.unit_cost_before)}
+              after={s.unit_cost_after == null ? D.editNone : formatMoney(s.unit_cost_after)}
+              note={s.counted_on ? D.editCounted(formatJalali(s.counted_on)) : undefined}
+            />
+          ))}
+        </>
+      )}
+      {figures.length > 0 && (
+        <>
+          <p className="text-[13px] font-semibold">{D.editFiguresLead}</p>
+          {figures.map(([name, f]) => (
+            <BeforeAfter
+              key={name}
+              label={D.editFigureName(name)}
+              before={shown(name, f.before, names)}
+              after={shown(name, f.after, names)}
+            />
+          ))}
+        </>
+      )}
+    </>
+  )
+}
+
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; preview: OrderEditPreview }
+
+/**
+ * The review step of the full edit page: asks the server what `body` would do, shows it, and saves only when
+ * nothing refuses it.
+ */
+export function EditReviewDialog({
+  open,
+  onOpenChange,
+  orderId,
+  invoice,
+  body,
+  names,
+  mobile,
+  busy,
+  onSave,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  orderId: number
+  invoice: string
+  body: OrderEditBody
+  names: ReviewNames
+  mobile: boolean
+  busy: boolean
+  onSave: () => void
+}) {
+  const [load, setLoad] = React.useState<Load>({ status: "loading" })
+  const key = open ? JSON.stringify(body) : null
+  const [loadedKey, setLoadedKey] = React.useState<string | null>(null)
+  if (key !== null && loadedKey !== key) {
+    setLoadedKey(key)
+    setLoad({ status: "loading" })
+  }
+  React.useEffect(() => {
+    if (key === null) return
+    let cancelled = false
+    getEditPreview(orderId, JSON.parse(key) as OrderEditBody).then(
+      (preview) => !cancelled && setLoad({ status: "ready", preview }),
+      () => !cancelled && setLoad({ status: "error" })
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [key, orderId])
+
+  const ready =
+    load.status === "ready" &&
+    load.preview.blockers.length === 0 &&
+    (load.preview.changes.length > 0 || load.preview.lines.length > 0)
+  return (
+    <ConfirmShell
+      open={open}
+      onOpenChange={onOpenChange}
+      mobile={mobile}
+      busy={busy}
+      danger={false}
+      icon={ClipboardCheck}
+      title={D.editTitle(invoice)}
+      subtitle={D.editReviewSubtitle}
+      confirmLabel={D.editSave}
+      confirmDisabled={!ready}
+      onConfirm={onSave}
+      width={600}
+    >
+      {load.status === "loading" && <p className="text-[13px] text-text-3">{D.editLoading}</p>}
+      {load.status === "error" && <InlineMessage severity="error">{D.editPreviewFailed}</InlineMessage>}
+      {load.status === "ready" && <EditReviewBody preview={load.preview} names={names} />}
+    </ConfirmShell>
+  )
+}

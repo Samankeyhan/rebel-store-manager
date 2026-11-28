@@ -259,6 +259,20 @@ export function OrdersList() {
     selected.size > 0 ? (
       <BulkBar count={selected.size} plan={plan} onRun={() => { setBulkError(null); setConfirmOpen(true) }} onClear={clearSelection} mobile={mobile} />
     ) : null
+  // Mobile: the bar at the bottom (bulk or new sale) is one fixed box; the list's bottom padding follows its height.
+  const [barHeight, setBarHeight] = React.useState(0)
+  const barObserver = React.useRef<ResizeObserver | null>(null)
+  const barRef = React.useCallback((el: HTMLDivElement | null) => {
+    barObserver.current?.disconnect()
+    barObserver.current = null
+    if (!el) {
+      setBarHeight(0)
+      return
+    }
+    const observer = new ResizeObserver(() => setBarHeight(el.offsetHeight))
+    observer.observe(el)
+    barObserver.current = observer
+  }, [])
   const bulkDialogs = (
     <>
       <BulkConfirm open={confirmOpen && plan.canRun} onOpenChange={setConfirmOpen} plan={plan} busy={bulkBusy} error={bulkError} onConfirm={runBulk} mobile={mobile} />
@@ -273,7 +287,7 @@ export function OrdersList() {
 
   if (mobile) {
     return (
-      <div className="flex flex-col gap-3 pb-24">
+      <div className="flex flex-col gap-3" style={{ paddingBottom: barHeight + 16 }}>
         {!storeEmpty && (
           <>
             <SearchBox value={search} onChange={setSearch} mobile />
@@ -305,15 +319,18 @@ export function OrdersList() {
           onApply={(patch) => setFilters(patch)}
           onClear={clearFilters}
         />
-        {!storeEmpty && !bulkBar && (
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-            <Link href="/sales/new" className={btnClass("primary", "lg", "w-full")}>
-              <Plus className="size-[18px]" />
-              {L.newSale}
-            </Link>
+        {!storeEmpty && (
+          <div ref={barRef} className="fixed inset-x-0 bottom-0 z-30">
+            {bulkBar ?? (
+              <div className="border-t border-border bg-card px-4 pt-3 pb-5">
+                <Link href="/sales/new" className={btnClass("primary", "lg", "w-full")}>
+                  <Plus className="size-[18px]" />
+                  {L.newSale}
+                </Link>
+              </div>
+            )}
           </div>
         )}
-        {bulkBar}
         {bulkDialogs}
       </div>
     )

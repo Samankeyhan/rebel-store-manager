@@ -9,7 +9,7 @@ import { formatJalali } from "@/lib/jalali"
 import { currencyLabel, formatMoney, formatMoneyNumber } from "@/lib/money"
 import type { VoidRefusal } from "@/lib/order-correction"
 import type { EditRefusal } from "@/lib/order-edit"
-import { formatNumber, toPersianDigits } from "@/lib/persian-numbers"
+import { formatNumber, formatQuantity, toPersianDigits } from "@/lib/persian-numbers"
 
 const fa = toPersianDigits
 
@@ -396,6 +396,17 @@ export const D = {
   editPostageHelp: "فقط سود این سفارش تغییر می‌کند.", // NEW
   editCustomerLabel: "نام مشتری", // NEW
   editNotesLabel: "یادداشت", // NEW
+  editNoKit: "بدون بسته‌بندی", // NEW
+  editReviewSubtitle: "اثر تغییرات پیش از ذخیره؛ تا ذخیره نکنید چیزی عوض نمی‌شود.", // NEW
+  editLineName: (name: string) => `قیمت و تخفیف «${name}»`, // NEW
+  editLineValue: (qty: number, unitPrice: number, discount: number) =>
+    `${formatNumber(qty)} × ${formatMoney(unitPrice)}` + (discount > 0 ? `، تخفیف ${formatMoney(discount)}` : ""), // NEW
+  editStockLead: "اثر روی موجودی (بهای واحد قبل ← بعد):", // NEW
+  editStockLine: (name: string, out: string, back: string, unit: string) =>
+    `«${name}»: ${out} ${unit} خارج، ${back} ${unit} برمی‌گردد`, // NEW
+  editCounted: (day: string) => `شمرده‌شده در شمارش ${day}؛ موجودی تغییر نمی‌کند و فقط بهای سفارش عوض می‌شود.`, // NEW
+  editShortStock: (name: string, needed: number, available: number) =>
+    `موجودی «${name}» کافی نیست: ${formatQuantity(needed)} لازم است و ${formatQuantity(available)} موجود است.`, // NEW
   editFieldName: (field: string): string =>
     ({
       order_date: "تاریخ سفارش",
@@ -407,6 +418,7 @@ export const D = {
       postage_cost: "هزینهٔ پست",
       customer_name: "نام مشتری",
       notes: "یادداشت",
+      packaging_kit_id: "بسته‌بندی",
     })[field] ?? field, // NEW
   editFigureName: (figure: string): string =>
     ({
@@ -417,6 +429,8 @@ export const D = {
       expected_settlement_date: "تاریخ مورد انتظار تسویه",
       paid_date: "تاریخ پرداخت",
       settlement_amount: "مبلغ در انتظار تسویه",
+      cogs: "بهای تمام‌شدهٔ کالا",
+      packaging_cost: "هزینهٔ بسته‌بندی",
     })[figure] ?? figure, // NEW
   editRefusal: (r: EditRefusal): string => {
     switch (r.kind) {
