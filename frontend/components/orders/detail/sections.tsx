@@ -54,7 +54,7 @@ export type Actions = {
   onRefund: () => void
   /** «تغییر تاریخ پرداخت» (only offered for a paid order not yet in a settlement). */
   onChangePaidDate: () => void
-  /** «باطل‌کردن سفارش» and «اصلاح سفارش»: offered for a committed PENDING / PAID / COMPLETED order. */
+  /** «باطل‌کردن سفارش»: offered for a committed PENDING / PAID / COMPLETED order. */
   canVoid: boolean
   /** Every reason the void-preview refuses it now (Persian), or null; both buttons are then disabled. */
   voidBlocked: string[] | null
@@ -64,7 +64,6 @@ export type Actions = {
   /** «بازگشت به پرداخت‌شده»: a COMPLETED order goes back to PAID (the status only). */
   onBack: () => void
   onVoid: () => void
-  onCorrect: () => void
 }
 
 const PAID_STATUSES = new Set(["PAID", "COMPLETED"])
@@ -225,15 +224,11 @@ export function HeaderCard({
   )
 }
 
-/** «اصلاح سفارش» and «باطل‌کردن سفارش»: a sale entered by mistake (accounting-rules section 20). */
+/** «باطل‌کردن سفارش»: a sale entered by mistake (accounting-rules section 20); a wrong line or quantity is edited in place. */
 function VoidButtons({ actions, mobile = false }: { actions: Actions; mobile?: boolean }) {
   const disabled = actions.busy || actions.voidBlocked != null
   return (
     <>
-      <Btn size={mobile ? "lg" : "md"} className={mobile ? "w-full" : undefined} disabled={disabled} onClick={actions.onCorrect}>
-        <PencilLine className="size-4" />
-        {D.correctOrder}
-      </Btn>
       <Btn
         size={mobile ? "lg" : "md"}
         className={cn("border-loss-border text-loss hover:bg-loss-soft", mobile && "w-full")}

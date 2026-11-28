@@ -298,7 +298,6 @@ export function OrderDetail() {
       setPreviewAttempt((a) => a + 1)
       setDialog({ kind: "void" })
     },
-    onCorrect: () => router.push(`/sales/new/?correct=${d.order.id}`),
   }
   const pick = {
     value: pickedDay,

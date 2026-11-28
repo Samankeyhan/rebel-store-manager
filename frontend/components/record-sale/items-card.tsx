@@ -3,7 +3,6 @@
 import * as React from "react"
 import { Plus, Tag, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { formatNumber } from "@/lib/persian-numbers"
 import { Money } from "@/components/common/money"
 import { T, type Channel } from "./copy"
 import type { LineView } from "./derive"
@@ -24,34 +23,17 @@ type ItemsProps = {
   openPicker: number | null
   setOpenPicker: (key: number | null) => void
   mobile: boolean
-  /** «ویرایش سفارش»: products and quantities stay (only price and discount change); no add or remove. */
-  locked?: boolean
-  /** «ویرایش سفارش»: the order cannot take new prices now (its status or a settlement): the lines are read-only. */
+  /** «ویرایش سفارش»: an order has one line per product, so a product already on another line is not offered. */
+  editing?: boolean
+  /** «ویرایش سفارش»: the order cannot take line changes now (its status or a settlement): the lines are read-only. */
   pricesLocked?: boolean
 }
 
-/** A locked line's product and quantity, read-only. */
-function LockedProduct({ view }: { view: LineView }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="flex h-10 items-center truncate rounded-lg border border-dashed border-border-strong bg-surface-2 px-3 text-sm font-semibold">
-        {view.product?.name ?? ""}
-      </span>
-    </div>
-  )
-}
-
-function LockedQty({ qty, mobile }: { qty: number; mobile?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "flex items-center justify-center rounded-lg border border-dashed border-border-strong bg-surface-2 text-sm font-bold tabular-nums",
-        mobile ? "h-11" : "h-10"
-      )}
-    >
-      {formatNumber(qty)}
-    </span>
-  )
+/** The products a line's picker offers: in an edit, not those already on another line. */
+function pickable(props: ItemsProps, key: number): Product[] {
+  if (!props.editing) return props.products
+  const taken = new Set(props.lines.filter((v) => v.line.key !== key && v.line.productId != null).map((v) => v.line.productId))
+  return props.products.filter((p) => !taken.has(p.id))
 }
 
 function LineMessages({ view, dispatch }: { view: LineView; dispatch: React.Dispatch<Action> }) {
@@ -177,30 +159,22 @@ function DesktopLine({ view, props }: { view: LineView; props: ItemsProps }) {
   return (
     <div className="flex flex-col gap-2 border-b border-border py-3">
       <div className="grid grid-cols-[minmax(0,1fr)_104px_144px_110px_36px] items-start gap-3">
-        {props.locked ? (
-          <LockedProduct view={view} />
-        ) : (
-          <div className="flex min-w-0 flex-col gap-1">
-            <ProductPicker
-              view={view}
-              products={props.products}
-              channel={props.channel}
-              open={props.openPicker === key}
-              onOpenChange={(o) => props.setOpenPicker(o ? key : null)}
-              onPick={(p) => dispatch({ type: "pickProduct", key, product: p })}
-            />
-            <Help>{view.meta}</Help>
-          </div>
-        )}
-        {props.locked ? (
-          <LockedQty qty={line.qty} />
-        ) : (
-          <Stepper
-            value={line.qty}
-            onValue={(n) => dispatch({ type: "line", key, patch: { qty: n } })}
-            tone={view.qtyTone}
+        <div className="flex min-w-0 flex-col gap-1">
+          <ProductPicker
+            view={view}
+            products={pickable(props, key)}
+            channel={props.channel}
+            open={props.openPicker === key}
+            onOpenChange={(o) => props.setOpenPicker(o ? key : null)}
+            onPick={(p) => dispatch({ type: "pickProduct", key, product: p })}
           />
-        )}
+          <Help>{view.meta}</Help>
+        </div>
+        <Stepper
+          value={line.qty}
+          onValue={(n) => dispatch({ type: "line", key, patch: { qty: n } })}
+          tone={view.qtyTone}
+        />
         <div className="flex flex-col gap-1">
           <MoneyInput
             aria-label={T.unitPriceAria}
@@ -212,20 +186,17 @@ function DesktopLine({ view, props }: { view: LineView; props: ItemsProps }) {
           <Money value={view.net} className="font-bold" />
           {view.net !== view.gross && <Money value={view.gross} className="text-xs text-text-3 line-through" />}
         </div>
-        {props.locked ? (
-          <span />
-        ) : (
-          <Btn
-            variant="ghost"
-            className="w-9 px-0"
-            aria-label={T.removeRow}
-            onClick={() => dispatch({ type: "removeLine", key })}
-          >
-            <Trash2 className="size-4" />
-          </Btn>
-        )}
+        <Btn
+          variant="ghost"
+          className="w-9 px-0"
+          aria-label={T.removeRow}
+          disabled={props.lines.length < 2 && !!props.editing}
+          onClick={() => dispatch({ type: "removeLine", key })}
+        >
+          <Trash2 className="size-4" />
+        </Btn>
       </div>
-      {!props.locked && <LineMessages view={view} dispatch={dispatch} />}
+      <LineMessages view={view} dispatch={dispatch} />
       {line.discountOpen ? (
         <DiscountFields view={view} invalid={props} dispatch={dispatch} mobile={false} />
       ) : (
@@ -254,49 +225,40 @@ function MobileLine({ view, props }: { view: LineView; props: ItemsProps }) {
     <div className="flex flex-col gap-2.5 border-b border-border px-3.5 py-3">
       <div className="flex items-center gap-2">
         <div className="min-w-0 grow">
-          {props.locked ? (
-            <LockedProduct view={view} />
-          ) : (
-            <ProductPicker
-              view={view}
-              products={props.products}
-              channel={props.channel}
-              open={props.openPicker === key}
-              onOpenChange={(o) => props.setOpenPicker(o ? key : null)}
-              onPick={(p) => dispatch({ type: "pickProduct", key, product: p })}
-              mobile
-            />
-          )}
+          <ProductPicker
+            view={view}
+            products={pickable(props, key)}
+            channel={props.channel}
+            open={props.openPicker === key}
+            onOpenChange={(o) => props.setOpenPicker(o ? key : null)}
+            onPick={(p) => dispatch({ type: "pickProduct", key, product: p })}
+            mobile
+          />
         </div>
-        {!props.locked && (
-          <Btn
-            variant="ghost"
-            className="size-11 px-0"
-            aria-label={T.removeRow}
-            onClick={() => dispatch({ type: "removeLine", key })}
-          >
-            <Trash2 className="size-4" />
-          </Btn>
-        )}
+        <Btn
+          variant="ghost"
+          className="size-11 px-0"
+          aria-label={T.removeRow}
+          disabled={props.lines.length < 2 && !!props.editing}
+          onClick={() => dispatch({ type: "removeLine", key })}
+        >
+          <Trash2 className="size-4" />
+        </Btn>
       </div>
       <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2">
-        {props.locked ? (
-          <LockedQty qty={line.qty} mobile />
-        ) : (
-          <Stepper
-            size="mobile"
-            value={line.qty}
-            onValue={(n) => dispatch({ type: "line", key, patch: { qty: n } })}
-            tone={view.qtyTone}
-          />
-        )}
+        <Stepper
+          size="mobile"
+          value={line.qty}
+          onValue={(n) => dispatch({ type: "line", key, patch: { qty: n } })}
+          tone={view.qtyTone}
+        />
         <MoneyInput
           aria-label={T.unitPriceAria}
           {...moneyProps(props, dispatch, priceField(key), line.unitPrice, (n) => dispatch({ type: "price", key, value: n }))}
           className="h-11"
         />
       </div>
-      {!props.locked && <LineMessages view={view} dispatch={dispatch} />}
+      <LineMessages view={view} dispatch={dispatch} />
       {line.discountOpen && <DiscountFields view={view} invalid={props} dispatch={dispatch} mobile />}
       <div className="flex items-center justify-between">
         {line.discountOpen ? (
@@ -329,8 +291,8 @@ export function ItemsCard(props: ItemsProps) {
           </Lockable>
         ))}
         <div className="px-3.5 py-3">
-          {props.locked ? (
-            <Help>{T.editLinesLocked}</Help>
+          {props.pricesLocked ? (
+            <Help>{T.editLinesClosed}</Help>
           ) : (
             <Btn className="h-11 w-full" onClick={props.onAddLine}>
               <Plus className="size-3.5" />
@@ -356,8 +318,8 @@ export function ItemsCard(props: ItemsProps) {
         </Lockable>
       ))}
       <div className="flex items-center justify-between gap-3 pt-3">
-        {props.locked ? (
-          <Help>{T.editLinesLocked}</Help>
+        {props.pricesLocked ? (
+          <Help>{T.editLinesClosed}</Help>
         ) : (
           <Btn size="sm" onClick={props.onAddLine}>
             <Plus className="size-3.5" />

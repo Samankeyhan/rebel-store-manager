@@ -11,6 +11,7 @@
 import type { Catalog, PaymentMethod } from "@/lib/api"
 import { categoryPath } from "@/lib/category-path"
 import { recipeBatchTotal, type RecipeLine } from "@/lib/costing"
+import { linesMoved } from "@/lib/order-edit"
 import { methodBlock } from "@/lib/payment-methods"
 import { formatNumber, formatQuantity } from "@/lib/persian-numbers"
 import { CHANNELS, T } from "./copy"
@@ -130,6 +131,8 @@ export type FrozenOrder = {
   /** The customer total the fee was computed on. */
   total: number
   methodId: number | null
+  /** The stored quantity per product (one line per product): what an added or removed unit is measured against. */
+  quantities: Record<number, number>
 }
 
 export function derive(
@@ -139,8 +142,9 @@ export function derive(
   recipes: Record<number, RecipeState>,
   payment: PaymentView
 ): Derived {
-  // «ویرایش سفارش»: the order's products and quantities stay and its stock is already taken, so none of the
-  // new-sale checks on stock, recipes or costs apply; the server names any refusal in the review.
+  // «ویرایش سفارش»: the order's stock is already taken, so the new-sale checks on stock, recipes and costs do not
+  // apply to what it already holds; only units ADDED to a line get a (non-blocking) stock hint. The server decides
+  // and names every refusal in the review.
   const editing = state.editOf != null
   const blocking = state.status !== "DRAFT"
   const sev: Severity = blocking ? "error" : "warn"
@@ -287,6 +291,15 @@ export function derive(
       }
     }
 
+    // An edit: units added beyond what the order holds are checked against the stock (a hint; the review decides).
+    if (product && editing && payment.frozen) {
+      const added = Math.max(line.qty, 0) - (payment.frozen.quantities[product.id] ?? 0)
+      if (!madeToOrder && added > 0 && added > product.current_stock) {
+        qtyTone = qtyTone ?? "warn"
+        messages.push({ severity: "warn", text: T.editStockWarn(product.name, product.current_stock), icon: "info" })
+      }
+    }
+
     // V4
     const discountError = lineDiscount > gross && gross > 0
     if (discountError) {
@@ -326,6 +339,18 @@ export function derive(
 
   // V5
   if (state.lines.length === 0) errors.push(T.v5)
+  // An edit keeps one line per product (the server refuses two).
+  if (editing) {
+    const seen = new Set<number>()
+    for (const view of lines) {
+      if (!view.product) continue
+      if (seen.has(view.product.id)) {
+        errors.push(T.editDuplicate(view.product.name))
+        view.selectError = true
+        view.messages.push({ severity: "error", text: T.editDuplicateInline, icon: "alert" })
+      } else seen.add(view.product.id)
+    }
+  }
   // A typed amount that gives no exact Rial value (MoneyInput shows why on the field).
   if (moneyBlocked(state)) errors.push(T.vMoney)
   // A payment method the API would refuse, or one we couldn't load: never sent as "no method".
@@ -350,9 +375,10 @@ export function derive(
   const postageOn = !!ch?.applies_postage
   // An edit shows the order's own postage (the field on the form); a new sale the current estimate.
   const postage = editing ? (state.postage ?? 0) : postageOn ? catalog.postage_estimate : 0
+  // An edit keeps the order's frozen cost until a line's product or quantity moves; then the server prices it (review).
   if (frozen) {
     cost = frozen.cogs
-    costKnown = true
+    costKnown = !linesMoved(state.lines, frozen.quantities)
   }
   const itemsNet = itemsGross - discount
   // The same function the fee preview is asked with (and that the backend's customer_total matches).
@@ -373,10 +399,8 @@ export function derive(
   const profit = costKnown && fee !== null ? total - cost - kitCost - postage - fee : null
   const shipCost = kitCost + postage
 
-  // A correction is never saved as a draft, so no message offers it.
-  const correcting = state.correctionOf != null
-  if (correcting && !state.correctionReason.trim()) errors.push(T.correctReasonMissing)
-  const shownLines = correcting || editing
+  // An edit is never saved as a draft, so no message offers it.
+  const shownLines = editing
     ? lines.map((v) => ({ ...v, messages: v.messages.map((m) => ({ ...m, toDraft: false })) }))
     : lines
 

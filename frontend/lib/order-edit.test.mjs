@@ -1,7 +1,16 @@
 // Run with `npm test`. The order edit: locks, the changed-fields body of the full form, refusals.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { canEdit, editBlockerRefusal, editLocks, editRefusal, fullEditBody } from "./order-edit.ts"
+import {
+  canEdit,
+  editBlockerRefusal,
+  editInputError,
+  editLocks,
+  editRefusal,
+  fullEditBody,
+  linesMoved,
+  storedQuantities,
+} from "./order-edit.ts"
 
 const order = {
   status: "PAID",
@@ -110,4 +119,57 @@ test("refusals are read from code and details", () => {
   assert.deepEqual(editBlockerRefusal({ code: "ORDER_ALREADY_SETTLED", details: { order_id: 1, settlement_id: 2 } }), {
     kind: "settled", settlementId: 2,
   })
+})
+
+test("a quantity, an added line and a removed line are sent as the whole list", () => {
+  const body = fullEditBody(initial, { ...initial, lines: [line(10, { qty: 3 }), line(11, { qty: 1, unitPrice: 500_000 })] })
+  assert.deepEqual(body.items?.map((l) => [l.product_id, l.quantity]), [[10, 3], [11, 1]])
+  const added = fullEditBody(initial, { ...initial, lines: [...initial.lines, line(12, { qty: 4 })] })
+  assert.deepEqual(added.items?.map((l) => l.product_id), [10, 11, 12])
+  const removed = fullEditBody(initial, { ...initial, lines: [initial.lines[0]] })
+  assert.deepEqual(removed.items?.map((l) => l.product_id), [10])
+  assert.equal(fullEditBody(initial, { ...initial, lines: [...initial.lines], manualFee: 5 }).transaction_fee, undefined)
+})
+
+test("stored quantities and whether the lines moved (prices and discounts do not move them)", () => {
+  const stored = storedQuantities([{ product_id: 10, quantity: 2 }, { product_id: 11, quantity: 1 }])
+  assert.deepEqual(stored, { 10: 2, 11: 1 })
+  assert.equal(linesMoved([{ productId: 10, qty: 2 }, { productId: 11, qty: 1 }], stored), false)
+  assert.equal(linesMoved([{ productId: 10, qty: 3 }, { productId: 11, qty: 1 }], stored), true)
+  assert.equal(linesMoved([{ productId: 10, qty: 2 }], stored), true)
+  assert.equal(linesMoved([{ productId: 10, qty: 2 }, { productId: 11, qty: 1 }, { productId: null, qty: 1 }], stored), true)
+  assert.equal(linesMoved([{ productId: 10, qty: 2 }, { productId: 12, qty: 1 }], stored), true)
+})
+
+test("the line refusals are read from their codes, 409 and 422", () => {
+  const e = (status, code, details) => ({ status, code, details })
+  assert.deepEqual(editRefusal(e(409, "RECIPE_CHANGED_SINCE_SALE", { product_name: "A", changed_at: "2026-11-20 10:00:00" })),
+    { kind: "recipeChanged", productName: "A", changedAt: "2026-11-20 10:00:00" })
+  assert.deepEqual(editRefusal(e(409, "RECIPE_CHANGED_SINCE_SALE", { product_name: "A", changed_at: null })),
+    { kind: "recipeChanged", productName: "A", changedAt: null })
+  assert.deepEqual(editRefusal(e(422, "PRODUCT_INACTIVE", { product_name: "B" })), { kind: "inactiveProduct", productName: "B" })
+  assert.deepEqual(editRefusal(e(422, "PRODUCT_NO_UNIT_COST", { product_name: "B" })), { kind: "noCost", productName: "B" })
+  assert.deepEqual(editRefusal(e(422, "PRODUCT_NO_RECIPE", { product_name: "B" })), { kind: "noRecipe", productName: "B" })
+  assert.equal(editRefusal(e(422, "INSUFFICIENT_STOCK", {})), null)
+  assert.deepEqual(editBlockerRefusal({ code: "PRODUCT_INACTIVE", details: { product_name: "B" } }), { kind: "inactiveProduct", productName: "B" })
+  assert.deepEqual(editBlockerRefusal({ code: "RECIPE_CHANGED_SINCE_SALE", details: { product_name: "A", changed_at: null } }),
+    { kind: "recipeChanged", productName: "A", changedAt: null })
+})
+
+test("a rejected input is told apart by its code and field", () => {
+  const e = (status, code, field, details = {}) => ({ status, code, field, details })
+  assert.deepEqual(editInputError(e(422, "DATE_IN_FUTURE", "order_date", { today: "2026-11-28" })), { kind: "futureDate", field: "order_date" })
+  assert.deepEqual(editInputError(e(422, "DATE_IN_FUTURE", "paid_date")), { kind: "futureDate", field: "paid_date" })
+  assert.deepEqual(editInputError(e(422, "PAYMENT_METHOD_INACTIVE", "payment_method_id")), { kind: "methodInactive" })
+  assert.deepEqual(editInputError(e(422, "PAYMENT_METHOD_REQUIRED", "payment_method_id")), { kind: "methodRequired" })
+  assert.deepEqual(editInputError(e(422, "PACKAGING_KIT_INACTIVE", "packaging_kit_id")), { kind: "kit" })
+  assert.deepEqual(editInputError(e(422, "ORDER_DUPLICATE_ITEM", "items.1.product_id", { index: 1, product_id: 5 })), { kind: "duplicate", line: 2 })
+  assert.deepEqual(editInputError(e(422, null, "items.0.discount_amount")), { kind: "line", line: 1, part: "discount_amount" })
+  assert.deepEqual(editInputError(e(422, "QUANTITY_NOT_WHOLE", "items.2.quantity")), { kind: "line", line: 3, part: "quantity" })
+  assert.deepEqual(editInputError(e(422, null, "items.0.product_id")), { kind: "line", line: 1, part: "product" })
+  assert.deepEqual(editInputError(e(422, null, "transaction_fee")), { kind: "feeAmount" })
+  assert.deepEqual(editInputError(e(422, null, "notes")), { kind: "other", field: "notes" })
+  assert.deepEqual(editInputError(e(404, "NOT_FOUND", null)), { kind: "notFound" })
+  assert.equal(editInputError(e(500, null, null)), null)
+  assert.equal(editInputError(e(0, null, null)), null)
 })

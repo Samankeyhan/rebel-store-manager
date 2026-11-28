@@ -1,7 +1,7 @@
 /**
  * «ویرایش سفارش»: the edit of an order in place (docs/accounting-rules.md section 20, "Light edit" and "Edit:
- * lines and kit"; PATCH /orders/{id}). Which fields the order can take, the body of only the changed fields of
- * the «ثبت فروش» form in edit mode, and how to read a refusal. Dependency-free so `npm test` can run it.
+ * lines and kit"; PATCH /orders/{id}), lines and quantities included. Which fields the order can take, the body of
+ * only the changed fields of the «ثبت فروش» form in edit mode, and how to read a refusal or a rejected input. Dependency-free so `npm test` can run it.
  * Money is integer Rial; days are Gregorian "YYYY-MM-DD" store days (the caller turns the stored moment into a
  * day with lib/jalali.ts `utcToLocal`). The server decides; these rules only keep the form honest.
  */
@@ -98,6 +98,22 @@ export function fullEditBody(initial: FullEditForm, form: FullEditForm): EditBod
   return body
 }
 
+/** The order's stored quantity per product, from its lines (one line per product). */
+export function storedQuantities(items: { product_id: number; quantity: number }[]): Record<number, number> {
+  const quantities: Record<number, number> = {}
+  for (const item of items) quantities[item.product_id] = (quantities[item.product_id] ?? 0) + item.quantity
+  return quantities
+}
+
+/** The form's lines differ from the stored ones in a product or a quantity (a price or discount alone is not that). */
+export function linesMoved(
+  lines: { productId: number | null; qty: number }[],
+  stored: Record<number, number>
+): boolean {
+  if (lines.length !== Object.keys(stored).length) return true
+  return lines.some((l) => l.productId == null || stored[l.productId] !== l.qty)
+}
+
 /** Which fields the order can take now (before the server's closed-day and month checks). */
 export type EditLocks = {
   /** Nothing at all: a VOIDED order. */
@@ -138,9 +154,24 @@ export type EditRefusal =
   | { kind: "settled"; settlementId: number | null }
   | { kind: "closed"; periodEnd: string; date: string }
   | { kind: "month"; jalaliYear: number | null; jalaliMonth: number | null }
+  /** The recipe of a made-to-order line changed after the sale (changedAt null: the sale is older than the log). */
+  | { kind: "recipeChanged"; productName: string; changedAt: string | null }
+  | { kind: "inactiveProduct"; productName: string }
+  | { kind: "noCost"; productName: string }
+  | { kind: "noRecipe"; productName: string }
 
 export function editRefusal(e: CodedError): EditRefusal | null {
+  if (e.status === 422) {
+    const productName = detailStr(e, "product_name") ?? ""
+    if (hasCode(e, "PRODUCT_INACTIVE")) return { kind: "inactiveProduct", productName }
+    if (hasCode(e, "PRODUCT_NO_UNIT_COST")) return { kind: "noCost", productName }
+    if (hasCode(e, "PRODUCT_NO_RECIPE")) return { kind: "noRecipe", productName }
+    return null
+  }
   if (e.status !== 409) return null
+  if (hasCode(e, "RECIPE_CHANGED_SINCE_SALE")) {
+    return { kind: "recipeChanged", productName: detailStr(e, "product_name") ?? "", changedAt: detailStr(e, "changed_at") }
+  }
   if (hasCode(e, "ORDER_ALREADY_VOIDED")) return { kind: "voided" }
   if (hasCode(e, "ORDER_EDIT_NOT_ALLOWED")) return { kind: "notAllowed", status: detailStr(e, "status") ?? "" }
   if (hasCode(e, "ORDER_NOT_PAID")) return { kind: "notPaid" }
@@ -158,7 +189,46 @@ export function editRefusal(e: CodedError): EditRefusal | null {
 
 /** An edit-preview blocker ({code, details}) read like the 409 the edit would answer with. */
 export function editBlockerRefusal(blocker: { code: string; details: Record<string, unknown> }): EditRefusal | null {
-  return editRefusal({ status: 409, code: blocker.code as ErrorCode, details: blocker.details })
+  // The line refusals of the edit are 422 (a product that cannot take units); every other rule is a 409.
+  const status = ["PRODUCT_INACTIVE", "PRODUCT_NO_UNIT_COST", "PRODUCT_NO_RECIPE"].includes(blocker.code) ? 422 : 409
+  return editRefusal({ status, code: blocker.code as ErrorCode, details: blocker.details })
+}
+
+/**
+ * Why the server rejected the INPUT of an edit (the preview or the save answered 422, or 404): read from the code and
+ * the field, never from the message. null = not an input error (the network, a server error).
+ */
+export type EditInputError =
+  | { kind: "futureDate"; field: "order_date" | "paid_date" | "other" }
+  | { kind: "methodInactive" }
+  | { kind: "methodRequired" }
+  | { kind: "kit" }
+  | { kind: "duplicate"; line: number }
+  | { kind: "line"; line: number; part: "quantity" | "unit_price" | "discount_amount" | "product" | "other" }
+  | { kind: "feeAmount" }
+  | { kind: "notFound" }
+  | { kind: "other"; field: string | null }
+
+const LINE_FIELD = /^items\.(\d+)(?:\.(\w+))?$/
+
+export function editInputError(e: CodedError): EditInputError | null {
+  if (e.status === 404) return { kind: "notFound" }
+  if (e.status !== 422) return null
+  if (hasCode(e, "DATE_IN_FUTURE")) {
+    return { kind: "futureDate", field: e.field === "order_date" || e.field === "paid_date" ? e.field : "other" }
+  }
+  if (hasCode(e, "PAYMENT_METHOD_INACTIVE")) return { kind: "methodInactive" }
+  if (hasCode(e, "PAYMENT_METHOD_REQUIRED")) return { kind: "methodRequired" }
+  if (hasCode(e, "PACKAGING_KIT_INACTIVE", "PACKAGING_KIT_NOT_FOUND")) return { kind: "kit" }
+  if (hasCode(e, "ORDER_DUPLICATE_ITEM")) return { kind: "duplicate", line: (detailNum(e, "index") ?? 0) + 1 }
+  if (e.field === "transaction_fee") return { kind: "feeAmount" }
+  const match = e.field ? LINE_FIELD.exec(e.field) : null
+  if (match) {
+    const part = match[2] === "product_id" ? "product" : match[2]
+    const known = part === "quantity" || part === "unit_price" || part === "discount_amount" || part === "product"
+    return { kind: "line", line: Number(match[1]) + 1, part: known ? part : "other" }
+  }
+  return { kind: "other", field: e.field ?? null }
 }
 
 /** The fields shown in the before → after table, in the order the server lists them. */

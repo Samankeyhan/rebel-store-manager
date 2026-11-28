@@ -228,14 +228,6 @@ export function bulkUpdateOrderStatus(body: Schemas["OrderBulkStatus"]): Promise
   return apiFetch<OrderBulkStatusResult>("/orders/bulk-status", { method: "POST", body: JSON.stringify(body) })
 }
 
-/** Void the order and record `order` in its place, in one operation; returns the NEW order. */
-export function correctOrder(orderId: number, reason: string, order: OrderCreate): Promise<OrderDetail> {
-  return apiFetch<OrderDetail>(`/orders/${orderId}/correct`, {
-    method: "POST",
-    body: JSON.stringify({ reason, order }),
-  })
-}
-
 export type Settings = Schemas["SettingsOut"]
 
 export function getSettings(): Promise<Settings> {

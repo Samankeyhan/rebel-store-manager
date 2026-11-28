@@ -462,10 +462,12 @@ export interface paths {
         head?: never;
         /**
          * Edit
-         * @description Light edit (accounting-rules section 20): change the sent fields in place, in one audited operation. Items,
-         *     quantities, prices and the packaging kit go through /correct. 409 ORDER_ALREADY_VOIDED, ORDER_EDIT_NOT_ALLOWED,
-         *     ORDER_NOT_PAID, ORDER_ALREADY_SETTLED (postage_cost and the text fields are still allowed),
-         *     PERIOD_ALREADY_DISTRIBUTED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value.
+         * @description Edit in place (accounting-rules section 20): change the sent fields, lines included, in one audited operation;
+         *     the invoice number stays. `items` is the full list of lines: quantities may change and products be added or removed
+         *     (stock moves with them), 409 RECIPE_CHANGED_SINCE_SALE when made units would go back by a recipe changed since the
+         *     sale, 422 INSUFFICIENT_STOCK, PRODUCT_INACTIVE, PRODUCT_NO_UNIT_COST, PRODUCT_NO_RECIPE, ORDER_DUPLICATE_ITEM.
+         *     409 ORDER_ALREADY_VOIDED, ORDER_EDIT_NOT_ALLOWED, ORDER_NOT_PAID, ORDER_ALREADY_SETTLED (postage_cost and the text
+         *     fields are still allowed), PERIOD_ALREADY_DISTRIBUTED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value.
          */
         patch: operations["edit_orders__order_id__patch"];
         trace?: never;
@@ -547,8 +549,9 @@ export interface paths {
         put?: never;
         /**
          * Read Edit Preview
-         * @description Read-only: what PATCH /orders/{order_id} with this body would change (each field and the derived figures,
-         *     before and after) and every rule that refuses it now (`blockers`). Input errors are 422, as the edit's.
+         * @description Read-only: what PATCH /orders/{order_id} with this body would change (each field, each line added, removed or
+         *     changed, the stock it moves, and the derived figures, before and after) and every rule that refuses it now
+         *     (`blockers`, one per refused line too). Input errors are 422, as the edit's.
          */
         post: operations["read_edit_preview_orders__order_id__edit_preview_post"];
         delete?: never;
@@ -568,8 +571,9 @@ export interface paths {
         put?: never;
         /**
          * Change Order Status
-         * @description Move an order forward (DRAFT → PENDING/PAID/COMPLETED, PENDING →
-         *     PAID/COMPLETED, PAID → COMPLETED). Anything else is a 409. CANCELLED and
+         * @description Move an order (DRAFT → PENDING/PAID/COMPLETED, PENDING → PAID/COMPLETED,
+         *     PAID → COMPLETED, and COMPLETED → PAID for a completion marked by mistake:
+         *     the status only, nothing else changes). Anything else is a 409. CANCELLED and
          *     REFUNDED go through /orders/{order_id}/return. Becoming paid sets
          *     paid_date (body value, default today).
          */
@@ -2899,6 +2903,21 @@ export interface components {
             code: "PERIOD_ALREADY_DISTRIBUTED";
             details: components["schemas"]["PeriodDistributedDetails"];
         };
+        /** ErrorBodyProductInactive */
+        ErrorBodyProductInactive: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "PRODUCT_INACTIVE";
+            details: components["schemas"]["ProductInactiveDetails"];
+        };
         /** ErrorBodyProductRef */
         ErrorBodyProductRef: {
             /** Type */
@@ -3079,6 +3098,21 @@ export interface components {
             code: "QUANTITY_OUT_OF_RANGE";
             details: components["schemas"]["QuantityOutOfRangeDetails"];
         };
+        /** ErrorBodyRecipeChangedSinceSale */
+        ErrorBodyRecipeChangedSinceSale: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "RECIPE_CHANGED_SINCE_SALE";
+            details: components["schemas"]["RecipeChangedSinceSaleDetails"];
+        };
         /** ErrorBodyRulePending */
         ErrorBodyRulePending: {
             /** Type */
@@ -3232,7 +3266,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyDistributionOverlap"] | components["schemas"]["ErrorBodyPeriodDistributed"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyDistributionOverlap"] | components["schemas"]["ErrorBodyPeriodDistributed"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyBackupFailed"];
         };
         /**
          * ErrorItem
@@ -3749,8 +3783,9 @@ export interface components {
          * @description An edit in place (accounting-rules section 20, "Light edit" and "Edit: lines and kit"): only the fields sent
          *     change; omitted = unchanged. Days are local "YYYY-MM-DD"; order_date keeps the order's local time of day.
          *     payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge or
-         *     items (omitted = recomputed). `items` is the full list of lines (same products and quantities: price and discount
-         *     only); `packaging_kit_id` null = no kit.
+         *     items (omitted = recomputed). `items` is the full list of lines, at least one, one per product: a quantity may change,
+         *     a product may be added (a line that is not stored) or removed (a stored product that is not listed), and every
+         *     price and discount; `packaging_kit_id` null = no kit.
          */
         OrderEdit: {
             /** Items */
@@ -3814,7 +3849,7 @@ export interface components {
         };
         /**
          * OrderEditItem
-         * @description One line of an edit: the stored products and quantities, with the unit price and discount to keep.
+         * @description One line of an edit: a product (one line per product), its new quantity, unit price and discount.
          */
         OrderEditItem: {
             /** Product Id */
@@ -3837,15 +3872,21 @@ export interface components {
         };
         /**
          * OrderEditLineOut
-         * @description A line whose price or discount changes, before and after.
+         * @description A line the edit changes (`change` changed: quantity, price, discount or cost), adds (no `before`) or removes
+         *     (no `after`), before and after.
          */
         OrderEditLineOut: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "changed";
             /** Product Id */
             product_id: number;
             /** Product Name */
             product_name: string;
-            before: components["schemas"]["OrderEditLineValueOut"];
-            after: components["schemas"]["OrderEditLineValueOut"];
+            before: components["schemas"]["OrderEditLineValueOut"] | null;
+            after: components["schemas"]["OrderEditLineValueOut"] | null;
         };
         /** OrderEditLineValueOut */
         OrderEditLineValueOut: {
@@ -3899,8 +3940,9 @@ export interface components {
         };
         /**
          * OrderEditStockOut
-         * @description A material a kit change moves: how much goes out and comes back, its unit cost before and after, and the local
-         *     day of the stocktake that counted it after the sale (then its stock does not move, only the order's cost).
+         * @description A product or material an edit moves (lines and kit): how much goes out and comes back, in total and per reason
+         *     (SALE, PRODUCTION_CONSUMPTION, PACKAGING), its unit cost before and after, and the local day of the stocktake that
+         *     counted it after the sale (then its stock does not move, only the order's cost). A product has no unit.
          */
         OrderEditStockOut: {
             /** Item Type */
@@ -3921,6 +3963,17 @@ export interface components {
             unit_cost_after: number | null;
             /** Counted On */
             counted_on: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: components["schemas"]["OrderEditStockReasonOut"];
+            };
+        };
+        /** OrderEditStockReasonOut */
+        OrderEditStockReasonOut: {
+            /** Out */
+            out: number;
+            /** Returned */
+            returned: number;
         };
         /** OrderItemCreate */
         OrderItemCreate: {
@@ -4653,6 +4706,15 @@ export interface components {
              * @default false
              */
             made_to_order?: boolean;
+        };
+        /** ProductInactiveDetails */
+        ProductInactiveDetails: {
+            /** Index */
+            index: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
         };
         /** ProductOut */
         ProductOut: {
@@ -5433,6 +5495,17 @@ export interface components {
             max: number | null;
             /** Errors */
             errors?: components["schemas"]["ErrorItem"][] | null;
+        };
+        /** RecipeChangedSinceSaleDetails */
+        RecipeChangedSinceSaleDetails: {
+            /** Order Id */
+            order_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Changed At */
+            changed_at: string | null;
         };
         /** RecipeItemCreate */
         RecipeItemCreate: {
@@ -6308,6 +6381,12 @@ export interface components {
          *                                      cancelled or refunded from its status, or it already was
          *     ORDER_DUPLICATE_ITEM             index (0-based line), product_id (field items.N.product_id): an order edit sent two
          *                                      lines of one product (an order has one line per product)
+         *     RECIPE_CHANGED_SINCE_SALE        order_id, product_id, product_name, changed_at (UTC moment of the first recipe
+         *                                      change after the sale; None = the recipe history of that sale is unknown): an
+         *                                      order edit would give back materials of made units by a recipe that is not the
+         *                                      one they were made with
+         *     PRODUCT_INACTIVE                 index (0-based line), product_id, product_name (field items.N.product_id): an order
+         *                                      edit adds units of an archived product
          *     SUPPLIER_REQUIRED_FOR_CREDIT     - (field supplier_id): a purchase not paid in full needs a supplier
          *     SUPPLIER_PAYMENT_EXCEEDS_DUE     purchase_id (the purchase invoice), outstanding: an allocation is larger than what
          *                                      the purchase still owes
@@ -6344,7 +6423,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "DISTRIBUTION_PERIOD_OVERLAP" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_PERIOD_ORDER" | "PERIOD_ALREADY_DISTRIBUTED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "DISTRIBUTION_PERIOD_OVERLAP" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_PERIOD_ORDER" | "PERIOD_ALREADY_DISTRIBUTED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;

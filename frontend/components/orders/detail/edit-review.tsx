@@ -3,10 +3,10 @@
 import * as React from "react"
 import { ArrowLeft, ClipboardCheck } from "lucide-react"
 import { InlineMessage } from "@/components/record-sale/primitives"
-import { getEditPreview, type OrderEditBody, type OrderEditPreview, type PaymentMethod } from "@/lib/api"
+import { ApiError, getEditPreview, type OrderEditBody, type OrderEditPreview, type PaymentMethod } from "@/lib/api"
 import { formatJalali } from "@/lib/jalali"
 import { formatMoney } from "@/lib/money"
-import { DAY_FIELDS, MONEY_FIELDS, editBlockerRefusal } from "@/lib/order-edit"
+import { DAY_FIELDS, MONEY_FIELDS, editBlockerRefusal, editInputError } from "@/lib/order-edit"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { D } from "../copy"
 import { ConfirmShell } from "./confirm-shell"
@@ -43,6 +43,18 @@ export function BeforeAfter({ label, before, after, note }: { label: string; bef
       {note && <span className="text-xs text-text-3">{note}</span>}
     </div>
   )
+}
+
+/** The reasons a stock row moves (when more than one: made units, kit…) and the stocktake that counted it. */
+function stockNote(s: OrderEditPreview["stock"][number]): string | undefined {
+  const reasons = Object.entries(s.reasons)
+  const parts = [
+    reasons.length > 1
+      ? D.editReasons(reasons.map(([reason, v]) => D.editReasonPart(reason, formatQuantity(v.out), formatQuantity(v.returned))))
+      : undefined,
+    s.counted_on ? D.editCounted(formatJalali(s.counted_on)) : undefined,
+  ].filter(Boolean)
+  return parts.length > 0 ? parts.join(" — ") : undefined
 }
 
 /** The Persian refusals of a preview. */
@@ -90,9 +102,9 @@ export function EditReviewBody({ preview, names }: { preview: OrderEditPreview; 
           {preview.lines.map((l) => (
             <BeforeAfter
               key={l.product_id}
-              label={D.editLineName(l.product_name)}
-              before={D.editLineValue(l.before.quantity, l.before.list_unit_price, l.before.discount_amount)}
-              after={D.editLineValue(l.after.quantity, l.after.list_unit_price, l.after.discount_amount)}
+              label={D.editLineLabel(l.change, l.product_name)}
+              before={l.before ? D.editLineValue(l.before.quantity, l.before.list_unit_price, l.before.discount_amount) : D.editLineNew}
+              after={l.after ? D.editLineValue(l.after.quantity, l.after.list_unit_price, l.after.discount_amount) : D.editLineGone}
             />
           ))}
         </>
@@ -103,10 +115,10 @@ export function EditReviewBody({ preview, names }: { preview: OrderEditPreview; 
           {preview.stock.map((s) => (
             <BeforeAfter
               key={`${s.item_type}${s.item_id}`}
-              label={D.editStockLine(s.name, formatQuantity(s.out), formatQuantity(s.returned), s.unit ?? "")}
+              label={D.editStockLine(s.name, formatQuantity(s.out), formatQuantity(s.returned), s.unit ?? D.editUnitProduct)}
               before={s.unit_cost_before == null ? D.editNone : formatMoney(s.unit_cost_before)}
               after={s.unit_cost_after == null ? D.editNone : formatMoney(s.unit_cost_after)}
-              note={s.counted_on ? D.editCounted(formatJalali(s.counted_on)) : undefined}
+              note={stockNote(s)}
             />
           ))}
         </>
@@ -128,7 +140,8 @@ export function EditReviewBody({ preview, names }: { preview: OrderEditPreview; 
   )
 }
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; preview: OrderEditPreview }
+/** An error carries the specific reason when the server rejected the input (a future date, a duplicate line…). */
+type Load = { status: "loading" } | { status: "error"; reason: string | null } | { status: "ready"; preview: OrderEditPreview }
 
 /**
  * The review step of the full edit page: asks the server what `body` would do, shows it, and saves only when
@@ -167,7 +180,11 @@ export function EditReviewDialog({
     let cancelled = false
     getEditPreview(orderId, JSON.parse(key) as OrderEditBody).then(
       (preview) => !cancelled && setLoad({ status: "ready", preview }),
-      () => !cancelled && setLoad({ status: "error" })
+      (error: unknown) => {
+        if (cancelled) return
+        const input = error instanceof ApiError ? editInputError(error) : null
+        setLoad({ status: "error", reason: input ? D.editInputText(input) : null })
+      }
     )
     return () => {
       cancelled = true
@@ -194,7 +211,7 @@ export function EditReviewDialog({
       width={600}
     >
       {load.status === "loading" && <p className="text-[13px] text-text-3">{D.editLoading}</p>}
-      {load.status === "error" && <InlineMessage severity="error">{D.editPreviewFailed}</InlineMessage>}
+      {load.status === "error" && <InlineMessage severity="error">{load.reason ?? D.editPreviewFailed}</InlineMessage>}
       {load.status === "ready" && <EditReviewBody preview={load.preview} names={names} />}
     </ConfirmShell>
   )

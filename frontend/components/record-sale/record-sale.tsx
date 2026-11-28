@@ -6,25 +6,21 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import {
   ApiError,
-  correctOrder,
   createOrder,
   editOrder,
   getCatalog,
   getOrder,
-  getVoidPreview,
   listPaymentMethods,
   type Catalog,
   type OrderDetail,
   type PaymentMethod,
-  type VoidPreview,
 } from "@/lib/api"
 import { refusedProductId } from "@/lib/error-codes"
 import { formatJalali, utcToLocal } from "@/lib/jalali"
-import { canVoid, catalogAfterVoid, correctionPrefill, voidRefusal } from "@/lib/order-correction"
-import { editLocks, editRefusal, fullEditBody, type FullEditForm } from "@/lib/order-edit"
+import { correctionPrefill } from "@/lib/order-correction"
+import { editInputError, editLocks, editRefusal, fullEditBody, storedQuantities, type FullEditForm } from "@/lib/order-edit"
 import { EditReviewDialog } from "@/components/orders/detail/edit-review"
 import { D as OrderCopy } from "@/components/orders/copy"
-import { voidBlockerTexts } from "@/components/orders/detail/dialogs"
 import { isFutureOrderDateError, isStaleSaleDay } from "@/lib/sale-date"
 import { classifyPaymentError } from "@/lib/payment-methods"
 import { DEFAULT_TZ, storeToday } from "@/lib/store-day"
@@ -37,11 +33,9 @@ import { Btn } from "./primitives"
 import { ChannelCard, InternalCostsCard, ShippingCard, StatusCard } from "./form-cards"
 import { ItemsCard } from "./items-card"
 import { MobileSummarySheet, SummaryPanel } from "./summary-panel"
-import { CorrectionBlocked, CorrectionCard } from "./correction-card"
 import { EditBlocked, EditCard } from "./edit-card"
 import {
   buildOrderBody,
-  correctionState,
   editState,
   fieldLocked,
   fullEditForm,
@@ -58,14 +52,11 @@ import { useRecipes } from "./use-recipes"
 import { Banners, EmptyView, LoadErrorView, LoadingView, ServerAlert, SuccessView, Toast } from "./views"
 import { useCurrency } from "@/lib/use-currency"
 
-/** «اصلاح سفارش»: the order being corrected and what voiding it does (`/sales/new/?correct=<id>`). */
-type Correction = { detail: OrderDetail; preview: VoidPreview }
-
 type Load =
   | { status: "loading" }
   | { status: "error"; code: string }
   /** methods: every payment method (inactive included), or null when that request failed. */
-  | { status: "ready"; catalog: Catalog; methods: PaymentMethod[] | null; correction: Correction | null; edit: OrderDetail | null }
+  | { status: "ready"; catalog: Catalog; methods: PaymentMethod[] | null; edit: OrderDetail | null }
 
 function loadErrorCode(error: unknown): string {
   if (error instanceof ApiError && error.status > 0) return `CATALOG_${error.status}`
@@ -89,9 +80,6 @@ function classifyOrderError(
   if (!(error instanceof ApiError)) {
     return { kind: "generic", message: String(error), code: "UNKNOWN" }
   }
-  // A correction's void refused (settled meanwhile, a closed day, a stocktake…): say why, in Persian.
-  const refusal = voidRefusal(error)
-  if (refusal) return { kind: "generic", message: OrderCopy.voidRefusal(refusal), code: error.code ?? `ORDERS_${error.status}` }
   // The sale day itself, before the generic payment-day mapping below.
   if (isFutureOrderDateError(error)) return { kind: "orderDate", message: T.orderDateFuture }
   // Payment errors go next to their field, in Persian (closed month, future paid date, inactive method…).
@@ -143,29 +131,24 @@ export function RecordSale() {
   const [attempt, setAttempt] = React.useState(0)
   const mobile = useIsMobile()
   const params = useSearchParams()
-  const raw = params.get("correct") ?? ""
-  const correctId = /^\d+$/.test(raw) ? Number(raw) : null
-  // /sales/new/?edit=N opens «ویرایش سفارش»: the order edited in place (a correction wins if both are given).
-  const rawEdit = params.get("edit") ?? ""
-  const editId = correctId == null && /^\d+$/.test(rawEdit) ? Number(rawEdit) : null
+  // /sales/new/?edit=N opens «ویرایش سفارش»: the order edited in place, lines included. The old ?correct=N link
+  // (the correction is gone from the screens) opens the same page.
+  const raw = params.get("edit") ?? params.get("correct") ?? ""
+  const editId = /^\d+$/.test(raw) ? Number(raw) : null
 
   React.useEffect(() => {
     let cancelled = false
     // The methods list failing doesn't stop a sale: resolveMethod blocks only
     // when the channel has a default method (see PaymentMethodField's retry).
-    const correction: Promise<Correction | null> =
-      correctId == null
-        ? Promise.resolve(null)
-        : Promise.all([getOrder(correctId), getVoidPreview(correctId)]).then(([detail, preview]) => ({ detail, preview }))
     const edit: Promise<OrderDetail | null> = editId == null ? Promise.resolve(null) : getOrder(editId)
-    Promise.all([getCatalog(), listPaymentMethods(true).catch(() => null), correction, edit]).then(
-      ([catalog, methods, c, e]) => !cancelled && setLoad({ status: "ready", catalog, methods, correction: c, edit: e }),
+    Promise.all([getCatalog(), listPaymentMethods(true).catch(() => null), edit]).then(
+      ([catalog, methods, e]) => !cancelled && setLoad({ status: "ready", catalog, methods, edit: e }),
       (error: unknown) => !cancelled && setLoad({ status: "error", code: loadErrorCode(error) })
     )
     return () => {
       cancelled = true
     }
-  }, [attempt, correctId, editId])
+  }, [attempt, editId])
 
   const reload = React.useCallback(() => {
     setLoad({ status: "loading" })
@@ -177,17 +160,11 @@ export function RecordSale() {
   const e = load.edit
   if (e && e.order.status === "VOIDED") return <EditBlocked orderId={e.order.id} reason={T.editVoided} mobile={mobile} />
   if (load.catalog.products.length === 0) return <EmptyView mobile={mobile} />
-  const c = load.correction
-  if (c && (!canVoid(c.detail.order) || c.preview.blockers.length > 0)) {
-    const reasons = c.preview.blockers.length > 0 ? voidBlockerTexts(c.preview) : [T.correctNotVoidable]
-    return <CorrectionBlocked orderId={c.detail.order.id} reasons={reasons} mobile={mobile} />
-  }
   return (
     <SaleForm
-      key={c ? `correct-${c.detail.order.id}` : e ? `edit-${e.order.id}` : "new"}
+      key={e ? `edit-${e.order.id}` : "new"}
       baseCatalog={load.catalog}
       initialMethods={load.methods}
-      correction={c}
       edit={e}
       mobile={mobile}
       onNewSale={reload}
@@ -200,15 +177,12 @@ const currentStoreDay = (timeZone: string) => storeToday(new Date(), timeZone)
 function SaleForm({
   baseCatalog,
   initialMethods,
-  correction,
   edit,
   mobile,
   onNewSale,
 }: {
   baseCatalog: Catalog
   initialMethods: PaymentMethod[] | null
-  /** «اصلاح سفارش»: the order this sale replaces; null for a new sale. */
-  correction: Correction | null
   /** «ویرایش سفارش»: the order edited in place; null otherwise. */
   edit: OrderDetail | null
   mobile: boolean
@@ -216,23 +190,13 @@ function SaleForm({
   onNewSale: () => void
 }) {
   const router = useRouter()
-  // A correction voids the old order first, in the same operation: its stock is available to this sale.
-  const catalog = React.useMemo(
-    () => (correction ? catalogAfterVoid(baseCatalog, correction.preview) : baseCatalog),
-    [baseCatalog, correction]
-  )
+  const catalog = baseCatalog
   const [state, dispatch] = React.useReducer(reducer, undefined, () => {
-    if (edit) {
-      const tz = baseCatalog.settings.timezone || DEFAULT_TZ
-      const today = currentStoreDay(tz)
-      const day = utcToLocal(edit.order.order_date, tz)?.iso ?? today
-      return editState(correctionPrefill(edit, day), edit.order, editLocks(edit.order), nextLineKey, today)
-    }
-    if (!correction) return initialState(nextLineKey())
+    if (!edit) return initialState(nextLineKey())
     const tz = baseCatalog.settings.timezone || DEFAULT_TZ
     const today = currentStoreDay(tz)
-    const day = utcToLocal(correction.detail.order.order_date, tz)?.iso ?? today
-    return correctionState(correctionPrefill(correction.detail, day), correction.detail.order.id, nextLineKey, today)
+    const day = utcToLocal(edit.order.order_date, tz)?.iso ?? today
+    return editState(correctionPrefill(edit, day), edit.order, editLocks(edit.order), nextLineKey)
   })
   const [openPicker, setOpenPicker] = React.useState<number | null>(null)
   const [toast, setToast] = React.useState<string | null>(null)
@@ -243,7 +207,7 @@ function SaleForm({
     .map((l) => (l.productId == null ? null : products.get(l.productId)))
     .filter((p) => p?.made_to_order)
     .map((p) => p!.id)
-  // An edit keeps its products and quantities and its stock is already taken: no recipe is read.
+  // An edit's stock is already taken and the server prices any added unit: no recipe is read.
   const recipes = useRecipes(edit ? [] : mtoIds)
 
   // Payment method and its fee (the backend computes it; we only ask for a preview).
@@ -285,6 +249,7 @@ function SaleForm({
         fee: edit.order.transaction_fee,
         total: edit.customer_total,
         methodId: edit.order.payment_method_id,
+        quantities: storedQuantities(edit.items),
       }
     : undefined
   const d = derive(state, catalog, products, recipes, { resolved, preview, methods, frozen })
@@ -304,8 +269,8 @@ function SaleForm({
     setOpenPicker(key)
   }
   const cancel = () => {
-    if (correction || edit) {
-      router.push(`/orders/view/?id=${(correction?.detail ?? edit!).order.id}`)
+    if (edit) {
+      router.push(`/orders/view/?id=${edit.order.id}`)
       return
     }
     setOpenPicker(null)
@@ -341,9 +306,14 @@ function SaleForm({
       setReviewOpen(false)
       const refused = error instanceof ApiError ? editRefusal(error) : null
       const name = resolved.kind === "method" || resolved.kind === "inactive" ? resolved.method.name : null
-      const issue: ServerIssue = refused
+      let issue: ServerIssue = refused
         ? { kind: "generic", message: OrderCopy.editRefusal(refused), code: (error as ApiError).code ?? "ORDERS_409" }
         : classifyOrderError(error, state, catalog, name)
+      // A rejected input the form cannot place itself: say which, instead of the server's English message.
+      const input = issue.kind === "generic" && error instanceof ApiError ? editInputError(error) : null
+      if (input && error instanceof ApiError) {
+        issue = { kind: "generic", message: OrderCopy.editInputText(input), code: error.code ?? `ORDERS_${error.status}` }
+      }
       dispatch({ type: "submitError", issue })
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     }
@@ -354,15 +324,6 @@ function SaleForm({
     try {
       // Read the store's day now: a session can cross midnight.
       const body = buildOrderBody(state, resolved, currentStoreDay(timeZone))
-      if (correction) {
-        // The old order's notes go with it (this form has no notes field).
-        const result = await correctOrder(correction.detail.order.id, state.correctionReason.trim(), {
-          ...body,
-          notes: correction.detail.order.notes,
-        })
-        router.push(`/orders/view/?id=${result.order.id}`)
-        return
-      }
       const result = await createOrder(body)
       dispatch({ type: "submitSuccess", result })
       setToast(result.order.invoice_number ?? "")
@@ -450,28 +411,19 @@ function SaleForm({
   }
 
   const cardProps = { state, catalog, dispatch, onChannel, summary: d.summary, mobile, payment }
-  const draft = correction || edit ? undefined : toDraft
+  const draft = edit ? undefined : toDraft
   const saveProps = {
     status: state.status,
     disabled: d.saveDisabled,
     saving: state.saving,
     onSave: save,
-    label: correction ? T.saveCorrection : edit ? T.editReview : undefined,
+    label: edit ? T.editReview : undefined,
   }
   const serverAlert = <ServerAlert issue={state.serverIssue} onDraft={draft} />
 
   const form = (
     <div ref={topRef} className={mobile ? "flex scroll-mt-20 flex-col gap-3.5" : "flex min-w-0 grow scroll-mt-20 flex-col gap-5"}>
       {mobile && serverAlert}
-      {correction && (
-        <CorrectionCard
-          invoice={correction.detail.order.invoice_number ?? ""}
-          preview={correction.preview}
-          state={state}
-          dispatch={dispatch}
-          mobile={mobile}
-        />
-      )}
       {edit && <EditCard detail={edit} mobile={mobile} />}
       <Banners banners={d.banners} onDraft={draft} />
       <ChannelCard {...cardProps} />
@@ -486,7 +438,7 @@ function SaleForm({
         openPicker={openPicker}
         setOpenPicker={setOpenPicker}
         mobile={mobile}
-        locked={!!edit}
+        editing={!!edit}
         pricesLocked={!!edit && fieldLocked(state, "money")}
       />
       <ShippingCard {...cardProps} />

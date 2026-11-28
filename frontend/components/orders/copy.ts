@@ -8,7 +8,7 @@
 import { formatJalali } from "@/lib/jalali"
 import { currencyLabel, formatMoney, formatMoneyNumber } from "@/lib/money"
 import type { VoidRefusal } from "@/lib/order-correction"
-import type { EditRefusal } from "@/lib/order-edit"
+import type { EditInputError, EditRefusal } from "@/lib/order-edit"
 import { formatNumber, formatQuantity, toPersianDigits } from "@/lib/persian-numbers"
 
 const fa = toPersianDigits
@@ -179,7 +179,6 @@ export const D = {
   terminalRefunded: "مرجوعی ثبت شده؛ عملیاتی باقی نمانده.",
   terminalVoided: "این سفارش باطل شده؛ عملیاتی باقی نمانده.", // NEW
   voidOrder: "باطل‌کردن سفارش", // NEW
-  correctOrder: "اصلاح سفارش", // NEW
 
   // ── detail: items ──
   itemsCard: "اقلام سفارش",
@@ -378,7 +377,6 @@ export const D = {
   // ── light edit «ویرایش سفارش» (NEW) ──
   editOrder: "ویرایش سفارش", // NEW
   editTitle: (inv: string) => `ویرایش سفارش ${inv}`, // NEW
-  editSubtitle: "تاریخ، پرداخت، هزینهٔ ارسال، پست، مشتری و یادداشت؛ اقلام و تعداد با «اصلاح سفارش».", // NEW
   editReview: "بررسی تغییرات", // NEW
   editSave: "ذخیره تغییرات", // NEW
   editBack: "بازگشت به فرم", // NEW
@@ -391,7 +389,6 @@ export const D = {
   editAfter: "بعد", // NEW
   editNone: "—", // NEW
   toastEdited: "سفارش ویرایش شد", // NEW
-  editItemsNote: "اقلام، تعداد، قیمت، تخفیف و بسته‌بندی فقط با «اصلاح سفارش» تغییر می‌کنند.", // NEW
   editLockedSettled: "این سفارش تسویه شده؛ تاریخ، روش پرداخت و هزینهٔ ارسال دیگر تغییر نمی‌کنند. هزینهٔ پست، مشتری و یادداشت هنوز قابل ویرایش‌اند.", // NEW
   editLockedStatus: "برای این وضعیت فقط مشتری، شمارهٔ پیگیری و یادداشت قابل ویرایش‌اند.", // NEW
   editPaidFollows: "تاریخ پرداخت هم همراه تاریخ سفارش جابه‌جا شد؛ در صورت نیاز تغییرش دهید.", // NEW
@@ -408,10 +405,19 @@ export const D = {
   editNotesLabel: "یادداشت", // NEW
   editNoKit: "بدون بسته‌بندی", // NEW
   editReviewSubtitle: "اثر تغییرات پیش از ذخیره؛ تا ذخیره نکنید چیزی عوض نمی‌شود.", // NEW
-  editLineName: (name: string) => `قیمت و تخفیف «${name}»`, // NEW
+  editLineLabel: (change: "added" | "removed" | "changed", name: string) =>
+    change === "added" ? `ردیف اضافه‌شده: «${name}»` : change === "removed" ? `ردیف حذف‌شده: «${name}»` : `تعداد، قیمت و تخفیف «${name}»`, // NEW
+  editLineGone: "حذف می‌شود", // NEW
+  editLineNew: "ردیف تازه", // NEW
   editLineValue: (qty: number, unitPrice: number, discount: number) =>
     `${formatNumber(qty)} × ${formatMoney(unitPrice)}` + (discount > 0 ? `، تخفیف ${formatMoney(discount)}` : ""), // NEW
   editStockLead: "اثر روی موجودی (بهای واحد قبل ← بعد):", // NEW
+  editUnitProduct: "عدد", // NEW
+  editReasons: (parts: string[]) => parts.join(" · "), // NEW
+  editReasonPart: (reason: string, out: string, back: string): string => {
+    const name = ({ SALE: "کالای آماده", PRODUCTION_CONSUMPTION: "متریال ساخت", PACKAGING: "بسته‌بندی" } as Record<string, string>)[reason] ?? reason
+    return `${name}: ${out} خارج، ${back} برمی‌گردد`
+  }, // NEW
   editStockLine: (name: string, out: string, back: string, unit: string) =>
     `«${name}»: ${out} ${unit} خارج، ${back} ${unit} برمی‌گردد`, // NEW
   editCounted: (day: string) => `شمرده‌شده در شمارش ${day}؛ موجودی تغییر نمی‌کند و فقط بهای سفارش عوض می‌شود.`, // NEW
@@ -460,6 +466,50 @@ export const D = {
         return r.jalaliYear != null && r.jalaliMonth != null
           ? `ماه ${fa(r.jalaliMonth)}/${fa(r.jalaliYear)} این روش پرداخت تسویه شده؛ تاریخ پرداخت یا روش دیگری انتخاب کنید.`
           : "ماه این تاریخ پرداخت برای این روش تسویه شده؛ تاریخ یا روش دیگری انتخاب کنید."
+      case "recipeChanged":
+        return r.changedAt
+          ? `دستور تولید «${r.productName}» بعد از این فروش تغییر کرده (${formatJalali(r.changedAt.slice(0, 10))})؛ متریال تعدادهای ساخته‌شده را نمی‌توان با دستور تازه برگرداند.`
+          : `دستور تولید «${r.productName}» در زمان این فروش ثبت نشده؛ متریال تعدادهای ساخته‌شده را نمی‌توان با دستور فعلی برگرداند.`
+      case "inactiveProduct":
+        return `«${r.productName}» بایگانی شده و تعداد بیشتری از آن به سفارش اضافه نمی‌شود؛ کم‌کردن تعداد ممکن است.`
+      case "noCost":
+        return `بهای واحد «${r.productName}» ثبت نشده؛ تا ثبت بها نمی‌توان از آن به سفارش اضافه کرد.`
+      case "noRecipe":
+        return `«${r.productName}» دستور تولید ندارد؛ برای ساخت تعداد بیشتر دستور تولید لازم است.`
+    }
+  }, // NEW
+  editInputText: (e: EditInputError): string => {
+    switch (e.kind) {
+      case "futureDate":
+        return e.field === "paid_date"
+          ? "تاریخ پرداخت در آینده است؛ روزی تا امروز انتخاب کنید."
+          : e.field === "order_date"
+            ? "تاریخ سفارش در آینده است؛ روزی تا امروز انتخاب کنید."
+            : "یکی از تاریخ‌ها در آینده است؛ روزی تا امروز انتخاب کنید."
+      case "methodInactive":
+        return "روش پرداخت انتخاب‌شده غیرفعال است؛ روش دیگری انتخاب کنید."
+      case "methodRequired":
+        return "سفارش باید روش پرداخت داشته باشد."
+      case "kit":
+        return "بسته‌بندی انتخاب‌شده پیدا نشد یا غیرفعال است؛ بسته‌بندی دیگری انتخاب کنید."
+      case "duplicate":
+        return `ردیف ${formatNumber(e.line)}: این محصول بیش از یک بار در سفارش آمده؛ هر محصول یک ردیف دارد.`
+      case "line":
+        return e.part === "discount_amount"
+          ? `ردیف ${formatNumber(e.line)}: تخفیف از جمع ردیف بیشتر است.`
+          : e.part === "quantity"
+            ? `ردیف ${formatNumber(e.line)}: تعداد باید عدد صحیح و دست‌کم ۱ باشد.`
+            : e.part === "unit_price"
+              ? `ردیف ${formatNumber(e.line)}: قیمت واحد معتبر نیست.`
+              : e.part === "product"
+                ? `ردیف ${formatNumber(e.line)}: محصول معتبر نیست.`
+                : `ردیف ${formatNumber(e.line)}: مقدار معتبر نیست.`
+      case "feeAmount":
+        return "کارمزد واردشده معتبر نیست."
+      case "notFound":
+        return "سفارش یا یکی از موردهای انتخاب‌شده پیدا نشد."
+      case "other":
+        return "یکی از مقدارهای واردشده معتبر نیست؛ فرم را بررسی کنید."
     }
   }, // NEW
 } as const

@@ -268,24 +268,14 @@ export const T = {
   shipEcon: "ارسال این سفارش: دریافتی",
   shipEconCost: "− هزینه",
   saveSale: "ثبت فروش",
-  saveCorrection: "ثبت اصلاح", // NEW
-  correctTitle: "اصلاح سفارش", // NEW
-  correctBody:
-    "با ثبت اصلاح، سفارش قبلی باطل می‌شود و این فروش به‌جای آن ثبت می‌شود. تاریخ فروش همان روز سفارش قبلی است و قابل تغییر؛ بهای تمام‌شده، بسته‌بندی، پست و کارمزد با مقادیر امروز حساب می‌شوند.", // NEW
-  correctEffectsLead: "با باطل‌شدن سفارش قبلی:", // NEW
-  correctStockNote: "موجودی این فرم، کالا و متریالی را که با باطل‌شدن سفارش قبلی برمی‌گردند حساب کرده است.", // NEW
-  correctReasonLabel: "دلیل اصلاح", // NEW
-  correctReasonPlaceholder: "مثلاً: قیمت اشتباه ثبت شده بود", // NEW
-  correctReasonHelp: "روی سفارش باطل‌شده ذخیره می‌شود.", // NEW
-  correctReasonMissing: "دلیل اصلاح را بنویسید.", // NEW
-  correctBlockedTitle: "این سفارش را نمی‌توان اصلاح کرد", // NEW
-  correctNotVoidable: "فقط سفارش‌های در انتظار، پرداخت‌شده یا تکمیل‌شده که کالایشان کسر شده اصلاح می‌شوند.", // NEW
-  correctBackToOrder: "بازگشت به سفارش", // NEW
-  correctLoadFailed: "سفارشی که باید اصلاح شود خوانده نشد.", // NEW
   // ── «ویرایش سفارش» (the same form, in place; the invoice number stays) ──
   editTitle: "ویرایش سفارش", // NEW
-  editBody: "شمارهٔ فاکتور همین می‌ماند. تاریخ، پرداخت، قیمت و تخفیف اقلام، هزینهٔ ارسال، بسته‌بندی، پست، مشتری و یادداشت را تغییر دهید؛ پیش از ذخیره، اثر هر تغییر را می‌بینید.", // NEW
-  editLinesLocked: "محصول و تعداد اقلام در این نسخه فقط با «اصلاح سفارش» تغییر می‌کند؛ قیمت و تخفیف را همین‌جا تغییر دهید.", // NEW
+  editBody: "شمارهٔ فاکتور همین می‌ماند. تاریخ، پرداخت، اقلام (محصول، تعداد، قیمت و تخفیف)، هزینهٔ ارسال، بسته‌بندی، پست، مشتری و یادداشت را تغییر دهید؛ پیش از ذخیره، اثر هر تغییر را روی موجودی و حساب‌ها می‌بینید.", // NEW
+  editLinesClosed: "اقلام این سفارش در این وضعیت دیگر تغییر نمی‌کنند.", // NEW
+  editStockWarn: (name: string, stock: number) => `موجودی «${name}» ${formatNumber(stock)} عدد است؛ برای افزودن این تعداد کافی نیست (بررسی نهایی با سرور است).`, // NEW
+  editDuplicate: (name: string) => `«${name}» در دو ردیف آمده؛ هر محصول یک ردیف دارد.`, // NEW
+  editDuplicateInline: "این محصول ردیف دیگری هم دارد.", // NEW
+  editCostLater: "پس از بررسی تغییرات", // NEW
   editChannelLocked: (channel: string) => `کانال فروش: ${channel} (در ویرایش تغییر نمی‌کند)`, // NEW
   editStatusLocked: (status: string) => `وضعیت: ${status} (از صفحهٔ سفارش تغییر می‌کند)`, // NEW
   editPostageLabel: "هزینهٔ پست (هزینهٔ فروشگاه)", // NEW

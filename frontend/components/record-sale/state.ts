@@ -106,13 +106,9 @@ export type FormState = {
   saving: boolean
   serverIssue: ServerIssue | null
   result: OrderDetail | null
-  /** Correction mode («اصلاح سفارش»): the order this sale replaces, else null. Never a DRAFT then. */
-  correctionOf: number | null
-  /** Why the replaced order was wrong; required to save a correction. */
-  correctionReason: string
   /**
-   * Edit mode («ویرایش سفارش», PATCH /orders/{id}): the order edited in place, else null. Its channel, status,
-   * products and quantities stay; postage and notes are on the form only then.
+   * Edit mode («ویرایش سفارش», PATCH /orders/{id}): the order edited in place, else null. Its channel and status
+   * stay; lines, quantities, postage and notes change on the form.
    */
   editOf: number | null
   /** Edit mode: the order's postage cost (integer Rial; the frozen figure, not an estimate). */
@@ -160,8 +156,6 @@ export function initialState(firstLineKey: number): FormState {
     saving: false,
     serverIssue: null,
     result: null,
-    correctionOf: null,
-    correctionReason: "",
     editOf: null,
     postage: null,
     notes: "",
@@ -171,7 +165,7 @@ export function initialState(firstLineKey: number): FormState {
 }
 
 /**
- * The form for «ویرایش سفارش»: every field of the order (the correction prefill), plus its postage and notes.
+ * The form for «ویرایش سفارش»: every field of the order (`order-correction.ts` correctionPrefill, which reads an order into form values), plus its postage and notes.
  * Nothing is sent until the owner changes something (lib/order-edit.ts fullEditBody compares with this state).
  * The sale day stays explicit (never "today"), so a midnight between opening and saving is not a change.
  */
@@ -180,35 +174,10 @@ export function editState(
   order: { id: number; status: string; postage_cost: number; notes: string | null },
   /** What the order can take now (lib/order-edit.ts editLocks, read by the caller). */
   locks: EditLocks,
-  nextKey: () => number,
-  today: string
+  nextKey: () => number
 ): FormState {
   const known: SaleStatus[] = ["DRAFT", "PENDING", "PAID", "COMPLETED"]
   const status = (known as string[]).includes(order.status) ? (order.status as SaleStatus) : "PENDING"
-  return {
-    ...correctionState(prefill, order.id, nextKey, today),
-    correctionOf: null,
-    editOf: order.id,
-    orderDate: prefill.orderDate,
-    status,
-    postage: order.postage_cost,
-    notes: order.notes ?? "",
-    editLocks: locks,
-    editStatus: order.status,
-  }
-}
-
-/**
- * The form for «اصلاح سفارش»: every field of the order being corrected (lib/order-correction.ts
- * correctionPrefill). Prices count as typed, so a channel change keeps them; the fee is computed again.
- * `today` is the store's day: the old order's day is kept as the sale day (null when it is today).
- */
-export function correctionState(
-  prefill: CorrectionPrefill,
-  correctionOf: number,
-  nextKey: () => number,
-  today: string
-): FormState {
   return {
     ...initialState(nextKey()),
     channel: prefill.channel as Channel,
@@ -227,10 +196,14 @@ export function correctionState(
     kit: prefill.kit,
     payment: prefill.payment,
     reference: prefill.reference,
-    orderDate: prefill.orderDate === today ? null : prefill.orderDate,
     paidDate: prefill.paidDate,
-    status: prefill.status,
-    correctionOf,
+    editOf: order.id,
+    orderDate: prefill.orderDate,
+    status,
+    postage: order.postage_cost,
+    notes: order.notes ?? "",
+    editLocks: locks,
+    editStatus: order.status,
   }
 }
 
@@ -280,7 +253,6 @@ export type Action =
   | { type: "orderDate"; value: string; today: string }
   | { type: "moneyInvalid"; field: MoneyField; invalid: boolean }
   | { type: "status"; status: SaleStatus }
-  | { type: "correctionReason"; value: string }
   | { type: "postage"; value: number }
   | { type: "notes"; value: string }
   | { type: "submitStart" }
@@ -404,12 +376,8 @@ export function reducer(state: FormState, action: Action): FormState {
     case "status":
       // An edit keeps the order's status (it changes on the order screen).
       if (state.editOf != null) return state
-      // A correction is recorded as a sale, never a draft (the server refuses one).
-      if (action.status === "DRAFT" && state.correctionOf != null) return state
       // DRAFT and PENDING aren't paid: no payment day.
       return edit(state, { status: action.status, paidDate: PAID.includes(action.status) ? state.paidDate : null })
-    case "correctionReason":
-      return edit(state, { correctionReason: action.value })
     case "postage":
       return edit(state, { postage: action.value })
     case "notes":
