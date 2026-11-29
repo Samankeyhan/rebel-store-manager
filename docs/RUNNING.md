@@ -211,6 +211,37 @@ It reads the state file and undoes what the update did, then starts the app. The
 
 `--recover` refuses when the app is running (stop it first), when the update process is still alive, and when the update had **finished** (the app was started and used): then only the manual rollback (6a) is left.
 
+## 6c. Convert INV-000144 into a consignment hand-over (once)
+
+INV-000144 was recorded as an ordinary order (OTHER channel, PENDING) but the goods are really with the consignee (مهدیار). This tool turns it into a hand-over in the consignment section: the order leaves the sales figures, the goods are listed as «کالای نزد او», and **no stock level or cost changes** (so the stocktakes made since stay right). It also works on a day that a profit payout has closed (the order's profit leaves that period; the payout's record stays as it was). Nothing is deleted.
+
+It cannot run on a database that is not at the newest schema, so update first. On the shop laptop, in PowerShell, in this order:
+
+```powershell
+cd C:\Users\Mohanna\rebel-store-manager
+
+# 1. bring this version onto the laptop (after it is merged into main). It migrates the database itself and starts the app.
+.\update-rebel.cmd
+
+# 2. In the browser: «امانی» -> «امانت‌دار جدید», type the name, discount 30, save. Open that person's page and read N
+#    from the address bar:  http://localhost:8000/consignment/view/?id=N
+
+# 3. Stop the app (the tool refuses to write while it runs).
+.\stop-rebel.cmd
+
+# 4. DRY RUN: writes nothing. Shows the hand-over it would make, the goods out, the profit and loss change of the order's day,
+#    the stock check and the integrity checks. Replace N.
+.venv\Scripts\python -m tools.convert_to_consignment --db data\shop.db --invoice INV-000144 --consignee-id N
+
+# 5. FOR REAL (same line plus --apply). It first makes data\backups\pre-convert-<time>.db and prints the path.
+.venv\Scripts\python -m tools.convert_to_consignment --db data\shop.db --invoice INV-000144 --consignee-id N --apply
+
+# 6. Start the app and look at «امانی» and at the orders list (INV-000144 is now «باطل‌شده»).
+.\start-rebel.cmd
+```
+
+The last lines of step 5 are the integrity check (`OK` at the end) and the new size of `data\shop.db`. If anything is refused or fails the tool says so and the database is as it was (an `--apply` that fails after the backup leaves the backup there). To undo a conversion that went through, stop the app and restore `data\backups\pre-convert-<time>.db` as in section 4; everything entered since is lost. Running step 5 a second time is refused («already converted»). The discount defaults to the person's own; add `--discount-bps 3000` (30 %) to set it.
+
 ## 7. What starts how (for the curious)
 
 `start-rebel.cmd` runs `python -m tools.run_app`: it picks a free port (8000 first), starts **one** server process that serves both the screens and the data (the data lives under `/api`), waits until it answers, and opens the browser. The browser remembers things (an unfinished stocktake, the currency choice) **per address including the port**; if the port changes from one day to the next, the start window tells you.
