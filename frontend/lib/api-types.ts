@@ -925,6 +925,316 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/consignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Consignees
+         * @description Consignees by name, each with the goods it still holds (units, value at cost and at price).
+         */
+        get: operations["read_consignees_consignees_get"];
+        put?: never;
+        /** Create Consignee */
+        post: operations["create_consignee_consignees_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignees/{consignee_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Consignee */
+        get: operations["read_consignee_consignees__consignee_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Consignee
+         * @description Only the fields present in the body change. phone and notes can be cleared with null; the others cannot.
+         */
+        patch: operations["patch_consignee_consignees__consignee_id__patch"];
+        trace?: never;
+    };
+    "/consignees/{consignee_id}/returns/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Consignee Return
+         * @description Read-only: what the return puts back and every rule that refuses it now (`blockers`). Writes nothing.
+         */
+        post: operations["preview_consignee_return_consignees__consignee_id__returns_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignees/{consignee_id}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Consignee Return
+         * @description Unsold units back into stock at the hand-over lines' frozen cost; no P&L effect.
+         */
+        post: operations["create_consignee_return_consignees__consignee_id__returns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Handovers */
+        get: operations["read_handovers_consignments_get"];
+        put?: never;
+        /**
+         * Create Handover
+         * @description Goods leave the shelf; nothing reaches the P&L until they are reported sold.
+         */
+        post: operations["create_handover_consignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Handover
+         * @description Read-only: per line the price, the frozen cost and the units from stock / to make, and every rule that refuses the
+         *     hand-over now (`blockers`). Writes nothing.
+         */
+        post: operations["preview_handover_consignments_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignments/{consignment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Handover */
+        get: operations["read_handover_consignments__consignment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Handover
+         * @description Only the fields present change: the day, the note (null clears it), line prices. No stock or money moves.
+         */
+        patch: operations["patch_handover_consignments__consignment_id__patch"];
+        trace?: never;
+    };
+    "/consignments/{consignment_id}/cancel-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Cancel Preview
+         * @description Read-only: what cancelling puts back and every rule that refuses it now (`blockers`).
+         */
+        get: operations["read_cancel_preview_consignments__consignment_id__cancel_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignments/{consignment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Cancel Handover */
+        post: operations["post_cancel_handover_consignments__consignment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignees/{consignee_id}/sales/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Consignee Sale
+         * @description Read-only: the revenue, COGS and profit the sale would book and every rule that refuses it now (`blockers`).
+         */
+        post: operations["preview_consignee_sale_consignees__consignee_id__sales_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignees/{consignee_id}/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Consignee Sale
+         * @description What the consignee sold, as one CONSIGNMENT order (PENDING): revenue and COGS at the frozen price and cost; the
+         *     consignee owes the total. Undo it with POST /orders/{id}/void.
+         */
+        post: operations["create_consignee_sale_consignees__consignee_id__sales_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignee-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Consignee Payments
+         * @description Money received from consignees, newest first, with how each payment was spread. Dates are local days.
+         */
+        get: operations["read_consignee_payments_consignee_payments_get"];
+        put?: never;
+        /** Create Consignee Payment */
+        post: operations["create_consignee_payment_consignee_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignee-payments/allocation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Allocation Preview
+         * @description Read-only: how `amount` would be spread over the consignee's open sales, oldest first.
+         */
+        get: operations["read_allocation_preview_consignee_payments_allocation_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consignee-payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Consignee Payment */
+        get: operations["read_consignee_payment_consignee_payments__payment_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Consignee Payment
+         * @description Remove a payment entered by mistake with its allocations; the consignee owes it again.
+         */
+        delete: operations["remove_consignee_payment_consignee_payments__payment_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Consignee Payment
+         * @description Only the day, method, reference and note change (reference and note can be cleared with null).
+         */
+        patch: operations["patch_consignee_payment_consignee_payments__payment_id__patch"];
+        trace?: never;
+    };
+    "/consignment/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Consignment Summary
+         * @description Per consignee and in total: goods still out, what is owed now, and for the local days start_date..end_date the sales
+         *     reported and the money received. Payments are cash, never P&L, never part of a settlement.
+         */
+        get: operations["read_consignment_summary_consignment_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/adjustments": {
         parameters: {
             query?: never;
@@ -2014,6 +2324,8 @@ export interface components {
             reason: string;
             /** Reference Order Id */
             reference_order_id: number | null;
+            /** Reference Consignment Id */
+            reference_consignment_id: number | null;
             /** Reference Production Batch Id */
             reference_production_batch_id: number | null;
             /** Movement Date */
@@ -2067,6 +2379,28 @@ export interface components {
         AllocationPlanOut: {
             /** Purchase Id */
             purchase_id: number;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+        };
+        /**
+         * AllocationPreviewOut
+         * @description One sale an amount would pay, oldest first (what the form shows before the payment is recorded).
+         */
+        AllocationPreviewOut: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Order Day */
+            order_day: string;
+            /**
+             * Outstanding
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            outstanding: number;
             /**
              * Amount
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -2200,6 +2534,18 @@ export interface components {
             /** Items */
             items: components["schemas"]["BackupItem"][];
         };
+        /**
+         * BlockerOut
+         * @description A rule that refuses the action now: the ErrorCode the write would answer with, and its details.
+         */
+        BlockerOut: {
+            /** Code */
+            code: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+        };
         /** BulkIneligibleOrder */
         BulkIneligibleOrder: {
             /** Order Id */
@@ -2208,6 +2554,21 @@ export interface components {
             invoice_number: string | null;
             /** Status */
             status: string;
+        };
+        /** CancelItemOut */
+        CancelItemOut: {
+            /** Item Id */
+            item_id: number;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit */
+            unit?: string | null;
+            /** Unit Cost Before */
+            unit_cost_before: number | null;
+            /** Unit Cost After */
+            unit_cost_after: number | null;
         };
         /** CatalogOut */
         CatalogOut: {
@@ -2345,6 +2706,470 @@ export interface components {
             default_packaging_kit_id?: number | null;
             /** Default Payment Method Id */
             default_payment_method_id?: number | null;
+        };
+        /** ConsigneeCreate */
+        ConsigneeCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Default Discount Bps
+             * @description Basis points off the retail price: 3000 = 30%
+             * @default 0
+             */
+            default_discount_bps?: number;
+            /** Phone */
+            phone?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** ConsigneeDetailOut */
+        ConsigneeDetailOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Default Discount Bps */
+            default_discount_bps: number;
+            /** Phone */
+            phone: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Is Active */
+            is_active: number;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+            /** Units Out */
+            units_out: number;
+            /**
+             * Value Out Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_cost: number;
+            /**
+             * Value Out Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_price: number;
+            /**
+             * Owed
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            owed: number;
+            /** Open Lines */
+            open_lines: components["schemas"]["OpenLineOut"][];
+            /** Handovers */
+            handovers: components["schemas"]["HandoverSummaryOut"][];
+            /** Returns */
+            returns: components["schemas"]["ConsigneeReturnOut"][];
+            /** Sales */
+            sales: components["schemas"]["SaleOut"][];
+            /** Payments */
+            payments: components["schemas"]["ConsigneePaymentOut"][];
+        };
+        /** ConsigneeInactiveDetails */
+        ConsigneeInactiveDetails: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+        };
+        /**
+         * ConsigneeOut
+         * @description A consignee and the goods it still holds (units and value at cost and at price; not P&L).
+         */
+        ConsigneeOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Default Discount Bps */
+            default_discount_bps: number;
+            /** Phone */
+            phone: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Is Active */
+            is_active: number;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+            /** Units Out */
+            units_out: number;
+            /**
+             * Value Out Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_cost: number;
+            /**
+             * Value Out Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_price: number;
+            /**
+             * Owed
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            owed: number;
+        };
+        /** ConsigneePaymentAllocationMismatchDetails */
+        ConsigneePaymentAllocationMismatchDetails: {
+            /** Amount */
+            amount: number;
+            /** Allocated */
+            allocated: number;
+        };
+        /** ConsigneePaymentBeforeSaleDetails */
+        ConsigneePaymentBeforeSaleDetails: {
+            /** Index */
+            index: number;
+            /** Order Id */
+            order_id: number;
+            /** Sale Date */
+            sale_date: string;
+            /** Payment Date */
+            payment_date: string;
+        };
+        /**
+         * ConsigneePaymentCreate
+         * @description Money received from a consignee. `allocations` must add up to `amount` exactly; omitted = oldest open sale first. No
+         *     advances: never more than the consignee owes.
+         */
+        ConsigneePaymentCreate: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Payment Date */
+            payment_date: string;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "CASH" | "CARD" | "BANK_TRANSFER" | "CHEQUE" | "OTHER";
+            /** Reference */
+            reference?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Allocations */
+            allocations?: components["schemas"]["PaymentAllocationIn"][] | null;
+        };
+        /** ConsigneePaymentExceedsBalanceDetails */
+        ConsigneePaymentExceedsBalanceDetails: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Amount */
+            amount: number;
+            /** Balance */
+            balance: number;
+        };
+        /** ConsigneePaymentExceedsDueDetails */
+        ConsigneePaymentExceedsDueDetails: {
+            /** Index */
+            index: number;
+            /** Order Id */
+            order_id: number;
+            /** Due */
+            due: number;
+            /** Requested */
+            requested: number;
+        };
+        /** ConsigneePaymentOrderMismatchDetails */
+        ConsigneePaymentOrderMismatchDetails: {
+            /** Index */
+            index: number;
+            /** Order Id */
+            order_id: number;
+        };
+        /** ConsigneePaymentOut */
+        ConsigneePaymentOut: {
+            /** Id */
+            id: number;
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Payment Date */
+            payment_date: string;
+            /** Payment Day */
+            payment_day: string;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "CASH" | "CARD" | "BANK_TRANSFER" | "CHEQUE" | "OTHER";
+            /** Reference */
+            reference: string | null;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+            /** Allocations */
+            allocations: components["schemas"]["PaymentAllocationOut"][];
+        };
+        /**
+         * ConsigneePaymentUpdate
+         * @description Only these change; the amount and the allocations never do (delete and record again).
+         */
+        ConsigneePaymentUpdate: {
+            /** Payment Date */
+            payment_date?: string | null;
+            /** Method */
+            method?: ("CASH" | "CARD" | "BANK_TRANSFER" | "CHEQUE" | "OTHER") | null;
+            /** Reference */
+            reference?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * ConsigneeReturnCreate
+         * @description Unsold units coming back into stock; the date omitted = now (today or past, never before the hand-over).
+         */
+        ConsigneeReturnCreate: {
+            /** Return Date */
+            return_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Lines */
+            lines: components["schemas"]["ReturnLineIn"][];
+        };
+        /** ConsigneeReturnOut */
+        ConsigneeReturnOut: {
+            /** Id */
+            id: number;
+            /** Consignment Id */
+            consignment_id: number;
+            /** Consignment Number */
+            consignment_number: string;
+            /** Consignment Line Id */
+            consignment_line_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Return Date */
+            return_date: string;
+            /** Return Day */
+            return_day: string;
+            /** Quantity */
+            quantity: number;
+            /** Notes */
+            notes: string | null;
+        };
+        /**
+         * ConsigneeSaleCreate
+         * @description What the consignee reported sold; the day omitted = now (today or past, never before the hand-over).
+         */
+        ConsigneeSaleCreate: {
+            /** Sale Date */
+            sale_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Lines */
+            lines: components["schemas"]["SaleLineIn"][];
+        };
+        /**
+         * ConsigneeUpdate
+         * @description Only the fields present in the body change. phone and notes can be cleared with null; the rest cannot.
+         */
+        ConsigneeUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Default Discount Bps */
+            default_discount_bps?: number | null;
+            /** Phone */
+            phone?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Is Active */
+            is_active?: number | null;
+        };
+        /** ConsignmentAlreadyCancelledDetails */
+        ConsignmentAlreadyCancelledDetails: {
+            /** Consignment Id */
+            consignment_id: number;
+            /** Cancelled At */
+            cancelled_at: string | null;
+        };
+        /** ConsignmentDateBeforeHandoverDetails */
+        ConsignmentDateBeforeHandoverDetails: {
+            /** Index */
+            index: number;
+            /** Consignment Id */
+            consignment_id: number;
+            /** Handover Date */
+            handover_date: string;
+            /** Date */
+            date: string;
+        };
+        /** ConsignmentDuplicateItemDetails */
+        ConsignmentDuplicateItemDetails: {
+            /** Index */
+            index: number;
+            /** Product Id */
+            product_id: number;
+        };
+        /** ConsignmentHasActivityDetails */
+        ConsignmentHasActivityDetails: {
+            /** Consignment Id */
+            consignment_id: number;
+            /** Returns */
+            returns: number;
+            /** Sales */
+            sales: number;
+            /** First Activity Date */
+            first_activity_date: string | null;
+        };
+        /** ConsignmentLineMismatchDetails */
+        ConsignmentLineMismatchDetails: {
+            /** Index */
+            index: number;
+            /** Consignment Line Id */
+            consignment_line_id: number;
+        };
+        /** ConsignmentOrderLockedDetails */
+        ConsignmentOrderLockedDetails: {
+            /** Order Id */
+            order_id: number;
+            /** Action */
+            action: string;
+        };
+        /**
+         * ConsignmentPaymentOut
+         * @description What the consignee has paid of a consignment sale; the status is UNPAID, PARTIAL or PAID.
+         */
+        ConsignmentPaymentOut: {
+            /**
+             * Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            paid: number;
+            /**
+             * Outstanding
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            outstanding: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "UNPAID" | "PARTIAL" | "PAID";
+        };
+        /** ConsignmentQuantityExceedsOutDetails */
+        ConsignmentQuantityExceedsOutDetails: {
+            /** Index */
+            index: number;
+            /** Consignment Line Id */
+            consignment_line_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Out */
+            out: number;
+            /** Requested */
+            requested: number;
+        };
+        /** ConsignmentSaleHasPaymentsDetails */
+        ConsignmentSaleHasPaymentsDetails: {
+            /** Order Id */
+            order_id: number;
+            /** Paid */
+            paid: number;
+            /** Payment Ids */
+            payment_ids: number[];
+        };
+        /**
+         * ConsignmentSummaryOut
+         * @description Per consignee and in total: the goods still out and what is owed now, and for the range the sales reported and the money
+         *     received. Payments are cash received, never P&L and never part of a settlement.
+         */
+        ConsignmentSummaryOut: {
+            /** Consignees */
+            consignees: components["schemas"]["ConsignmentSummaryRowOut"][];
+            /** Units Out */
+            units_out: number;
+            /**
+             * Value Out Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_cost: number;
+            /**
+             * Value Out Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_price: number;
+            /**
+             * Owed
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            owed: number;
+            /** Sales Count */
+            sales_count: number;
+            /**
+             * Sales Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            sales_total: number;
+            /** Payments Count */
+            payments_count: number;
+            /**
+             * Payments Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            payments_total: number;
+        };
+        /** ConsignmentSummaryRowOut */
+        ConsignmentSummaryRowOut: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Is Active */
+            is_active: number;
+            /** Units Out */
+            units_out: number;
+            /**
+             * Value Out Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_cost: number;
+            /**
+             * Value Out Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_price: number;
+            /**
+             * Owed
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            owed: number;
+            /** Sales Count */
+            sales_count: number;
+            /**
+             * Sales Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            sales_total: number;
+            /** Payments Count */
+            payments_count: number;
+            /**
+             * Payments Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            payments_total: number;
         };
         /** CostRefDetails */
         CostRefDetails: {
@@ -2557,6 +3382,216 @@ export interface components {
              */
             code: "CATEGORY_IN_USE";
             details: components["schemas"]["CategoryInUseDetails"];
+        };
+        /** ErrorBodyConsigneeInactive */
+        ErrorBodyConsigneeInactive: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNEE_INACTIVE";
+            details: components["schemas"]["ConsigneeInactiveDetails"];
+        };
+        /** ErrorBodyConsigneePaymentAllocationMismatch */
+        ErrorBodyConsigneePaymentAllocationMismatch: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH";
+            details: components["schemas"]["ConsigneePaymentAllocationMismatchDetails"];
+        };
+        /** ErrorBodyConsigneePaymentBeforeSale */
+        ErrorBodyConsigneePaymentBeforeSale: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNEE_PAYMENT_BEFORE_SALE";
+            details: components["schemas"]["ConsigneePaymentBeforeSaleDetails"];
+        };
+        /** ErrorBodyConsigneePaymentExceedsBalance */
+        ErrorBodyConsigneePaymentExceedsBalance: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE";
+            details: components["schemas"]["ConsigneePaymentExceedsBalanceDetails"];
+        };
+        /** ErrorBodyConsigneePaymentExceedsDue */
+        ErrorBodyConsigneePaymentExceedsDue: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNEE_PAYMENT_EXCEEDS_DUE";
+            details: components["schemas"]["ConsigneePaymentExceedsDueDetails"];
+        };
+        /** ErrorBodyConsigneePaymentOrderMismatch */
+        ErrorBodyConsigneePaymentOrderMismatch: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNEE_PAYMENT_ORDER_MISMATCH";
+            details: components["schemas"]["ConsigneePaymentOrderMismatchDetails"];
+        };
+        /** ErrorBodyConsignmentAlreadyCancelled */
+        ErrorBodyConsignmentAlreadyCancelled: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_ALREADY_CANCELLED";
+            details: components["schemas"]["ConsignmentAlreadyCancelledDetails"];
+        };
+        /** ErrorBodyConsignmentDateBeforeHandover */
+        ErrorBodyConsignmentDateBeforeHandover: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_DATE_BEFORE_HANDOVER";
+            details: components["schemas"]["ConsignmentDateBeforeHandoverDetails"];
+        };
+        /** ErrorBodyConsignmentDuplicateItem */
+        ErrorBodyConsignmentDuplicateItem: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_DUPLICATE_ITEM";
+            details: components["schemas"]["ConsignmentDuplicateItemDetails"];
+        };
+        /** ErrorBodyConsignmentHasActivity */
+        ErrorBodyConsignmentHasActivity: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_HAS_ACTIVITY";
+            details: components["schemas"]["ConsignmentHasActivityDetails"];
+        };
+        /** ErrorBodyConsignmentLineMismatch */
+        ErrorBodyConsignmentLineMismatch: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_LINE_MISMATCH";
+            details: components["schemas"]["ConsignmentLineMismatchDetails"];
+        };
+        /** ErrorBodyConsignmentOrderLocked */
+        ErrorBodyConsignmentOrderLocked: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_ORDER_LOCKED";
+            details: components["schemas"]["ConsignmentOrderLockedDetails"];
+        };
+        /** ErrorBodyConsignmentQuantityExceedsOut */
+        ErrorBodyConsignmentQuantityExceedsOut: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_QUANTITY_EXCEEDS_OUT";
+            details: components["schemas"]["ConsignmentQuantityExceedsOutDetails"];
+        };
+        /** ErrorBodyConsignmentSaleHasPayments */
+        ErrorBodyConsignmentSaleHasPayments: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CONSIGNMENT_SALE_HAS_PAYMENTS";
+            details: components["schemas"]["ConsignmentSaleHasPaymentsDetails"];
         };
         /** ErrorBodyCostRef */
         ErrorBodyCostRef: {
@@ -3143,6 +4178,21 @@ export interface components {
             code: "SERVICE_PURCHASE_NEEDS_TOTAL";
             details: components["schemas"]["ServicePurchaseNeedsTotalDetails"];
         };
+        /** ErrorBodyStocktakeAfterHandover */
+        ErrorBodyStocktakeAfterHandover: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "STOCKTAKE_AFTER_HANDOVER";
+            details: components["schemas"]["StocktakeAfterHandoverDetails"];
+        };
         /** ErrorBodyStocktakeAfterPurchase */
         ErrorBodyStocktakeAfterPurchase: {
             /** Type */
@@ -3266,7 +4316,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyDistributionOverlap"] | components["schemas"]["ErrorBodyPeriodDistributed"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyDistributionOverlap"] | components["schemas"]["ErrorBodyPeriodDistributed"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyBackupFailed"];
         };
         /**
          * ErrorItem
@@ -3406,6 +4456,350 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             after: number;
+        };
+        /** HandoverCancel */
+        HandoverCancel: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * HandoverCancelPreviewOut
+         * @description What cancelling the hand-over puts back; `blockers` is empty when it may be cancelled.
+         */
+        HandoverCancelPreviewOut: {
+            /** Consignment Id */
+            consignment_id: number;
+            /** Consignment Number */
+            consignment_number: string;
+            /** Status */
+            status: string;
+            /** Blockers */
+            blockers: components["schemas"]["BlockerOut"][];
+            /** Products */
+            products: components["schemas"]["CancelItemOut"][];
+            /** Materials */
+            materials: components["schemas"]["CancelItemOut"][];
+        };
+        /**
+         * HandoverCreate
+         * @description `discount_bps` omitted or null = the consignee's default; the date omitted = now (today or past, never later).
+         */
+        HandoverCreate: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Handover Date */
+            handover_date?: string | null;
+            /** Discount Bps */
+            discount_bps?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Lines */
+            lines: components["schemas"]["HandoverLineIn"][];
+        };
+        /** HandoverLineEdit */
+        HandoverLineEdit: {
+            /** Line Id */
+            line_id: number;
+            /**
+             * Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_price: number;
+        };
+        /**
+         * HandoverLineIn
+         * @description `unit_price` omitted or null = the default: retail × (10000 − discount) / 10000, half-even to the Rial.
+         */
+        HandoverLineIn: {
+            /** Product Id */
+            product_id: number;
+            /** Quantity */
+            quantity: number;
+            /** Unit Price */
+            unit_price?: number | null;
+        };
+        /** HandoverLineOut */
+        HandoverLineOut: {
+            /** Id */
+            id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Made To Order */
+            made_to_order: number;
+            /** Quantity */
+            quantity: number;
+            /**
+             * List Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            list_unit_price: number;
+            /**
+             * Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_price: number;
+            /**
+             * Unit Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_cost: number;
+            /** Made Quantity */
+            made_quantity: number;
+            /** Sold */
+            sold: number;
+            /** Returned */
+            returned: number;
+            /** Out */
+            out: number;
+            /**
+             * Line Total Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_total_price: number;
+            /**
+             * Line Total Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_total_cost: number;
+            /**
+             * Out Value Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            out_value_cost: number;
+            /**
+             * Out Value Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            out_value_price: number;
+        };
+        /** HandoverOut */
+        HandoverOut: {
+            /** Id */
+            id: number;
+            /** Consignment Number */
+            consignment_number: string;
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Handover Date */
+            handover_date: string;
+            /** Handover Day */
+            handover_day: string;
+            /** Discount Bps */
+            discount_bps: number;
+            /** Notes */
+            notes: string | null;
+            /** Status */
+            status: string;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** From Order Id */
+            from_order_id: number | null;
+            /** Created At */
+            created_at: string;
+            /** Units */
+            units: number;
+            /** Units Out */
+            units_out: number;
+            /**
+             * Total Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_price: number;
+            /**
+             * Total Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_cost: number;
+            /**
+             * Value Out Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_cost: number;
+            /**
+             * Value Out Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_price: number;
+            /** Lines */
+            lines: components["schemas"]["HandoverLineOut"][];
+            /** Returns */
+            returns: components["schemas"]["HandoverReturnOut"][];
+        };
+        /** HandoverPreviewLineOut */
+        HandoverPreviewLineOut: {
+            /** Index */
+            index: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Made To Order */
+            made_to_order: number;
+            /** Quantity */
+            quantity: number;
+            /**
+             * List Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            list_unit_price: number;
+            /**
+             * Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_price: number;
+            /** Unit Cost */
+            unit_cost: number | null;
+            /** From Stock */
+            from_stock: number | null;
+            /** To Make */
+            to_make: number | null;
+            /**
+             * Line Total Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_total_price: number;
+            /** Line Total Cost */
+            line_total_cost: number | null;
+        };
+        /** HandoverPreviewMaterialOut */
+        HandoverPreviewMaterialOut: {
+            /** Item Id */
+            item_id: number;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Unit Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_cost: number;
+            /** Stock */
+            stock: number;
+        };
+        /**
+         * HandoverPreviewOut
+         * @description What the hand-over would freeze and take; `blockers` is empty when it may be recorded.
+         */
+        HandoverPreviewOut: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Handover Date */
+            handover_date: string;
+            /** Handover Day */
+            handover_day: string;
+            /** Discount Bps */
+            discount_bps: number;
+            /** Blockers */
+            blockers: components["schemas"]["BlockerOut"][];
+            /** Lines */
+            lines: components["schemas"]["HandoverPreviewLineOut"][];
+            /** Materials */
+            materials: components["schemas"]["HandoverPreviewMaterialOut"][];
+            /**
+             * Total Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_price: number;
+            /**
+             * Total Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_cost: number;
+        };
+        /** HandoverReturnOut */
+        HandoverReturnOut: {
+            /** Id */
+            id: number;
+            /** Consignment Line Id */
+            consignment_line_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Return Date */
+            return_date: string;
+            /** Return Day */
+            return_day: string;
+            /** Quantity */
+            quantity: number;
+            /** Notes */
+            notes: string | null;
+        };
+        /** HandoverSummaryOut */
+        HandoverSummaryOut: {
+            /** Id */
+            id: number;
+            /** Consignment Number */
+            consignment_number: string;
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Handover Date */
+            handover_date: string;
+            /** Handover Day */
+            handover_day: string;
+            /** Discount Bps */
+            discount_bps: number;
+            /** Notes */
+            notes: string | null;
+            /** Status */
+            status: string;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** From Order Id */
+            from_order_id: number | null;
+            /** Created At */
+            created_at: string;
+            /** Units */
+            units: number;
+            /** Units Out */
+            units_out: number;
+            /**
+             * Total Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_price: number;
+            /**
+             * Total Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_cost: number;
+            /**
+             * Value Out Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_cost: number;
+            /**
+             * Value Out Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            value_out_price: number;
+        };
+        /**
+         * HandoverUpdate
+         * @description Only the fields present change: the day, the note (null clears it) and the price of lines. No stock or money moves.
+         */
+        HandoverUpdate: {
+            /** Handover Date */
+            handover_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["HandoverLineEdit"][] | null;
         };
         /** InsufficientStockDetails */
         InsufficientStockDetails: {
@@ -3646,6 +5040,63 @@ export interface components {
          * @description The code carries no details: `details` is {}.
          */
         NoDetails: Record<string, never>;
+        /**
+         * OpenLineOut
+         * @description A hand-over line that still has units out.
+         */
+        OpenLineOut: {
+            /** Line Id */
+            line_id: number;
+            /** Consignment Id */
+            consignment_id: number;
+            /** Consignment Number */
+            consignment_number: string;
+            /** Consignee Id */
+            consignee_id: number;
+            /** Handover Date */
+            handover_date: string;
+            /** Handover Day */
+            handover_day: string;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Made To Order */
+            made_to_order: number;
+            /** Quantity */
+            quantity: number;
+            /**
+             * List Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            list_unit_price: number;
+            /**
+             * Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_price: number;
+            /**
+             * Unit Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_cost: number;
+            /** Sold */
+            sold: number;
+            /** Returned */
+            returned: number;
+            /** Out */
+            out: number;
+            /**
+             * Out Value Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            out_value_cost: number;
+            /**
+             * Out Value Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            out_value_price: number;
+        };
         /**
          * OpenPurchaseOut
          * @description A purchase invoice that still owes something.
@@ -4032,6 +5483,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             unit_cost_at_time: number;
+            /** Consignment Line Id */
+            consignment_line_id: number | null;
             /** Product Name */
             product_name: string;
         };
@@ -4097,6 +5550,9 @@ export interface components {
             voided_at: string | null;
             /** Replaces Order Id */
             replaces_order_id: number | null;
+            /** Consignee Id */
+            consignee_id: number | null;
+            consignment_payment?: components["schemas"]["ConsignmentPaymentOut"] | null;
             /**
              * Customer Total
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -4174,6 +5630,9 @@ export interface components {
             voided_at: string | null;
             /** Replaces Order Id */
             replaces_order_id: number | null;
+            /** Consignee Id */
+            consignee_id: number | null;
+            consignment_payment?: components["schemas"]["ConsignmentPaymentOut"] | null;
             /** Replaces Invoice Number */
             replaces_invoice_number: string | null;
             /** Replaced By Order Id */
@@ -4343,6 +5802,35 @@ export interface components {
             oldest_unpaid_date: string;
             /** Open Purchases */
             open_purchases: components["schemas"]["OpenPurchaseOut"][];
+        };
+        /**
+         * PaymentAllocationIn
+         * @description The part of a payment that pays one consignment sale (an order).
+         */
+        PaymentAllocationIn: {
+            /** Order Id */
+            order_id: number;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+        };
+        /** PaymentAllocationOut */
+        PaymentAllocationOut: {
+            /** Id */
+            id: number;
+            /** Order Id */
+            order_id: number;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Order Day */
+            order_day: string;
         };
         /** PaymentBeforePurchaseDetails */
         PaymentBeforePurchaseDetails: {
@@ -5565,6 +7053,13 @@ export interface components {
              */
             unit_cost_at_batch_qty: number;
         };
+        /** ReturnLineIn */
+        ReturnLineIn: {
+            /** Consignment Line Id */
+            consignment_line_id: number;
+            /** Quantity */
+            quantity: number;
+        };
         /** ReturnMaterialOut */
         ReturnMaterialOut: {
             /** Item Id */
@@ -5580,26 +7075,37 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /**
-         * ReturnPreviewOut
-         * @description What cancelling or refunding the order would put back (from the same open lots the write uses); `blockers` is
-         *     empty when it may be done.
-         */
-        ReturnPreviewOut: {
-            /** Order Id */
-            order_id: number;
-            /** Invoice Number */
-            invoice_number: string | null;
-            /** Status */
-            status: string;
-            /** Target */
-            target: string;
-            /** Blockers */
-            blockers: components["schemas"]["VoidBlockerOut"][];
-            /** Products */
-            products: components["schemas"]["ReturnProductOut"][];
-            /** Materials */
-            materials: components["schemas"]["ReturnMaterialOut"][];
+        /** ReturnPreviewLineOut */
+        ReturnPreviewLineOut: {
+            /** Index */
+            index: number;
+            /** Line Id */
+            line_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Consignment Id */
+            consignment_id: number;
+            /** Consignment Number */
+            consignment_number: string;
+            /** Quantity */
+            quantity: number;
+            /** Out */
+            out: number;
+            /**
+             * Unit Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_cost: number;
+            /** Stock Before */
+            stock_before: number;
+            /** Stock After */
+            stock_after: number;
+            /** Unit Cost Before */
+            unit_cost_before: number | null;
+            /** Unit Cost After */
+            unit_cost_after: number | null;
         };
         /** ReturnProductOut */
         ReturnProductOut: {
@@ -5629,6 +7135,132 @@ export interface components {
         RulePendingDetails: {
             /** Pending Count */
             pending_count: number;
+        };
+        /** SaleLineIn */
+        SaleLineIn: {
+            /** Consignment Line Id */
+            consignment_line_id: number;
+            /** Quantity */
+            quantity: number;
+        };
+        /**
+         * SaleOut
+         * @description A consignment sale (an order with channel CONSIGNMENT) with what the consignee has paid of it.
+         */
+        SaleOut: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Consignee Id */
+            consignee_id: number;
+            /** Order Date */
+            order_date: string;
+            /** Order Day */
+            order_day: string;
+            /** Status */
+            status: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+            /**
+             * Cogs
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            cogs: number;
+            /** Units */
+            units: number;
+            /**
+             * Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            paid: number;
+            /**
+             * Outstanding
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            outstanding: number;
+            /**
+             * Payment Status
+             * @enum {string}
+             */
+            payment_status: "UNPAID" | "PARTIAL" | "PAID";
+        };
+        /** SalePreviewLineOut */
+        SalePreviewLineOut: {
+            /** Index */
+            index: number;
+            /** Line Id */
+            line_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Consignment Id */
+            consignment_id: number;
+            /** Consignment Number */
+            consignment_number: string;
+            /** Quantity */
+            quantity: number;
+            /** Out */
+            out: number;
+            /**
+             * Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_price: number;
+            /**
+             * Unit Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_cost: number;
+            /**
+             * Line Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_total: number;
+            /**
+             * Line Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_cost: number;
+        };
+        /**
+         * SalePreviewOut
+         * @description What the sale would book (revenue, COGS, profit); `blockers` is empty when it may be recorded.
+         */
+        SalePreviewOut: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Sale Date */
+            sale_date: string;
+            /** Sale Day */
+            sale_day: string;
+            /** Blockers */
+            blockers: components["schemas"]["BlockerOut"][];
+            /** Lines */
+            lines: components["schemas"]["SalePreviewLineOut"][];
+            /**
+             * Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            revenue: number;
+            /**
+             * Cogs
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            cogs: number;
+            /**
+             * Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            profit: number;
         };
         /** ServicePurchaseNeedsTotalDetails */
         ServicePurchaseNeedsTotalDetails: {
@@ -5950,6 +7582,19 @@ export interface components {
             /** Actual */
             actual: number;
         };
+        /** StocktakeAfterHandoverDetails */
+        StocktakeAfterHandoverDetails: {
+            /** Consignment Id */
+            consignment_id: number;
+            /** Item Type */
+            item_type: string;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Stocktake Date */
+            stocktake_date: string;
+        };
         /** StocktakeAfterPurchaseDetails */
         StocktakeAfterPurchaseDetails: {
             /** Purchase Id */
@@ -6216,7 +7861,7 @@ export interface components {
             code: string;
             /** Details */
             details: {
-                [key: string]: string | number | null;
+                [key: string]: string | number | number[] | null;
             };
         };
         /** VoidMaterialOut */
@@ -6314,6 +7959,42 @@ export interface components {
             cost: number | null;
             /** Unknown Cost Count */
             unknown_cost_count: number;
+        };
+        /** ReturnPreviewOut */
+        api__schemas__consignments__ReturnPreviewOut: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Return Date */
+            return_date: string;
+            /** Return Day */
+            return_day: string;
+            /** Blockers */
+            blockers: components["schemas"]["BlockerOut"][];
+            /** Lines */
+            lines: components["schemas"]["ReturnPreviewLineOut"][];
+        };
+        /**
+         * ReturnPreviewOut
+         * @description What cancelling or refunding the order would put back (from the same open lots the write uses); `blockers` is
+         *     empty when it may be done.
+         */
+        api__schemas__orders__ReturnPreviewOut: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Status */
+            status: string;
+            /** Target */
+            target: string;
+            /** Blockers */
+            blockers: components["schemas"]["VoidBlockerOut"][];
+            /** Products */
+            products: components["schemas"]["ReturnProductOut"][];
+            /** Materials */
+            materials: components["schemas"]["ReturnMaterialOut"][];
         };
         /**
          * ErrorCode
@@ -6417,13 +8098,39 @@ export interface components {
          *                                      the cost history was kept (no snapshot, or a stock line with no movement link)
          *     PURCHASE_CORRECTION_BELOW_PAID   purchase_id, paid, new_total (field lines): the corrected total is below what
          *                                      was already paid
+         *     CONSIGNEE_INACTIVE               consignee_id, consignee_name: a hand-over to a deactivated consignee
+         *     CONSIGNMENT_DUPLICATE_ITEM       index, product_id (field lines.N.product_id): the same product twice on one
+         *                                      hand-over, or the same line twice in one return or edit
+         *     CONSIGNMENT_ALREADY_CANCELLED    consignment_id, cancelled_at (UTC)
+         *     CONSIGNMENT_HAS_ACTIVITY         consignment_id, returns, sales, first_activity_date (local day, None without):
+         *                                      the hand-over already has returns or active sales, which blocks a cancel, a
+         *                                      later day, or a new price on a line that was sold
+         *     STOCKTAKE_AFTER_HANDOVER         consignment_id, item_type, item_id, item_name, stocktake_date (local day): a count
+         *                                      recorded after the hand-over already took the item's stock as it was
+         *     CONSIGNMENT_LINE_MISMATCH        index, consignment_line_id: not a line of that consignee's (or that hand-over's)
+         *                                      active hand-over
+         *     CONSIGNMENT_QUANTITY_EXCEEDS_OUT index, consignment_line_id, product_id, product_name, out, requested: more units
+         *                                      than the line still has out (quantity - sold - returned)
+         *     CONSIGNMENT_DATE_BEFORE_HANDOVER index, consignment_id, handover_date (local day), date (field return_date or
+         *                                      sale_date): a return or a sale dated before the hand-over day
+         *     CONSIGNMENT_ORDER_LOCKED         order_id, action (status, bulk_status, edit, return, paid_date, correct): a
+         *                                      consignment sale takes none of the ordinary order actions; only its text fields
+         *                                      change, and a void undoes it
+         *     CONSIGNMENT_SALE_HAS_PAYMENTS    order_id, paid, payment_ids: the sale has consignee payments allocated to it, so it
+         *                                      cannot be voided until those payments are deleted
+         *     CONSIGNEE_PAYMENT_EXCEEDS_BALANCE consignee_id, amount, balance: more than the consignee owes (no advances)
+         *     CONSIGNEE_PAYMENT_EXCEEDS_DUE    index, order_id, due, requested: an allocation above what its sale still owes
+         *     CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH amount, allocated: the allocations do not add up to the payment
+         *     CONSIGNEE_PAYMENT_ORDER_MISMATCH index, order_id: not an open consignment sale of that consignee
+         *     CONSIGNEE_PAYMENT_BEFORE_SALE    index, order_id, sale_date (local day), payment_date (local day): a payment dated
+         *                                      before the sale it pays
          *
          *     The five class defaults (APP_ERROR, NOT_FOUND, VALIDATION_FAILED,
          *     CONFLICT, INSUFFICIENT_STOCK) carry no details, except INSUFFICIENT_STOCK:
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "DISTRIBUTION_PERIOD_OVERLAP" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_PERIOD_ORDER" | "PERIOD_ALREADY_DISTRIBUTED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "DISTRIBUTION_PERIOD_OVERLAP" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_PERIOD_ORDER" | "PERIOD_ALREADY_DISTRIBUTED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;
@@ -8678,7 +10385,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReturnPreviewOut"];
+                    "application/json": components["schemas"]["api__schemas__orders__ReturnPreviewOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -9872,6 +11579,1325 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AllocationPlanOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_consignees_consignees_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneeOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_consignee_consignees_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneeDetailOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_consignee_consignees__consignee_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneeDetailOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_consignee_consignees__consignee_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneeDetailOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_consignee_return_consignees__consignee_id__returns_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneeReturnCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api__schemas__consignments__ReturnPreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_consignee_return_consignees__consignee_id__returns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneeReturnCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneeDetailOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_handovers_consignments_get: {
+        parameters: {
+            query?: {
+                consignee_id?: number | null;
+                include_cancelled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverSummaryOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_handover_consignments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_handover_consignments_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverPreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_handover_consignments__consignment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_handover_consignments__consignment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_cancel_preview_consignments__consignment_id__cancel_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverCancelPreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    post_cancel_handover_consignments__consignment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_consignee_sale_consignees__consignee_id__sales_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneeSaleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalePreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_consignee_sale_consignees__consignee_id__sales_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consignee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneeSaleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetailOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_consignee_payments_consignee_payments_get: {
+        parameters: {
+            query?: {
+                consignee_id?: number | null;
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneePaymentOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_consignee_payment_consignee_payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneePaymentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneePaymentOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_allocation_preview_consignee_payments_allocation_preview_get: {
+        parameters: {
+            query: {
+                consignee_id: number;
+                amount: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationPreviewOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_consignee_payment_consignee_payments__payment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneePaymentOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remove_consignee_payment_consignee_payments__payment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_consignee_payment_consignee_payments__payment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsigneePaymentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsigneePaymentOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_consignment_summary_consignment_summary_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsignmentSummaryOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
