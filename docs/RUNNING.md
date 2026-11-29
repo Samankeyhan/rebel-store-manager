@@ -116,6 +116,44 @@ Remove-Item -Recurse -Force data\restore-test
 
 (`Remove-Item Env:REBEL_DB` matters: while that variable is set, the start script uses the practice copy.)
 
+## 5a. Look at a new version's screens on a COPY of the database
+
+Use this to try a version (for example the consignment screens) before it replaces your app. Nothing here touches `data\shop.db` or `frontend\out`: the copy, its backups and logs, and the new screens all live in one practice folder under `data\restore-test\`.
+
+**Does the app migrate a copy by itself?** Yes. Whenever the server starts (`start-rebel.cmd`, or `uvicorn` as below) it applies any new migration to the database named by `REBEL_DB`, after saving a copy of that file next to it (`backups\pre-migration\`), and the log says `migrations applied now: 017_consignment.sql`. You do not have to run `update-rebel --rehearse` first (it is still a good extra check, section 6). If a migration cannot apply, the server refuses to start and the copy is left as it was.
+
+**Why not just `start-rebel.cmd`?** It serves `frontend\out`, which is built from the version you were running; it would show the old screens (it only prints a notice) and `start-rebel.cmd --rebuild` would overwrite that folder. So build the new screens into the practice folder and serve those.
+
+With the real app stopped (`.\stop-rebel.cmd`), in the project folder, on the version to check (`git switch feat/consignment`):
+
+```powershell
+# 1. a practice copy of the newest backup, in its own folder
+New-Item -ItemType Directory data\restore-test\try | Out-Null
+Copy-Item (Get-ChildItem data\backups\daily-*.db | Sort-Object Name | Select-Object -Last 1).FullName data\restore-test\try\shop.db
+
+# 2. build this version's screens into the practice folder (takes a minute or two; frontend\out is not touched)
+robocopy frontend data\restore-test\try\frontend /E /XD out .next | Out-Null
+Push-Location data\restore-test\try\frontend
+$env:NEXT_PUBLIC_API_URL = "/api"
+npm.cmd run build
+Remove-Item Env:NEXT_PUBLIC_API_URL
+Pop-Location
+
+# 3. start the app on a spare port against the copy (this window stays busy; Ctrl+C stops it)
+$env:REBEL_DB = "$PWD\data\restore-test\try\shop.db"
+$env:REBEL_FRONTEND_DIR = "$PWD\data\restore-test\try\frontend\out"
+$env:PYTHONUTF8 = "1"
+.venv\Scripts\python -m uvicorn api.serve:app --host 127.0.0.1 --port 8360
+```
+
+Open http://localhost:8360/ . Check the schema line in `data\restore-test\try\logs\app.log` and run `.venv\Scripts\python -m tools.integrity_check --db data\restore-test\try\shop.db` for the report. When done, press Ctrl+C in that window, then clean up (the copy holds your real data, so delete it):
+
+```powershell
+Remove-Item Env:REBEL_DB, Env:REBEL_FRONTEND_DIR
+Remove-Item -Recurse -Force data\restore-test\try
+git switch main
+```
+
 ## 6. Update the app (`update-rebel.cmd`)
 
 Double-click **`update-rebel.cmd`** (or `.\update-rebel.cmd`). One command does everything, and goes back by itself if anything fails. The window stays open at the end (press a key).
