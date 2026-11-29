@@ -15,6 +15,7 @@ import { paymentChecks, paymentsIsEmpty } from "@/lib/reports"
 import { cn } from "@/lib/utils"
 import { CheckLines, pnlChecks } from "./check-line"
 import { PAYMENTS_EXPLAIN, R } from "./copy"
+import { C } from "@/components/consignment/copy"
 import { ReportNote, ScreenLink, SignedMoney } from "./report-bits"
 
 type Row = PaymentMethodReportRow
@@ -80,6 +81,7 @@ export function PaymentsTab({
       <span>{PAYMENTS_EXPLAIN.feesLost}</span>
       <span>{PAYMENTS_EXPLAIN.pending}</span>
       <span>{PAYMENTS_EXPLAIN.settled}</span>
+      <span>{C.noMethodNote}</span>
     </ReportNote>
   )
 

@@ -57,13 +57,13 @@ export function StatTile({ label, children, tone }: { label: string; children: R
 
 /** A count from 0 to `max`: − and + buttons and a typed number (clamped); a phone-sized target at `mobile`. */
 export function QtyStepper({
-  value,
+  count,
   max,
   onValue,
   mobile,
   label,
 }: {
-  value: number
+  count: number
   max: number
   onValue: (n: number) => void
   mobile?: boolean
@@ -75,13 +75,13 @@ export function QtyStepper({
   )
   return (
     <div className={cn("flex w-[132px] shrink-0 items-center overflow-hidden rounded-lg border border-border-strong bg-card", mobile ? "h-11" : "h-10")}>
-      <button type="button" className={btn} aria-label={C.qty} disabled={value >= max} onClick={() => onValue(Math.min(max, value + 1))}>
+      <button type="button" className={btn} aria-label={C.qty} disabled={count >= max} onClick={() => onValue(Math.min(max, count + 1))}>
         <Plus className="size-3.5" />
       </button>
       <input
         inputMode="numeric"
         aria-label={label}
-        value={formatNumber(value)}
+        value={formatNumber(count)}
         onChange={(e) => {
           const digits = e.target.value
             .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
@@ -92,7 +92,7 @@ export function QtyStepper({
         onFocus={(e) => e.currentTarget.select()}
         className="h-full w-full min-w-0 bg-transparent text-center tabular-nums outline-none"
       />
-      <button type="button" className={btn} aria-label={C.qty} disabled={value <= 0} onClick={() => onValue(Math.max(0, value - 1))}>
+      <button type="button" className={btn} aria-label={C.qty} disabled={count <= 0} onClick={() => onValue(Math.max(0, count - 1))}>
         <Minus className="size-3.5" />
       </button>
     </div>

@@ -10,7 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ChannelBadge, ORDER_STATUS_IDS, StatusBadge, statusName } from "@/components/common/status"
+import { ChannelBadge, ORDER_STATUS_IDS, statusName } from "@/components/common/status"
+import { OrderStatusBadge } from "@/components/consignment/order-status"
 import { Btn, cardClass } from "@/components/record-sale/primitives"
 import { invoicePdfUrl, type OrderListItem } from "@/lib/api"
 import { formatJalaliDateTime } from "@/lib/jalali"
@@ -221,7 +222,7 @@ export function OrdersTable({
                     </span>
                   </td>
                   <td>
-                    <StatusBadge status={o.status} />
+                    <OrderStatusBadge order={o} />
                   </td>
                   <td className="font-bold">
                     <Money value={o.customer_total} />
@@ -317,12 +318,15 @@ function RowMenu({ order }: { order: OrderListItem }) {
             {L.viewOrder}
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href={invoicePdfUrl(order.id)}>
-            <Printer />
-            {L.printInvoicePdf}
-          </a>
-        </DropdownMenuItem>
+        {/* a consignment sale has no customer invoice (section 24) */}
+        {order.channel !== "CONSIGNMENT" && (
+          <DropdownMenuItem asChild>
+            <a href={invoicePdfUrl(order.id)}>
+              <Printer />
+              {L.printInvoicePdf}
+            </a>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -11,6 +11,7 @@ import {
   ApiError,
   getCatalog,
   getChannelBreakdown,
+  getConsignmentSummary,
   getPostageEstimate,
   getProfitAndLoss,
   getPurchasesSummary,
@@ -21,6 +22,7 @@ import {
   listOrders,
   type Catalog,
   type ChannelBreakdown,
+  type ConsignmentSummary,
   type Material,
   type OrderListItem,
   type PendingMethod,
@@ -117,5 +119,8 @@ export function useDashboardData(range: IsoRange | null) {
   // at this scale. Backend gap: no lightweight per-method summary.
   const settlements = useLoad<PendingMethod[]>("SETTLEMENTS", "all", () => getPendingSettlements())
 
-  return { pnl, channels, purchases, shipping, orders, catalog, lowStock, settlements }
+  // Consignment now (goods out, what is owed): not the period, and not P&L (accounting-rules section 24).
+  const consignment = useLoad<ConsignmentSummary>("CONSIGNMENT", "all", () => getConsignmentSummary())
+
+  return { pnl, channels, purchases, shipping, orders, catalog, lowStock, settlements, consignment }
 }

@@ -174,7 +174,7 @@ export function LinesDialog({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <QtyStepper value={value} max={l.out} mobile={mobile} label={`${C.qty} — ${l.product_name}`} onValue={(n) => setQty((q) => ({ ...q, [l.line_id]: clampQuantity(n, l.out) }))} />
+                  <QtyStepper count={value} max={l.out} mobile={mobile} label={`${C.qty} — ${l.product_name}`} onValue={(n) => setQty((q) => ({ ...q, [l.line_id]: clampQuantity(n, l.out) }))} />
                   <Btn size="sm" className={mobile ? "h-11" : undefined} onClick={() => setQty((q) => ({ ...q, [l.line_id]: l.out }))} disabled={value === l.out}>
                     {C.all}
                   </Btn>

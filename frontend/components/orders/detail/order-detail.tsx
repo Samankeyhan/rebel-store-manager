@@ -45,6 +45,7 @@ import {
 } from "./dialogs"
 import { CorrectionBanner, HeaderCard, InternalCard, ItemsCard, SensitiveActions, type Actions } from "./sections"
 import { useCurrency } from "@/lib/use-currency"
+import { ConsignmentOrderView } from "@/components/consignment/order-view"
 
 
 type Load =
@@ -257,6 +258,17 @@ export function OrderDetail() {
   }
 
   const d = load.detail
+  // A consignment sale («فروش امانی») takes none of the ordinary order actions: its own, smaller view.
+  if (d.order.channel === "CONSIGNMENT")
+    return (
+      <ConsignmentOrderView
+        detail={d}
+        timeZone={timeZone}
+        mobile={mobile}
+        backHref={backHref}
+        onChanged={(result) => setLoad({ status: "ready", detail: result })}
+      />
+    )
   /** The store's calendar day, read when it's needed (a session can cross midnight). */
   const today = () => storeToday(new Date(), timeZone)
   const becomesPaid = (target: string) => UNPAID.has(d.order.status) && PAID.has(target)

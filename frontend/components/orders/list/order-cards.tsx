@@ -3,7 +3,8 @@
 import * as React from "react"
 import Link from "next/link"
 import { Filter } from "lucide-react"
-import { ChannelBadge, StatusBadge } from "@/components/common/status"
+import { ChannelBadge } from "@/components/common/status"
+import { OrderStatusBadge } from "@/components/consignment/order-status"
 import { Btn, cardClass } from "@/components/record-sale/primitives"
 import type { OrderListItem } from "@/lib/api"
 import { formatJalaliDateTime } from "@/lib/jalali"
@@ -105,7 +106,7 @@ export function OrderCards({
               <span dir="ltr" className="font-mono text-[12.5px] font-semibold text-heading">
                 {o.invoice_number}
               </span>
-              <StatusBadge status={o.status} />
+              <OrderStatusBadge order={o} />
             </span>
             <span className="flex items-center justify-between gap-2 text-[13px]">
               <span className="flex min-w-0 items-center gap-2">

@@ -11,6 +11,7 @@ import { btnClass } from "@/components/record-sale/primitives"
 import { formatJalali, wholeMonthLabel, type IsoRange } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 import { D } from "./copy"
+import { ConsignmentCard } from "./consignment-card"
 import { KpiCards } from "./kpi-cards"
 import { PRESET_KINDS, periodQuery, presets, readPeriod, storeToday, type PeriodKind } from "./period"
 import { RecentOrders } from "./recent-orders"
@@ -102,6 +103,8 @@ export function Dashboard() {
       </div>
 
       <SettlementsCard pending={data.settlements} mobile={mobile} />
+
+      <ConsignmentCard summary={data.consignment} mobile={mobile} />
 
       <ShippingCard
         periodWord={periodWord}
