@@ -1051,3 +1051,125 @@ export function previewDistribution(body: DistributionCreate): Promise<Distribut
 export function createDistribution(body: DistributionCreate): Promise<Distribution> {
   return apiFetch<Distribution>("/distributions", { method: "POST", body: JSON.stringify(body) })
 }
+
+// ------------------------------------------------------------ consignment («امانی», accounting-rules section 24)
+
+export type Consignee = Schemas["ConsigneeOut"]
+export type ConsigneeDetail = Schemas["ConsigneeDetailOut"]
+export type ConsigneeCreate = Schemas["ConsigneeCreate"]
+export type ConsigneeUpdate = Schemas["ConsigneeUpdate"]
+export type Handover = Schemas["HandoverOut"]
+export type HandoverSummary = Schemas["HandoverSummaryOut"]
+export type HandoverLine = Schemas["HandoverLineOut"]
+export type HandoverCreate = Schemas["HandoverCreate"]
+export type HandoverUpdate = Schemas["HandoverUpdate"]
+export type HandoverPreview = Schemas["HandoverPreviewOut"]
+export type HandoverCancelPreview = Schemas["HandoverCancelPreviewOut"]
+export type OpenLine = Schemas["OpenLineOut"]
+export type ConsigneeSale = Schemas["SaleOut"]
+export type ConsigneeSaleCreate = Schemas["ConsigneeSaleCreate"]
+export type SalePreview = Schemas["SalePreviewOut"]
+export type ConsigneeReturnCreate = Schemas["ConsigneeReturnCreate"]
+export type ConsigneeReturnPreview = Schemas["ConsigneeReturnPreviewOut"]
+export type ConsigneePayment = Schemas["ConsigneePaymentOut"]
+export type ConsigneePaymentCreate = Schemas["ConsigneePaymentCreate"]
+export type ConsigneePaymentUpdate = Schemas["ConsigneePaymentUpdate"]
+export type ConsigneeAllocation = Schemas["AllocationPreviewOut"]
+export type ConsignmentSummary = Schemas["ConsignmentSummaryOut"]
+export type ConsignmentPayment = Schemas["ConsignmentPaymentOut"]
+
+/** Consignees by name with the goods they hold (units, value at cost and at price) and what they owe now. */
+export function listConsignees(includeInactive = false): Promise<Consignee[]> {
+  return apiFetch<Consignee[]>(`/consignees${includeInactive ? "?include_inactive=true" : ""}`)
+}
+
+/** One consignee: figures, goods still out per line, hand-overs, returns, sales (with paid status) and payments. */
+export function getConsignee(consigneeId: number): Promise<ConsigneeDetail> {
+  return apiFetch<ConsigneeDetail>(`/consignees/${consigneeId}`)
+}
+
+/** 409 NAME_DUPLICATE (entity consignee) for a taken name. */
+export function createConsignee(body: ConsigneeCreate): Promise<ConsigneeDetail> {
+  return apiFetch<ConsigneeDetail>("/consignees", { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Only the fields present change; phone and notes can be cleared with null. */
+export function updateConsignee(consigneeId: number, body: ConsigneeUpdate): Promise<ConsigneeDetail> {
+  return apiFetch<ConsigneeDetail>(`/consignees/${consigneeId}`, { method: "PATCH", body: JSON.stringify(body) })
+}
+
+/** Read-only: prices, frozen costs, units from stock / to make, and every refusal as `blockers`. Writes nothing. */
+export function previewHandover(body: HandoverCreate): Promise<HandoverPreview> {
+  return apiFetch<HandoverPreview>("/consignments/preview", { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Goods leave the shelf; nothing reaches the P&L until they are reported sold. */
+export function createHandover(body: HandoverCreate): Promise<Handover> {
+  return apiFetch<Handover>("/consignments", { method: "POST", body: JSON.stringify(body) })
+}
+
+export function getHandover(consignmentId: number): Promise<Handover> {
+  return apiFetch<Handover>(`/consignments/${consignmentId}`)
+}
+
+/** Only the fields present change: the day, the note (null clears it) and line prices. */
+export function updateHandover(consignmentId: number, body: HandoverUpdate): Promise<Handover> {
+  return apiFetch<Handover>(`/consignments/${consignmentId}`, { method: "PATCH", body: JSON.stringify(body) })
+}
+
+/** What cancelling puts back, and every refusal as `blockers`. */
+export function getHandoverCancelPreview(consignmentId: number): Promise<HandoverCancelPreview> {
+  return apiFetch<HandoverCancelPreview>(`/consignments/${consignmentId}/cancel-preview`)
+}
+
+export function cancelHandover(consignmentId: number, reason: string): Promise<Handover> {
+  return apiFetch<Handover>(`/consignments/${consignmentId}/cancel`, { method: "POST", body: JSON.stringify({ reason }) })
+}
+
+/** What the sale would book (revenue, COGS, profit) and every refusal as `blockers`. */
+export function previewConsigneeSale(consigneeId: number, body: ConsigneeSaleCreate): Promise<SalePreview> {
+  return apiFetch<SalePreview>(`/consignees/${consigneeId}/sales/preview`, { method: "POST", body: JSON.stringify(body) })
+}
+
+/** One CONSIGNMENT order (PENDING): revenue and COGS at the frozen price and cost. Undo = voidOrder. */
+export function createConsigneeSale(consigneeId: number, body: ConsigneeSaleCreate): Promise<OrderDetail> {
+  return apiFetch<OrderDetail>(`/consignees/${consigneeId}/sales`, { method: "POST", body: JSON.stringify(body) })
+}
+
+export function previewConsigneeReturn(consigneeId: number, body: ConsigneeReturnCreate): Promise<ConsigneeReturnPreview> {
+  return apiFetch<ConsigneeReturnPreview>(`/consignees/${consigneeId}/returns/preview`, { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Unsold units back into stock at the frozen cost; no P&L effect. Returns the consignee as it is now. */
+export function createConsigneeReturn(consigneeId: number, body: ConsigneeReturnCreate): Promise<ConsigneeDetail> {
+  return apiFetch<ConsigneeDetail>(`/consignees/${consigneeId}/returns`, { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Money received: allocations omitted = oldest open sale first; never more than is owed (409). */
+export function createConsigneePayment(body: ConsigneePaymentCreate): Promise<ConsigneePayment> {
+  return apiFetch<ConsigneePayment>("/consignee-payments", { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Only the day, method, reference and note change. */
+export function updateConsigneePayment(paymentId: number, patch: ConsigneePaymentUpdate): Promise<ConsigneePayment> {
+  return apiFetch<ConsigneePayment>(`/consignee-payments/${paymentId}`, { method: "PATCH", body: JSON.stringify(patch) })
+}
+
+/** Hard delete with its allocations (the audit log keeps them); the consignee owes it again. */
+export function deleteConsigneePayment(paymentId: number): Promise<void> {
+  return apiFetch<void>(`/consignee-payments/${paymentId}`, { method: "DELETE" })
+}
+
+/** How `amount` (integer Rial) would be split over the open sales, oldest first; 409 above the balance. */
+export function getConsigneeAllocationPreview(consigneeId: number, amount: number): Promise<ConsigneeAllocation[]> {
+  const qs = new URLSearchParams({ consignee_id: String(consigneeId), amount: String(amount) })
+  return apiFetch<ConsigneeAllocation[]>(`/consignee-payments/allocation-preview?${qs}`)
+}
+
+/** Goods out and owed per consignee and in total; sales and payments for the range (local days, either end optional). */
+export function getConsignmentSummary(f: { from?: string | null; to?: string | null } = {}): Promise<ConsignmentSummary> {
+  const qs = new URLSearchParams()
+  if (f.from) qs.set("start_date", f.from)
+  if (f.to) qs.set("end_date", f.to)
+  return apiFetch<ConsignmentSummary>(`/consignment/summary${qs.size ? `?${qs}` : ""}`)
+}
