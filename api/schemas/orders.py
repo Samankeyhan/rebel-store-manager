@@ -36,6 +36,8 @@ class OrderListItemOut(BaseModel):
     void_reason: str | None
     voided_at: str | None
     replaces_order_id: int | None
+    # the consignee of a CONSIGNMENT order (a later build writes them); None for every other order
+    consignee_id: int | None
     customer_total: Rial
     profit: Rial | None
 
@@ -71,6 +73,8 @@ class OrderOut(BaseModel):
     void_reason: str | None
     voided_at: str | None
     replaces_order_id: int | None
+    # the consignee of a CONSIGNMENT order (a later build writes them); None for every other order
+    consignee_id: int | None
     # Both sides of a correction: the invoice number of the order this one replaces,
     # and the order that replaced this one (None when there is none).
     replaces_invoice_number: str | None
@@ -98,6 +102,8 @@ class OrderItemOut(BaseModel):
         "use list_unit_price."
     )
     unit_cost_at_time: Rial
+    # the hand-over line a CONSIGNMENT order item sells (a later build); None for every other order
+    consignment_line_id: int | None
     product_name: str
 
 
