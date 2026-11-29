@@ -5,7 +5,7 @@
  * never the design's sample numbers.
  */
 
-import { Boxes, Camera, Ellipsis, Globe, Store, type LucideIcon } from "lucide-react"
+import { Boxes, Camera, Ellipsis, Globe, Handshake, Store, type LucideIcon } from "lucide-react"
 import { currencyLabel, formatMoney } from "@/lib/money"
 import { formatNumber, toPersianDigits } from "@/lib/persian-numbers"
 
@@ -75,6 +75,33 @@ export const CHANNELS: Record<Channel, ChannelMeta> = {
     noShipTile: "مقادیر دستی",
     noShipHelp: "در صورت نیاز مبلغ را وارد کنید.",
   },
+}
+
+/**
+ * NEW: the channel of a consignment sale («امانی», accounting-rules section 24). It is NOT in `CHANNEL_IDS`: no sale form,
+ * channel setting or postage rule offers it. Orders screens, filters and reports name it through `channelMeta`.
+ */
+export const CONSIGNMENT_CHANNEL = "CONSIGNMENT"
+export const CONSIGNMENT_META: ChannelMeta = {
+  name: "امانی",
+  icon: Handshake,
+  text: "text-ch-consignment",
+  square: "bg-ch-consignment",
+  noShipTile: "",
+  noShipHelp: "",
+}
+
+/** The channels an order can be filtered by: the five of the sale form, and consignment sales. */
+export const ORDER_CHANNEL_IDS = [...CHANNEL_IDS, CONSIGNMENT_CHANNEL] as const
+
+/** The label data of any order channel (a code the app does not know gives undefined). */
+export function channelMeta(channel: string): ChannelMeta | undefined {
+  return channel === CONSIGNMENT_CHANNEL ? CONSIGNMENT_META : (CHANNELS as Record<string, ChannelMeta>)[channel]
+}
+
+/** The Persian name of any order channel, or the code itself when unknown. */
+export function channelName(channel: string): string {
+  return channelMeta(channel)?.name ?? channel
 }
 
 export const STATUSES: Record<SaleStatus, { name: string; help: string; badge: string }> = {

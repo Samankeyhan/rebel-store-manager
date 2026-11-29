@@ -6,7 +6,7 @@ import { ChartNoAxesColumn, ChevronLeft, Info, Package, RotateCw, Wallet, Wallet
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cardClass } from "@/components/record-sale/primitives"
-import { CHANNELS, type Channel } from "@/components/record-sale/copy"
+import { channelName } from "@/components/record-sale/copy"
 import { marginPct } from "@/components/orders/order-figures"
 import type { ChannelBreakdown, ProfitAndLoss, PurchasesSummary } from "@/lib/api"
 import type { IsoRange } from "@/lib/jalali"
@@ -117,7 +117,7 @@ function OrdersHint() {
 
 /** «۳ وب‌سایت · ۲ اینستاگرام …» — counts from /reports/channels, largest revenue first. */
 function channelSplit(rows: ChannelBreakdown[]): string {
-  return rows.map((r) => D.channelCount(r.order_count, CHANNELS[r.channel as Channel]?.name ?? r.channel)).join(" · ")
+  return rows.map((r) => D.channelCount(r.order_count, channelName(r.channel))).join(" · ")
 }
 
 export function KpiCards({

@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Factory,
   HandCoins,
+  Handshake,
   LayoutDashboard,
   Mail,
   Package,
@@ -25,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", title: "داشبورد", icon: LayoutDashboard },
   { href: "/sales/new", title: "ثبت فروش", icon: ShoppingCart },
   { href: "/orders", title: "سفارش‌ها", icon: ReceiptText },
+  { href: "/consignment", title: "امانی", icon: Handshake }, // NEW
   { href: "/settlements", title: "تسویه‌ها", icon: HandCoins },
   { href: "/products", title: "محصولات و متریال", icon: Package },
   { href: "/production", title: "تولید", icon: Factory },

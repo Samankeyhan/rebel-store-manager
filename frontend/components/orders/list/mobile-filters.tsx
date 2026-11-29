@@ -5,7 +5,7 @@ import { Check, X } from "lucide-react"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { JalaliDatePicker } from "@/components/jalali-date-picker"
 import { ORDER_STATUS_IDS, ORDER_STATUSES, badgeBase, statusName } from "@/components/common/status"
-import { CHANNEL_IDS, CHANNELS } from "@/components/record-sale/copy"
+import { channelMeta, channelName, ORDER_CHANNEL_IDS } from "@/components/record-sale/copy"
 import { Btn } from "@/components/record-sale/primitives"
 import { jalaliMonthRange, presetRange, wholeMonthLabel, type IsoRange } from "@/lib/jalali"
 import { toPersianDigits } from "@/lib/persian-numbers"
@@ -65,7 +65,7 @@ export function MobileFilterChips({
         {filters.status ? statusName(filters.status) : L.allStatuses}
       </button>
       <button type="button" onClick={onOpen} className={chipBase}>
-        {filters.channel ? CHANNELS[filters.channel as keyof typeof CHANNELS].name : L.allChannels}
+        {filters.channel ? channelName(filters.channel) : L.allChannels}
       </button>
       {filters.method && (
         <button type="button" onClick={onOpen} className={cn(chipBase, "max-w-[180px]")}>
@@ -204,7 +204,7 @@ export function MobileFilterSheet({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-semibold">{L.sheetChannel}</legend>
           <div className="flex flex-wrap gap-2">
-            {CHANNEL_IDS.map((id) => {
+            {ORDER_CHANNEL_IDS.map((id) => {
               const on = channel === id
               return (
                 <button
@@ -217,8 +217,8 @@ export function MobileFilterSheet({
                     on && "border-heading ring-2 ring-heading/40"
                   )}
                 >
-                  <span className={cn("size-2 rounded-[2px]", CHANNELS[id].square)} aria-hidden />
-                  {CHANNELS[id].name}
+                  <span className={cn("size-2 rounded-[2px]", channelMeta(id)?.square)} aria-hidden />
+                  {channelName(id)}
                   {on && <Check className="size-3" aria-hidden />}
                 </button>
               )

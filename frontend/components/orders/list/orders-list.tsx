@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ORDER_STATUS_IDS } from "@/components/common/status"
-import { CHANNEL_IDS, CHANNELS } from "@/components/record-sale/copy"
+import { channelName, ORDER_CHANNEL_IDS } from "@/components/record-sale/copy"
 import { Toast } from "@/components/common/toast"
 import { Alert, Btn, btnClass } from "@/components/record-sale/primitives"
 import { Segment } from "@/components/common/segment"
@@ -67,7 +67,7 @@ function readFilters(params: URLSearchParams, defaultRange: IsoRange): Filters {
   const validRange = ISO_RE.test(from) && ISO_RE.test(to) && from <= to
   return {
     status: (ORDER_STATUS_IDS as readonly string[]).includes(status) ? status : "",
-    channel: (CHANNEL_IDS as readonly string[]).includes(channel) ? channel : "",
+    channel: (ORDER_CHANNEL_IDS as readonly string[]).includes(channel) ? channel : "",
     method: /^\d+$/.test(method) ? method : "",
     settlement: (SETTLEMENT_FILTERS as readonly string[]).includes(settlement) ? (settlement as SettlementFilter) : "",
     range: validRange ? { from, to } : defaultRange,
@@ -422,7 +422,7 @@ function SearchBox({
 }
 
 function ChannelFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const label = value ? CHANNELS[value as keyof typeof CHANNELS].name : L.allChannels
+  const label = value ? channelName(value) : L.allChannels
   return (
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>
@@ -438,9 +438,9 @@ function ChannelFilter({ value, onChange }: { value: string; onChange: (v: strin
       <DropdownMenuContent align="start" className="w-48">
         <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
           <DropdownMenuRadioItem value="">{L.allChannels}</DropdownMenuRadioItem>
-          {CHANNEL_IDS.map((id) => (
+          {ORDER_CHANNEL_IDS.map((id) => (
             <DropdownMenuRadioItem key={id} value={id}>
-              {CHANNELS[id].name}
+              {channelName(id)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

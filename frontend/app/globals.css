@@ -72,6 +72,7 @@
   --color-ch-wholesale: var(--ch-wholesale);
   --color-ch-inperson: var(--ch-inperson);
   --color-ch-other: var(--ch-other);
+  --color-ch-consignment: var(--ch-consignment);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -148,6 +149,7 @@
   --ch-wholesale: #33496A;
   --ch-inperson: #8F520C;
   --ch-other: #5D6471;
+  --ch-consignment: #0F766E;
 }
 
 .dark {
@@ -212,6 +214,7 @@
   --ch-wholesale: #A9B8D6;
   --ch-inperson: #E0A55B;
   --ch-other: #959DB0;
+  --ch-consignment: #4FB8AD;
 }
 
 @layer base {

@@ -5,7 +5,7 @@ import { ChannelBadge } from "@/components/common/status"
 import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { useLoad, type Loader } from "@/components/dashboard/use-dashboard-data"
-import { CHANNELS, type Channel } from "@/components/record-sale/copy"
+import { channelName } from "@/components/record-sale/copy"
 import { cardClass } from "@/components/record-sale/primitives"
 import { getChannelBreakdown, type ChannelBreakdown, type ProfitAndLoss } from "@/lib/api"
 import { formatMoney } from "@/lib/money"
@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils"
 import { CheckLines, pnlChecks } from "./check-line"
 import { R } from "./copy"
 
-const channelName = (c: string) => CHANNELS[c as Channel]?.name ?? c
 const profitTone = (v: number) => (v > 0 ? "text-profit" : v < 0 ? "text-loss" : "text-text-3")
 
 /**

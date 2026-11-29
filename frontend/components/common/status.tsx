@@ -4,7 +4,7 @@
  */
 
 import { cn } from "@/lib/utils"
-import { CHANNELS, type Channel } from "@/components/record-sale/copy"
+import { channelMeta } from "@/components/record-sale/copy"
 
 export const ORDER_STATUS_IDS = [
   "DRAFT",
@@ -45,7 +45,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
 }
 
 export function ChannelBadge({ channel, className }: { channel: string; className?: string }) {
-  const meta = CHANNELS[channel as Channel]
+  const meta = channelMeta(channel)
   if (!meta) return null
   return (
     <span
