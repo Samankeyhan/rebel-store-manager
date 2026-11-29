@@ -22,7 +22,7 @@ from api.schemas.consignments import (
     HandoverPreviewOut,
     HandoverSummaryOut,
     HandoverUpdate,
-    ReturnPreviewOut,
+    ConsigneeReturnPreviewOut,
     SalePreviewOut,
 )
 from api.schemas.orders import OrderDetailOut
@@ -123,12 +123,12 @@ def patch_consignee(
 # ----------------------------------------------------------------------------- returns
 
 
-@router.post("/consignees/{consignee_id}/returns/preview", response_model=ReturnPreviewOut)
+@router.post("/consignees/{consignee_id}/returns/preview", response_model=ConsigneeReturnPreviewOut)
 def preview_consignee_return(
     consignee_id: int, body: ConsigneeReturnCreate, conn: sqlite3.Connection = Depends(get_db)
-) -> ReturnPreviewOut:
+) -> ConsigneeReturnPreviewOut:
     """Read-only: what the return puts back and every rule that refuses it now (`blockers`). Writes nothing."""
-    return ReturnPreviewOut.model_validate(
+    return ConsigneeReturnPreviewOut.model_validate(
         plan_consignment_return(conn, consignee_id, _lines_of_return(body), body.return_date)
     )
 

@@ -345,7 +345,7 @@ class ReturnPreviewLineOut(BaseModel):
     unit_cost_after: Rial | None
 
 
-class ReturnPreviewOut(BaseModel):
+class ConsigneeReturnPreviewOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     consignee_id: int

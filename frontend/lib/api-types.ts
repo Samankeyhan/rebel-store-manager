@@ -2968,6 +2968,21 @@ export interface components {
             /** Notes */
             notes: string | null;
         };
+        /** ConsigneeReturnPreviewOut */
+        ConsigneeReturnPreviewOut: {
+            /** Consignee Id */
+            consignee_id: number;
+            /** Consignee Name */
+            consignee_name: string;
+            /** Return Date */
+            return_date: string;
+            /** Return Day */
+            return_day: string;
+            /** Blockers */
+            blockers: components["schemas"]["BlockerOut"][];
+            /** Lines */
+            lines: components["schemas"]["ReturnPreviewLineOut"][];
+        };
         /**
          * ConsigneeSaleCreate
          * @description What the consignee reported sold; the day omitted = now (today or past, never before the hand-over).
@@ -7107,6 +7122,27 @@ export interface components {
             /** Unit Cost After */
             unit_cost_after: number | null;
         };
+        /**
+         * ReturnPreviewOut
+         * @description What cancelling or refunding the order would put back (from the same open lots the write uses); `blockers` is
+         *     empty when it may be done.
+         */
+        ReturnPreviewOut: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Status */
+            status: string;
+            /** Target */
+            target: string;
+            /** Blockers */
+            blockers: components["schemas"]["VoidBlockerOut"][];
+            /** Products */
+            products: components["schemas"]["ReturnProductOut"][];
+            /** Materials */
+            materials: components["schemas"]["ReturnMaterialOut"][];
+        };
         /** ReturnProductOut */
         ReturnProductOut: {
             /** Item Id */
@@ -7959,42 +7995,6 @@ export interface components {
             cost: number | null;
             /** Unknown Cost Count */
             unknown_cost_count: number;
-        };
-        /** ReturnPreviewOut */
-        api__schemas__consignments__ReturnPreviewOut: {
-            /** Consignee Id */
-            consignee_id: number;
-            /** Consignee Name */
-            consignee_name: string;
-            /** Return Date */
-            return_date: string;
-            /** Return Day */
-            return_day: string;
-            /** Blockers */
-            blockers: components["schemas"]["BlockerOut"][];
-            /** Lines */
-            lines: components["schemas"]["ReturnPreviewLineOut"][];
-        };
-        /**
-         * ReturnPreviewOut
-         * @description What cancelling or refunding the order would put back (from the same open lots the write uses); `blockers` is
-         *     empty when it may be done.
-         */
-        api__schemas__orders__ReturnPreviewOut: {
-            /** Order Id */
-            order_id: number;
-            /** Invoice Number */
-            invoice_number: string | null;
-            /** Status */
-            status: string;
-            /** Target */
-            target: string;
-            /** Blockers */
-            blockers: components["schemas"]["VoidBlockerOut"][];
-            /** Products */
-            products: components["schemas"]["ReturnProductOut"][];
-            /** Materials */
-            materials: components["schemas"]["ReturnMaterialOut"][];
         };
         /**
          * ErrorCode
@@ -10385,7 +10385,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api__schemas__orders__ReturnPreviewOut"];
+                    "application/json": components["schemas"]["ReturnPreviewOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -11878,7 +11878,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api__schemas__consignments__ReturnPreviewOut"];
+                    "application/json": components["schemas"]["ConsigneeReturnPreviewOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
