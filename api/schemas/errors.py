@@ -264,6 +264,47 @@ class ConsignmentDateBeforeHandoverDetails(_Details):
     date: str
 
 
+class ConsignmentOrderLockedDetails(_Details):
+    order_id: int
+    action: str
+
+
+class ConsignmentSaleHasPaymentsDetails(_Details):
+    order_id: int
+    paid: int
+    payment_ids: list[int]
+
+
+class ConsigneePaymentExceedsBalanceDetails(_Details):
+    consignee_id: int
+    amount: int
+    balance: int
+
+
+class ConsigneePaymentExceedsDueDetails(_Details):
+    index: int
+    order_id: int
+    due: int
+    requested: int
+
+
+class ConsigneePaymentAllocationMismatchDetails(_Details):
+    amount: int
+    allocated: int
+
+
+class ConsigneePaymentOrderMismatchDetails(_Details):
+    index: int
+    order_id: int
+
+
+class ConsigneePaymentBeforeSaleDetails(_Details):
+    index: int
+    order_id: int
+    sale_date: str
+    payment_date: str
+
+
 class BackupFailedDetails(_Details):
     # disk_full | locked | integrity | folder | unknown
     reason: str
@@ -465,6 +506,13 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.CONSIGNMENT_LINE_MISMATCH: ConsignmentLineMismatchDetails,
     C.CONSIGNMENT_QUANTITY_EXCEEDS_OUT: ConsignmentQuantityExceedsOutDetails,
     C.CONSIGNMENT_DATE_BEFORE_HANDOVER: ConsignmentDateBeforeHandoverDetails,
+    C.CONSIGNMENT_ORDER_LOCKED: ConsignmentOrderLockedDetails,
+    C.CONSIGNMENT_SALE_HAS_PAYMENTS: ConsignmentSaleHasPaymentsDetails,
+    C.CONSIGNEE_PAYMENT_EXCEEDS_BALANCE: ConsigneePaymentExceedsBalanceDetails,
+    C.CONSIGNEE_PAYMENT_EXCEEDS_DUE: ConsigneePaymentExceedsDueDetails,
+    C.CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH: ConsigneePaymentAllocationMismatchDetails,
+    C.CONSIGNEE_PAYMENT_ORDER_MISMATCH: ConsigneePaymentOrderMismatchDetails,
+    C.CONSIGNEE_PAYMENT_BEFORE_SALE: ConsigneePaymentBeforeSaleDetails,
 }
 
 

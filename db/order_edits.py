@@ -54,6 +54,7 @@ from db.orders import (
     _resolve_packaging_kit_id,
     compute_order_profit,
     compute_order_revenue,
+    refuse_consignment_order,
     replaced_by_order_id,
 )
 from db.payment_methods import PAID_STATUSES, compute_fee, get_payment_method
@@ -402,6 +403,13 @@ def _checks(conn, order, money_date: list, requested: set, old_day: date, new_da
     return (voided, status, not_paid, settled, closed, month, *(refusal(e) for e in line_refusals), stock)
 
 
+def _refuse_consignment_edit(order, changes: dict) -> None:
+    """A consignment sale (section 24) takes only the text fields; any other field, even one that would not change, is
+    refused (409 CONSIGNMENT_ORDER_LOCKED, action edit), by the preview too."""
+    if set(changes) - set(TEXT_FIELDS):
+        refuse_consignment_order(order, "edit")
+
+
 def _blocker(check) -> dict | None:
     try:
         check()
@@ -416,6 +424,7 @@ def plan_order_edit(conn: sqlite3.Connection, order_id: int, changes: dict) -> d
     amount pending settlement, before and after) and every rule that refuses it now (`blockers`, empty when it may be
     saved). Input errors raise, as the edit would."""
     order = _order_row(conn, order_id)
+    _refuse_consignment_edit(order, changes)
     _, preview, checks, _ = _plan(conn, order, changes)
     preview["blockers"] = [b for b in (_blocker(check) for check in checks) if b is not None]
     return preview
@@ -427,6 +436,7 @@ def edit_order(conn: sqlite3.Connection, order_id: int, **changes) -> None:
     values all equal the stored ones writes nothing."""
     with transaction(conn):
         order = _order_row(conn, order_id)
+        _refuse_consignment_edit(order, changes)
         columns, _, checks, extra = _plan(conn, order, changes)
         for check in checks:
             check()

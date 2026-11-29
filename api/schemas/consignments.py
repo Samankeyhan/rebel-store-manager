@@ -1,11 +1,12 @@
-"""Consignees, hand-overs and returns on the wire (docs/accounting-rules.md section 24). Money is integer Rial; a discount
-is in basis points (3000 = 30%)."""
+"""Consignees, hand-overs, returns, sales and payments on the wire (docs/accounting-rules.md section 24). Money is integer
+Rial; a discount is in basis points (3000 = 30%)."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, Strict, field_validator
 
 from api.schemas.common import DateStr, Money, NamedOut, Rial, WholeQuantity
+from api.schemas.purchases import SupplierPaymentMethod
 
 Bps = Annotated[int, Strict(), Field(ge=0, le=10000, description="Basis points off the retail price: 3000 = 30%")]
 
@@ -57,6 +58,8 @@ class ConsigneeOut(NamedOut):
     units_out: int
     value_out_cost: Rial
     value_out_price: Rial
+    # what the consignee owes now: its PENDING sales minus the payments allocated to them (section 24)
+    owed: Rial
 
 
 class OpenLineOut(BaseModel):
@@ -230,6 +233,8 @@ class ConsigneeDetailOut(ConsigneeOut):
     open_lines: list[OpenLineOut]
     handovers: list[HandoverSummaryOut]
     returns: list[ConsigneeReturnOut]
+    sales: list["SaleOut"]
+    payments: list["ConsigneePaymentOut"]
 
 
 class HandoverPreviewLineOut(BaseModel):
@@ -349,3 +354,199 @@ class ReturnPreviewOut(BaseModel):
     return_day: str
     blockers: list[BlockerOut]
     lines: list[ReturnPreviewLineOut]
+
+
+# ----------------------------------------------------------------------------- sales
+
+
+class SaleLineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    consignment_line_id: Annotated[int, Strict()]
+    quantity: WholeQuantity
+
+
+class ConsigneeSaleCreate(BaseModel):
+    """What the consignee reported sold; the day omitted = now (today or past, never before the hand-over)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sale_date: DateStr | None = None
+    notes: str | None = None
+    lines: Annotated[list[SaleLineIn], Field(min_length=1)]
+
+
+class SalePreviewLineOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    index: int
+    line_id: int
+    product_id: int
+    product_name: str
+    consignment_id: int
+    consignment_number: str
+    quantity: int
+    out: int
+    unit_price: Rial
+    unit_cost: Rial
+    line_total: Rial
+    line_cost: Rial
+
+
+class SalePreviewOut(BaseModel):
+    """What the sale would book (revenue, COGS, profit); `blockers` is empty when it may be recorded."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    consignee_id: int
+    consignee_name: str
+    sale_date: str
+    sale_day: str
+    blockers: list[BlockerOut]
+    lines: list[SalePreviewLineOut]
+    revenue: Rial
+    cogs: Rial
+    profit: Rial
+
+
+class SaleOut(BaseModel):
+    """A consignment sale (an order with channel CONSIGNMENT) with what the consignee has paid of it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: int
+    invoice_number: str | None
+    consignee_id: int
+    order_date: str
+    order_day: str
+    status: str
+    notes: str | None
+    total: Rial
+    cogs: Rial
+    units: int
+    paid: Rial
+    outstanding: Rial
+    payment_status: Literal["UNPAID", "PARTIAL", "PAID"]
+
+
+# ----------------------------------------------------------------------------- payments
+
+
+class PaymentAllocationIn(BaseModel):
+    """The part of a payment that pays one consignment sale (an order)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: Annotated[int, Strict()]
+    amount: Money
+
+
+class ConsigneePaymentCreate(BaseModel):
+    """Money received from a consignee. `allocations` must add up to `amount` exactly; omitted = oldest open sale first. No
+    advances: never more than the consignee owes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    consignee_id: Annotated[int, Strict()]
+    payment_date: DateStr
+    amount: Money
+    method: SupplierPaymentMethod
+    reference: str | None = None
+    note: str | None = None
+    allocations: list[PaymentAllocationIn] | None = None
+
+
+class ConsigneePaymentUpdate(BaseModel):
+    """Only these change; the amount and the allocations never do (delete and record again)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    payment_date: DateStr | None = None
+    method: SupplierPaymentMethod | None = None
+    reference: str | None = None
+    note: str | None = None
+
+    @field_validator("payment_date", "method")
+    @classmethod
+    def _not_null(cls, value, info):
+        if value is None:
+            raise ValueError(f"{info.field_name} cannot be cleared")
+        return value
+
+
+class PaymentAllocationOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    order_id: int
+    amount: Rial
+    invoice_number: str | None
+    order_day: str
+
+
+class ConsigneePaymentOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    consignee_id: int
+    consignee_name: str
+    payment_date: str
+    payment_day: str
+    amount: Rial
+    method: SupplierPaymentMethod
+    reference: str | None
+    note: str | None
+    created_at: str
+    updated_at: str | None
+    allocations: list[PaymentAllocationOut]
+
+
+class AllocationPreviewOut(BaseModel):
+    """One sale an amount would pay, oldest first (what the form shows before the payment is recorded)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: int
+    invoice_number: str | None
+    order_day: str
+    outstanding: Rial
+    amount: Rial
+
+
+# ----------------------------------------------------------------------------- summary
+
+
+class ConsignmentSummaryRowOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    consignee_id: int
+    consignee_name: str
+    is_active: int
+    units_out: int
+    value_out_cost: Rial
+    value_out_price: Rial
+    owed: Rial
+    sales_count: int
+    sales_total: Rial
+    payments_count: int
+    payments_total: Rial
+
+
+class ConsignmentSummaryOut(BaseModel):
+    """Per consignee and in total: the goods still out and what is owed now, and for the range the sales reported and the money
+    received. Payments are cash received, never P&L and never part of a settlement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    consignees: list[ConsignmentSummaryRowOut]
+    units_out: int
+    value_out_cost: Rial
+    value_out_price: Rial
+    owed: Rial
+    sales_count: int
+    sales_total: Rial
+    payments_count: int
+    payments_total: Rial
+
+
+ConsigneeDetailOut.model_rebuild()

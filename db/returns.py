@@ -9,7 +9,7 @@ from db.costing import blend_unit_cost, exact_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.order_lots import open_movements, summarize_returns
 from db.order_voids import refuse_stocktake_after
-from db.orders import _fetch_order_items, replaced_by_order_id as _replaced_by
+from db.orders import _fetch_order_items, refuse_consignment_order, replaced_by_order_id as _replaced_by
 from db.products import get_product
 
 RETURN_STATUSES = ("CANCELLED", "REFUNDED")
@@ -85,7 +85,9 @@ def plan_return(conn: sqlite3.Connection, order_id: int, new_status: str) -> dic
             return True
         return False
 
-    if not blocked(lambda: _refuse_status(conn, order, new_status)) and order["stock_committed"]:
+    if blocked(lambda: refuse_consignment_order(order, "return")):
+        pass
+    elif not blocked(lambda: _refuse_status(conn, order, new_status)) and order["stock_committed"]:
         if new_status == "CANCELLED":
             if not blocked(lambda: refuse_stocktake_after(conn, order)):
                 products, materials = summarize_returns(conn, open_movements(conn, order_id))
@@ -121,6 +123,7 @@ def process_return(
         if order is None:
             raise NotFoundError(f"Order with id {order_id} does not exist")
 
+        refuse_consignment_order(order, "return")
         _refuse_status(conn, order, new_status)
 
         if order["stock_committed"]:

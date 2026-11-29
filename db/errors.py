@@ -123,8 +123,19 @@ class ErrorCode(StrEnum):
                                      active hand-over
     CONSIGNMENT_QUANTITY_EXCEEDS_OUT index, consignment_line_id, product_id, product_name, out, requested: more units
                                      than the line still has out (quantity - sold - returned)
-    CONSIGNMENT_DATE_BEFORE_HANDOVER index, consignment_id, handover_date (local day), date (field return_date): a
-                                     return dated before the hand-over day
+    CONSIGNMENT_DATE_BEFORE_HANDOVER index, consignment_id, handover_date (local day), date (field return_date or
+                                     sale_date): a return or a sale dated before the hand-over day
+    CONSIGNMENT_ORDER_LOCKED         order_id, action (status, bulk_status, edit, return, paid_date, correct): a
+                                     consignment sale takes none of the ordinary order actions; only its text fields
+                                     change, and a void undoes it
+    CONSIGNMENT_SALE_HAS_PAYMENTS    order_id, paid, payment_ids: the sale has consignee payments allocated to it, so it
+                                     cannot be voided until those payments are deleted
+    CONSIGNEE_PAYMENT_EXCEEDS_BALANCE consignee_id, amount, balance: more than the consignee owes (no advances)
+    CONSIGNEE_PAYMENT_EXCEEDS_DUE    index, order_id, due, requested: an allocation above what its sale still owes
+    CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH amount, allocated: the allocations do not add up to the payment
+    CONSIGNEE_PAYMENT_ORDER_MISMATCH index, order_id: not an open consignment sale of that consignee
+    CONSIGNEE_PAYMENT_BEFORE_SALE    index, order_id, sale_date (local day), payment_date (local day): a payment dated
+                                     before the sale it pays
 
     The five class defaults (APP_ERROR, NOT_FOUND, VALIDATION_FAILED,
     CONFLICT, INSUFFICIENT_STOCK) carry no details, except INSUFFICIENT_STOCK:
@@ -244,6 +255,13 @@ class ErrorCode(StrEnum):
     CONSIGNMENT_LINE_MISMATCH = "CONSIGNMENT_LINE_MISMATCH"
     CONSIGNMENT_QUANTITY_EXCEEDS_OUT = "CONSIGNMENT_QUANTITY_EXCEEDS_OUT"
     CONSIGNMENT_DATE_BEFORE_HANDOVER = "CONSIGNMENT_DATE_BEFORE_HANDOVER"
+    CONSIGNMENT_ORDER_LOCKED = "CONSIGNMENT_ORDER_LOCKED"
+    CONSIGNMENT_SALE_HAS_PAYMENTS = "CONSIGNMENT_SALE_HAS_PAYMENTS"
+    CONSIGNEE_PAYMENT_EXCEEDS_BALANCE = "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE"
+    CONSIGNEE_PAYMENT_EXCEEDS_DUE = "CONSIGNEE_PAYMENT_EXCEEDS_DUE"
+    CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH = "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH"
+    CONSIGNEE_PAYMENT_ORDER_MISMATCH = "CONSIGNEE_PAYMENT_ORDER_MISMATCH"
+    CONSIGNEE_PAYMENT_BEFORE_SALE = "CONSIGNEE_PAYMENT_BEFORE_SALE"
 
     # Backups
     BACKUP_FAILED = "BACKUP_FAILED"

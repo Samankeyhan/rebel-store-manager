@@ -40,6 +40,7 @@ USE_CHANNEL_DEFAULT = object()
 
 _RETURN_STATUSES = ("CANCELLED", "REFUNDED")
 VOIDED = "VOIDED"
+CONSIGNMENT_CHANNEL = "CONSIGNMENT"
 
 SETTLEMENT_STATES = ("pending", "settled")
 
@@ -109,6 +110,18 @@ def compute_order_profit(order: sqlite3.Row, items: list[sqlite3.Row]) -> int:
         - order["postage_cost"]
         - order["transaction_fee"]
     )
+
+
+def refuse_consignment_order(order, action: str) -> None:
+    """A consignment sale (channel CONSIGNMENT, accounting-rules section 24) takes none of the ordinary order actions: no
+    status change, paid date, edit of an amount or line, return, cancel or correction (409 CONSIGNMENT_ORDER_LOCKED,
+    `action` names the refused action). Its text fields stay editable and a void undoes it."""
+    if order["channel"] == CONSIGNMENT_CHANNEL:
+        raise ConflictError(
+            f"Order #{order['id']} is a consignment sale; it takes no '{action}' (a void undoes it).",
+            code=ErrorCode.CONSIGNMENT_ORDER_LOCKED,
+            details={"order_id": order["id"], "action": action},
+        )
 
 
 def _fetch_order_items(conn: sqlite3.Connection, order_id: int) -> list[sqlite3.Row]:
@@ -592,6 +605,17 @@ def get_order(conn: sqlite3.Connection, order_id: int) -> dict:
     items = _fetch_order_items(conn, order_id)
     order_dict = dict(order)
     order_dict.update(_correction_links(conn, order))
+    order_dict["consignment_payment"] = None
+    if order["channel"] == CONSIGNMENT_CHANNEL:
+        from db.supplier_payments import payment_status
+
+        total = compute_order_revenue(order, items)
+        paid = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM consignee_payment_allocations WHERE order_id = ?", (order_id,)
+        ).fetchone()[0]
+        order_dict["consignment_payment"] = {
+            "paid": paid, "outstanding": total - paid, "status": payment_status(total, paid),
+        }
     return {
         "order": order_dict,
         "items": [{**item, "list_unit_price": list_unit_price(item)} for item in map(dict, items)],
@@ -738,6 +762,7 @@ def update_order_status(
     if order is None:
         raise NotFoundError(f"Order with id {order_id} does not exist")
 
+    refuse_consignment_order(order, "status")
     if new_status in _RETURN_STATUSES:
         raise ConflictError(
             f"Use process_return to mark an order as {new_status} — "
@@ -813,10 +838,11 @@ def bulk_update_order_status(
         orders = []
         for order_id in order_ids:
             row = conn.execute(
-                "SELECT id, invoice_number, status FROM orders WHERE id = ?", (order_id,)
+                "SELECT id, invoice_number, status, channel FROM orders WHERE id = ?", (order_id,)
             ).fetchone()
             if row is None:
                 raise NotFoundError(f"Order with id {order_id} does not exist")
+            refuse_consignment_order(row, "bulk_status")
             orders.append(row)
         ineligible = [
             {"order_id": row["id"], "invoice_number": row["invoice_number"], "status": row["status"]}
@@ -844,6 +870,7 @@ def set_paid_date(conn: sqlite3.Connection, order_id: int, paid_date: str) -> No
     order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     if order is None:
         raise NotFoundError(f"Order with id {order_id} does not exist")
+    refuse_consignment_order(order, "paid_date")
     if order["status"] not in PAID_STATUSES:
         raise ConflictError(
             f"Order #{order_id} is {order['status']}, not paid; it has no paid date to change.",

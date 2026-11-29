@@ -16,7 +16,15 @@ made-to-order product the blend of finished stock and recipe, exactly as a sale,
   items after it (STOCKTAKE_AFTER_HANDOVER) or when it is already cancelled.
 - Editing (`update_handover`) changes the day, the note and a line's price only; none moves stock or money. A line with an
   active sale keeps its price, and the day may not move after the first return or sale.
-- Reads: `get_handover`, `list_handovers`, `open_lines`, `consignee_figures` (units out, their value at cost and at price).
+- Sold records (`record_consignment_sale`, a CONSIGNMENT order): what the consignee reports sold becomes ONE order, PENDING,
+  channel CONSIGNMENT, whose items name their hand-over line (`consignment_line_id`) and carry the line's frozen price and
+  cost: revenue = Σ qty × unit_price, COGS = Σ qty × unit_cost, no stock movement (the goods left at the hand-over), no fee,
+  shipping, postage, kit or payment method. List price per unit is the retail price at the hand-over and the discount is
+  the difference to the fixed price (a fixed price above retail has no discount). A void (section 20) undoes it.
+- Owed: the consignee's PENDING sales minus the payments allocated to them (`db/consignee_payments.py`), computed on read,
+  never stored; a sale's status is UNPAID, PARTIAL or PAID from its allocations.
+- Reads: `get_handover`, `list_handovers`, `open_lines`, `list_sales`, `consignee_figures` (units out, their value at cost
+  and at price, owed), `get_consignment_summary` (the same per consignee, plus sales and payments in a date range).
 `plan_handover`, `plan_cancel_handover` and `plan_consignment_return` are the read-only previews: the same checks as the
 write, collected as `blockers` ({code, details}); the write raises the first. Hand-over, return and cancel are not
 refused on a closed day (section 11): they have no P&L effect."""
@@ -33,10 +41,12 @@ from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, Validat
 from db.materials import get_material
 from db.order_lots import cost_after_return
 from db.order_voids import clean_reason
-from db.orders import REVENUE_ELIGIBLE_STATUSES
+from db.orders import CONSIGNMENT_CHANNEL, REVENUE_ELIGIBLE_STATUSES
+from db.period_lock import refuse_closed_day
 from db.products import get_product
 from db.stock_take import plan_takes, write_takes
 from db.stocktake import stocktake_after
+from db.supplier_payments import payment_status
 from db.timeutil import (
     local_day,
     move_to_local_day,
@@ -44,6 +54,7 @@ from db.timeutil import (
     now_utc,
     parse_calendar_date,
     refuse_future_day,
+    to_utc_range,
     today_local,
 )
 
@@ -258,20 +269,116 @@ def consignee_returns(conn: sqlite3.Connection, consignee_id: int) -> list[dict]
     return [{**dict(row), "return_day": local_day(row["return_date"], conn).isoformat()} for row in rows]
 
 
+_SALE_TOTAL_SQL = "(SELECT COALESCE(SUM(oi.list_price - oi.discount_amount), 0) FROM order_items AS oi WHERE oi.order_id = o.id)"
+_SALE_COGS_SQL = "(SELECT COALESCE(SUM(oi.quantity * oi.unit_cost_at_time), 0) FROM order_items AS oi WHERE oi.order_id = o.id)"
+_SALE_UNITS_SQL = "(SELECT COALESCE(SUM(oi.quantity), 0) FROM order_items AS oi WHERE oi.order_id = o.id)"
+_SALE_PAID_SQL = "(SELECT COALESCE(SUM(a.amount), 0) FROM consignee_payment_allocations AS a WHERE a.order_id = o.id)"
+
+
+def list_sales(conn: sqlite3.Connection, consignee_id: int | None = None, include_voided: bool = False) -> list[dict]:
+    """The consignment sales (orders with channel CONSIGNMENT), oldest first (day, then id): the total (Σ items, no shipping),
+    COGS, units, what the consignee has paid of it, what is outstanding and the payment status (UNPAID, PARTIAL, PAID). A
+    VOIDED sale owes nothing and is left out unless asked."""
+    where, params = ["o.channel = ?"], [CONSIGNMENT_CHANNEL]
+    if consignee_id is not None:
+        where.append("o.consignee_id = ?")
+        params.append(consignee_id)
+    if not include_voided:
+        where.append("o.status <> 'VOIDED'")
+    rows = conn.execute(
+        f"""
+        SELECT o.id AS order_id, o.invoice_number, o.consignee_id, o.order_date, o.status, o.notes,
+               {_SALE_TOTAL_SQL} AS total, {_SALE_COGS_SQL} AS cogs, {_SALE_UNITS_SQL} AS units, {_SALE_PAID_SQL} AS paid
+        FROM orders AS o WHERE {' AND '.join(where)} ORDER BY o.order_date, o.id
+        """,
+        params,
+    ).fetchall()
+    sales = []
+    for row in rows:
+        sale = dict(row)
+        voided = sale["status"] == "VOIDED"
+        sale["order_day"] = local_day(sale["order_date"], conn).isoformat()
+        sale["outstanding"] = 0 if voided else sale["total"] - sale["paid"]
+        sale["payment_status"] = payment_status(sale["total"], sale["paid"])
+        sales.append(sale)
+    return sales
+
+
+def open_sales(conn: sqlite3.Connection, consignee_id: int) -> list[dict]:
+    """The consignee's PENDING sales that still owe something, oldest first (day, then id): what a payment is spread over."""
+    return [s for s in list_sales(conn, consignee_id) if s["outstanding"] > 0]
+
+
 def consignee_figures(conn: sqlite3.Connection) -> dict[int, dict]:
-    """{consignee_id: {units_out, value_out_cost, value_out_price}} over the lines still out of ACTIVE hand-overs. A
-    consignee with nothing out is absent. Not P&L: goods out are neither revenue nor cost until reported sold."""
+    """{consignee_id: {units_out, value_out_cost, value_out_price, owed}}: the lines still out of ACTIVE hand-overs, and what
+    the consignee owes (its PENDING sales minus the payments allocated to them). A consignee with nothing out and nothing
+    owed is absent. Not P&L: goods out are neither revenue nor cost until reported sold; a payment is cash, never P&L."""
     figures: dict[int, dict] = {}
     for line in open_lines(conn):
-        entry = figures.setdefault(line["consignee_id"], {"units_out": 0, "value_out_cost": 0, "value_out_price": 0})
+        entry = figures.setdefault(line["consignee_id"], empty_figures())
         entry["units_out"] += line["out"]
         entry["value_out_cost"] += line["out_value_cost"]
         entry["value_out_price"] += line["out_value_price"]
+    for sale in list_sales(conn):
+        if sale["outstanding"]:
+            figures.setdefault(sale["consignee_id"], empty_figures())["owed"] += sale["outstanding"]
     return figures
 
 
 def empty_figures() -> dict:
-    return {"units_out": 0, "value_out_cost": 0, "value_out_price": 0}
+    return {"units_out": 0, "value_out_cost": 0, "value_out_price": 0, "owed": 0}
+
+
+def get_consignment_summary(conn: sqlite3.Connection, start_date: str | None = None, end_date: str | None = None) -> dict:
+    """Per consignee and in total: the goods still out (units, value at cost and at price) and what is owed now, plus, for the
+    local days start_date..end_date inclusive (either may be omitted): the consignment sales reported (`sales_total`,
+    `sales_count`, by sale day) and the money received (`payments_total`, `payments_count`, by payment day). Payments are
+    cash the consignees actually paid; they are never P&L and never part of a settlement (section 14). A consignee with every
+    figure 0 and no active flag is left out."""
+    figures = consignee_figures(conn)
+    start_utc, end_utc = to_utc_range(start_date, end_date, conn)
+
+    def in_range(column: str) -> tuple[str, list]:
+        clause, params = "", []
+        if start_utc is not None:
+            clause += f" AND {column} >= ?"
+            params.append(start_utc)
+        if end_utc is not None:
+            clause += f" AND {column} < ?"
+            params.append(end_utc)
+        return clause, params
+
+    sold: dict[int, dict] = {}
+    clause, params = in_range("o.order_date")
+    for row in conn.execute(
+        f"SELECT o.consignee_id, COUNT(*) AS n, SUM({_SALE_TOTAL_SQL}) AS total FROM orders AS o "
+        f"WHERE o.channel = ? AND o.status IN ({', '.join('?' for _ in REVENUE_ELIGIBLE_STATUSES)}){clause} "
+        f"GROUP BY o.consignee_id", [CONSIGNMENT_CHANNEL, *REVENUE_ELIGIBLE_STATUSES, *params],
+    ):
+        sold[row["consignee_id"]] = {"sales_count": row["n"], "sales_total": row["total"]}
+    paid: dict[int, dict] = {}
+    clause, params = in_range("payment_date")
+    for row in conn.execute(
+        f"SELECT consignee_id, COUNT(*) AS n, SUM(amount) AS total FROM consignee_payments WHERE 1 = 1{clause} "
+        f"GROUP BY consignee_id", params,
+    ):
+        paid[row["consignee_id"]] = {"payments_count": row["n"], "payments_total": row["total"]}
+
+    rows = []
+    for consignee in conn.execute("SELECT id, name, is_active FROM consignees ORDER BY name, id"):
+        entry = {
+            "consignee_id": consignee["id"], "consignee_name": consignee["name"], "is_active": consignee["is_active"],
+            **figures.get(consignee["id"], empty_figures()),
+            **sold.get(consignee["id"], {"sales_count": 0, "sales_total": 0}),
+            **paid.get(consignee["id"], {"payments_count": 0, "payments_total": 0}),
+        }
+        quiet = not entry["is_active"] and not any(
+            entry[k] for k in ("units_out", "owed", "sales_count", "payments_count"))
+        if not quiet:
+            rows.append(entry)
+    keys = ("units_out", "value_out_cost", "value_out_price", "owed", "sales_count", "sales_total", "payments_count",
+            "payments_total")
+    return {"consignees": rows, **{key: sum(r[key] for r in rows) for key in keys}}
 
 
 # ----------------------------------------------------------------------------- hand-over
@@ -891,3 +998,170 @@ def record_consignment_return(
                 (line["line_id"], ctx["moment"], line["quantity"], movement_id, note_text),
             ).lastrowid)
     return ids
+
+
+# ----------------------------------------------------------------------------- sold records
+
+
+def _validate_sale(
+    conn: sqlite3.Connection,
+    consignee_id: int,
+    lines: list[dict],
+    sale_date: str | None,
+    errors: list[AppError] | None,
+) -> dict:
+    def problem(exc: AppError) -> None:
+        if errors is None:
+            raise exc
+        errors.append(exc)
+
+    consignee = require_consignee(conn, consignee_id)
+    moment, day = now_utc(), today_local(conn)
+    try:
+        moment, day = _record_day(conn, sale_date, "sale_date")
+        refuse_closed_day(conn, day)
+    except AppError as exc:
+        problem(exc)
+    if not lines:
+        problem(ValidationError("A sale must have at least one line", field="lines"))
+
+    prepared: list[dict] = []
+    seen: set[int] = set()
+    for index, entry in enumerate(lines):
+        line_id = entry["consignment_line_id"]
+        row = conn.execute(
+            f"""
+            SELECT l.*, c.consignee_id, c.consignment_number, c.handover_date, c.status AS consignment_status,
+                   p.name AS product_name, {_SOLD_SQL} AS sold, {_RETURNED_SQL} AS returned
+            FROM consignment_lines AS l
+            JOIN consignments AS c ON c.id = l.consignment_id
+            JOIN products AS p ON p.id = l.product_id
+            WHERE l.id = ?
+            """,
+            (line_id,),
+        ).fetchone()
+        if row is None or row["consignee_id"] != consignee_id or row["consignment_status"] != "ACTIVE":
+            problem(ConflictError(
+                f"Line {line_id} is not a line of an active hand-over of this consignee",
+                code=ErrorCode.CONSIGNMENT_LINE_MISMATCH,
+                details={"index": index, "consignment_line_id": line_id},
+            ))
+            continue
+        if line_id in seen:
+            problem(ConflictError(
+                f"Line {line_id} is listed twice",
+                code=ErrorCode.CONSIGNMENT_DUPLICATE_ITEM,
+                details={"index": index, "product_id": row["product_id"]},
+            ))
+            continue
+        seen.add(line_id)
+        quantity = entry["quantity"]
+        try:
+            check_quantity(quantity, f"lines.{index}.quantity", whole=True, prefix=f"Line {index} ('{row['product_name']}'): ")
+        except AppError as exc:
+            problem(exc)
+            continue
+        handover_day = local_day(row["handover_date"], conn)
+        if day < handover_day:
+            problem(ValidationError(
+                f"sale_date {day.isoformat()} is before the hand-over day {handover_day.isoformat()}",
+                field="sale_date",
+                code=ErrorCode.CONSIGNMENT_DATE_BEFORE_HANDOVER,
+                details={
+                    "index": index, "consignment_id": row["consignment_id"],
+                    "handover_date": handover_day.isoformat(), "date": day.isoformat(),
+                },
+            ))
+        out = row["quantity"] - row["sold"] - row["returned"]
+        if quantity > out:
+            problem(ConflictError(
+                f"Line {index}: {quantity} units reported sold, {out} still out",
+                code=ErrorCode.CONSIGNMENT_QUANTITY_EXCEEDS_OUT,
+                details={
+                    "index": index, "consignment_line_id": line_id, "product_id": row["product_id"],
+                    "product_name": row["product_name"], "out": out, "requested": quantity,
+                },
+            ))
+        # what the customer-style line shows: retail at the hand-over, the discount down to the fixed price; a fixed price
+        # above retail is its own list price with no discount, so revenue is always quantity x the fixed price
+        list_unit = max(row["list_unit_price"], row["unit_price"])
+        try:
+            list_price = check_money(quantity * list_unit, f"lines.{index}.quantity")
+            discount = check_money(quantity * (list_unit - row["unit_price"]), f"lines.{index}.quantity")
+        except AppError as exc:
+            problem(exc)
+            continue
+        prepared.append({
+            "index": index, "line_id": line_id, "product_id": row["product_id"], "product_name": row["product_name"],
+            "consignment_id": row["consignment_id"], "consignment_number": row["consignment_number"],
+            "quantity": quantity, "out": out, "unit_price": row["unit_price"], "unit_cost": row["unit_cost"],
+            "list_price": list_price, "discount_amount": discount,
+            "line_total": list_price - discount, "line_cost": quantity * row["unit_cost"],
+        })
+    revenue = sum(line["line_total"] for line in prepared)
+    try:
+        check_money(revenue, "lines")
+    except AppError as exc:
+        problem(exc)
+    return {
+        "consignee": consignee, "moment": moment, "day": day, "lines": prepared,
+        "revenue": revenue, "cogs": sum(line["line_cost"] for line in prepared),
+    }
+
+
+def plan_consignment_sale(
+    conn: sqlite3.Connection, consignee_id: int, lines: list[dict], sale_date: str | None = None
+) -> dict:
+    """Read-only: the revenue, COGS and profit the sale would book and every rule that refuses it now (`blockers`)."""
+    errors: list[AppError] = []
+    ctx = _validate_sale(conn, consignee_id, lines, sale_date, errors)
+    keep = ("index", "line_id", "product_id", "product_name", "consignment_id", "consignment_number", "quantity", "out",
+            "unit_price", "unit_cost", "line_total", "line_cost")
+    return {
+        "consignee_id": consignee_id,
+        "consignee_name": ctx["consignee"]["name"],
+        "sale_date": ctx["moment"],
+        "sale_day": ctx["day"].isoformat(),
+        "blockers": [_blocker(exc) for exc in errors],
+        "lines": [{k: line[k] for k in keep} for line in ctx["lines"]],
+        "revenue": ctx["revenue"],
+        "cogs": ctx["cogs"],
+        "profit": ctx["revenue"] - ctx["cogs"],
+    }
+
+
+@audited()
+def record_consignment_sale(
+    conn: sqlite3.Connection,
+    consignee_id: int,
+    lines: list[dict],
+    sale_date: str | None = None,
+    notes: str | None = None,
+) -> int:
+    """Record what the consignee sold: `lines` are {consignment_line_id, quantity}. One PENDING order with channel CONSIGNMENT
+    (an INV number, the consignee's name as customer) whose items carry the hand-over lines' frozen price and cost. Revenue and
+    COGS reach the P&L on the sale day; no stock moves; the consignee owes the total. Refused: a line that is not the
+    consignee's own active hand-over line, more than is out, a day before the hand-over or in the future, a closed day
+    (PERIOD_ALREADY_DISTRIBUTED). Returns the order id."""
+    note_text = _note(notes)
+    with transaction(conn):
+        ctx = _validate_sale(conn, consignee_id, lines, sale_date, None)
+        order_id = conn.execute(
+            """
+            INSERT INTO orders (invoice_number, order_date, status, channel, customer_name, notes, stock_committed, consignee_id)
+            VALUES (?, ?, 'PENDING', ?, ?, ?, 1, ?)
+            """,
+            (f"INV-{next_counter(conn, 'INV'):06d}", ctx["moment"], CONSIGNMENT_CHANNEL, ctx["consignee"]["name"], note_text,
+             consignee_id),
+        ).lastrowid
+        for line in ctx["lines"]:
+            conn.execute(
+                """
+                INSERT INTO order_items (order_id, product_id, quantity, list_price, discount_amount, unit_price,
+                                         unit_cost_at_time, consignment_line_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (order_id, line["product_id"], line["quantity"], line["list_price"], line["discount_amount"],
+                 line["line_total"] // line["quantity"], line["unit_cost"], line["line_id"]),
+            )
+    return order_id

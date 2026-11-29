@@ -40,14 +40,14 @@ def _movements(test_db, consignment_id, reason):
 def test_a_shop_with_hand_overs_returns_and_a_cancel_passes_every_check(shop, test_db):
     results = run(test_db)
     assert results["m"].status == "PASS", [r.render() for r in results["m"].fails]
-    assert results["m"].summary == "2 hand-overs, 2 lines, 1 returns, 4 movements"
+    assert results["m"].summary == "2 hand-overs, 2 lines, 1 returns, 4 movements, 0 sales, 0 payments"
     assert {key: r.status for key, r in results.items() if key != "d3"} == {
         key: "PASS" for key in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m")}
 
 
 def test_an_empty_shop_passes_check_m(test_db):
     result = run(test_db)["m"]
-    assert result.status == "PASS" and result.summary == "0 hand-overs, 0 lines, 0 returns, 0 movements"
+    assert result.status == "PASS" and result.summary == "0 hand-overs, 0 lines, 0 returns, 0 movements, 0 sales, 0 payments"
 
 
 def test_units_sold_and_returned_above_the_quantity_fail(shop, test_db):
@@ -157,7 +157,7 @@ def test_a_consignment_order_with_a_stock_movement_is_named(shop, test_db):
         "VALUES ('PRODUCT', ?, -1, 'SALE', ?)", (shop["product"], order_id))
     raw.close()
     rows = fails(run(test_db), "m")
-    assert len(rows) == 1 and "no stock movements" in rows[0]
+    assert any("no stock movements" in row for row in rows)
 
 
 def test_a_movement_naming_an_order_and_a_hand_over_is_named(shop, test_db):
@@ -183,3 +183,97 @@ def test_hand_over_numbers_are_checked_with_the_invoice_numbers(shop, test_db):
     rows = fails(run(test_db), "f")
     assert any("consignment_number" in row and "CON-nnnnnn" in row for row in rows)
     assert any("counters" in row and "CON" in row for row in rows)
+
+
+# ------------------------------------------------------------------ sales and payments
+
+
+@pytest.fixture
+def sold(shop, test_db):
+    """The shop plus a sale of 2 units on hand-over A (price 2,100, cost 500) paid in part."""
+    from db.consignee_payments import record_consignee_payment
+    from db.consignments import record_consignment_sale
+
+    order = record_consignment_sale(test_db, shop["consignee"], [{"consignment_line_id": shop["line"], "quantity": 2}],
+                                    sale_date="2026-11-20")
+    payment = record_consignee_payment(test_db, shop["consignee"], "2026-11-21", 3_000, "CASH")
+    test_db.commit()
+    return {**shop, "order": order, "payment": payment}
+
+
+def test_a_shop_with_a_sale_and_a_payment_passes_every_check(sold, test_db):
+    results = run(test_db)
+    assert results["m"].status == "PASS", [r.render() for r in results["m"].fails]
+    assert results["m"].summary.endswith("1 sales, 1 payments")
+    assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m")}
+
+
+def test_a_sale_item_that_differs_from_its_line_is_named(sold, test_db):
+    raw = writable(test_db)
+    raw.execute("UPDATE order_items SET unit_cost_at_time = 499, discount_amount = discount_amount - 1 WHERE order_id = ?", (sold["order"],))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert any("unit_cost_at_time" in row and "stored=499" in row and "expected=500" in row for row in rows)
+    assert any("list_price - discount_amount" in row for row in rows)
+
+
+def test_a_sale_item_of_another_consignee_or_product_or_with_no_line_is_named(sold, test_db):
+    other = add_consignee(test_db, "Other Consignee")
+    other_product = stocked_product(test_db, name="Other LP", stock=5)
+    raw = writable(test_db)
+    raw.execute("UPDATE orders SET consignee_id = ? WHERE id = ?", (other, sold["order"]))
+    raw.execute("UPDATE order_items SET product_id = ? WHERE order_id = ?", (other_product, sold["order"]))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert any("differs in consignee, product" in row for row in rows)
+    raw = writable(test_db)
+    raw.execute("UPDATE order_items SET consignment_line_id = NULL WHERE order_id = ?", (sold["order"],))
+    raw.close()
+    assert any("a hand-over line" in row for row in fails(run(test_db), "m"))
+
+
+def test_a_sale_with_no_items_or_before_its_hand_over_is_named(sold, test_db):
+    raw = writable(test_db)
+    raw.execute("UPDATE orders SET order_date = '2026-10-01 08:00:00' WHERE id = ?", (sold["order"],))
+    raw.close()
+    assert any("a sale before its hand-over" in row for row in fails(run(test_db), "m"))
+    raw = writable(test_db)
+    raw.execute("DELETE FROM order_items WHERE order_id = ?", (sold["order"],))
+    raw.close()
+    assert any("no items" in row for row in fails(run(test_db), "m"))
+
+
+def test_a_payment_that_differs_from_its_allocations_or_overpays_a_sale_is_named(sold, test_db):
+    raw = writable(test_db)
+    raw.execute("UPDATE consignee_payments SET amount = 3001 WHERE id = ?", (sold["payment"],))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert any("sum of its allocations" in row and f"id={sold['payment']}" in row for row in rows)
+    raw = writable(test_db)
+    raw.execute("UPDATE consignee_payments SET amount = 5000 WHERE id = ?", (sold["payment"],))
+    raw.execute("UPDATE consignee_payment_allocations SET amount = 5000 WHERE payment_id = ?", (sold["payment"],))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert any("paid more than its total" in row for row in rows)  # the sale is worth 4,200
+
+
+def test_an_allocation_to_a_voided_or_foreign_sale_or_before_the_sale_is_named(sold, test_db):
+    raw = writable(test_db)
+    raw.execute("UPDATE orders SET status = 'VOIDED', void_reason = 'x', voided_at = '2026-11-22 08:00:00' WHERE id = ?", (sold["order"],))
+    raw.close()
+    assert any("pays a VOIDED sale" in row for row in fails(run(test_db), "m"))
+    raw = writable(test_db)
+    raw.execute("UPDATE orders SET status = 'PENDING', void_reason = NULL, voided_at = NULL WHERE id = ?", (sold["order"],))
+    raw.execute("UPDATE consignee_payments SET payment_date = '2026-11-10 08:00:00' WHERE id = ?", (sold["payment"],))
+    raw.close()
+    assert any("a payment before the sale it pays" in row for row in fails(run(test_db), "m"))
+    other = add_consignee(test_db, "Other Consignee")
+    raw = writable(test_db)
+    raw.execute("UPDATE consignee_payments SET payment_date = '2026-11-21 08:00:00', consignee_id = ? WHERE id = ?", (other, sold["payment"]))
+    raw.close()
+    assert any("pays another consignee's sale" in row for row in fails(run(test_db), "m"))
+    raw = writable(test_db)
+    raw.execute("UPDATE consignee_payment_allocations SET order_id = 999999 WHERE payment_id = ?", (sold["payment"],))
+    raw.close()
+    assert any("pays no consignment sale" in row for row in fails(run(test_db), "m"))

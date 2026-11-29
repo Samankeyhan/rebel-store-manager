@@ -1,14 +1,20 @@
 import sqlite3
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from api.deps import get_db
 from api.schemas.consignments import (
+    AllocationPreviewOut,
     ConsigneeCreate,
     ConsigneeDetailOut,
     ConsigneeOut,
+    ConsigneePaymentCreate,
+    ConsigneePaymentOut,
+    ConsigneePaymentUpdate,
     ConsigneeReturnCreate,
+    ConsigneeSaleCreate,
     ConsigneeUpdate,
+    ConsignmentSummaryOut,
     HandoverCancel,
     HandoverCancelPreviewOut,
     HandoverCreate,
@@ -17,6 +23,16 @@ from api.schemas.consignments import (
     HandoverSummaryOut,
     HandoverUpdate,
     ReturnPreviewOut,
+    SalePreviewOut,
+)
+from api.schemas.orders import OrderDetailOut
+from db.consignee_payments import (
+    allocate_oldest_first,
+    delete_consignee_payment,
+    get_consignee_payment,
+    list_consignee_payments,
+    record_consignee_payment,
+    update_consignee_payment,
 )
 from db.consignees import add_consignee, list_consignees, require_consignee, update_consignee
 from db.consignments import (
@@ -24,16 +40,21 @@ from db.consignments import (
     consignee_figures,
     consignee_returns,
     empty_figures,
+    get_consignment_summary,
     get_handover,
     list_handovers,
+    list_sales,
     open_lines,
     plan_cancel_handover,
     plan_consignment_return,
+    plan_consignment_sale,
     plan_handover,
     record_consignment_return,
+    record_consignment_sale,
     record_handover,
     update_handover,
 )
+from db.orders import get_order
 
 router = APIRouter(tags=["consignment"])
 
@@ -51,6 +72,8 @@ def build_consignee(conn: sqlite3.Connection, consignee_id: int) -> ConsigneeDet
         "open_lines": open_lines(conn, consignee_id),
         "handovers": list_handovers(conn, consignee_id, include_cancelled=True),
         "returns": consignee_returns(conn, consignee_id),
+        "sales": list_sales(conn, consignee_id, include_voided=True),
+        "payments": list_consignee_payments(conn, consignee_id),
     })
 
 
@@ -180,3 +203,100 @@ def post_cancel_handover(
 ) -> HandoverOut:
     cancel_handover(conn, consignment_id, body.reason)
     return build_handover(conn, consignment_id)
+
+
+# ----------------------------------------------------------------------------- sold records
+
+
+@router.post("/consignees/{consignee_id}/sales/preview", response_model=SalePreviewOut)
+def preview_consignee_sale(
+    consignee_id: int, body: ConsigneeSaleCreate, conn: sqlite3.Connection = Depends(get_db)
+) -> SalePreviewOut:
+    """Read-only: the revenue, COGS and profit the sale would book and every rule that refuses it now (`blockers`)."""
+    return SalePreviewOut.model_validate(plan_consignment_sale(conn, consignee_id, _sale_lines(body), body.sale_date))
+
+
+def _sale_lines(body: ConsigneeSaleCreate) -> list[dict]:
+    return _lines(body.lines)
+
+
+@router.post("/consignees/{consignee_id}/sales", response_model=OrderDetailOut, status_code=201)
+def create_consignee_sale(
+    consignee_id: int, body: ConsigneeSaleCreate, conn: sqlite3.Connection = Depends(get_db)
+) -> OrderDetailOut:
+    """What the consignee sold, as one CONSIGNMENT order (PENDING): revenue and COGS at the frozen price and cost; the
+    consignee owes the total. Undo it with POST /orders/{id}/void."""
+    order_id = record_consignment_sale(conn, consignee_id, _sale_lines(body), body.sale_date, body.notes)
+    return OrderDetailOut.model_validate(get_order(conn, order_id))
+
+
+# ----------------------------------------------------------------------------- payments
+
+
+def build_payment(conn: sqlite3.Connection, payment_id: int) -> ConsigneePaymentOut:
+    return ConsigneePaymentOut.model_validate(get_consignee_payment(conn, payment_id))
+
+
+@router.get("/consignee-payments", response_model=list[ConsigneePaymentOut])
+def read_consignee_payments(
+    consignee_id: int | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> list[ConsigneePaymentOut]:
+    """Money received from consignees, newest first, with how each payment was spread. Dates are local days."""
+    return [
+        ConsigneePaymentOut.model_validate(p) for p in list_consignee_payments(conn, consignee_id, start_date, end_date)
+    ]
+
+
+@router.get("/consignee-payments/allocation-preview", response_model=list[AllocationPreviewOut])
+def read_allocation_preview(
+    consignee_id: int, amount: int, conn: sqlite3.Connection = Depends(get_db)
+) -> list[AllocationPreviewOut]:
+    """Read-only: how `amount` would be spread over the consignee's open sales, oldest first."""
+    return [AllocationPreviewOut.model_validate(a) for a in allocate_oldest_first(conn, consignee_id, amount)]
+
+
+@router.get("/consignee-payments/{payment_id}", response_model=ConsigneePaymentOut)
+def read_consignee_payment(payment_id: int, conn: sqlite3.Connection = Depends(get_db)) -> ConsigneePaymentOut:
+    return build_payment(conn, payment_id)
+
+
+@router.post("/consignee-payments", response_model=ConsigneePaymentOut, status_code=201)
+def create_consignee_payment(
+    body: ConsigneePaymentCreate, conn: sqlite3.Connection = Depends(get_db)
+) -> ConsigneePaymentOut:
+    allocations = None if body.allocations is None else [a.model_dump() for a in body.allocations]
+    payment_id = record_consignee_payment(
+        conn, body.consignee_id, body.payment_date, body.amount, body.method, body.reference, body.note, allocations
+    )
+    return build_payment(conn, payment_id)
+
+
+@router.patch("/consignee-payments/{payment_id}", response_model=ConsigneePaymentOut)
+def patch_consignee_payment(
+    payment_id: int, body: ConsigneePaymentUpdate, conn: sqlite3.Connection = Depends(get_db)
+) -> ConsigneePaymentOut:
+    """Only the day, method, reference and note change (reference and note can be cleared with null)."""
+    update_consignee_payment(conn, payment_id, **body.model_dump(exclude_unset=True))
+    return build_payment(conn, payment_id)
+
+
+@router.delete("/consignee-payments/{payment_id}", status_code=204)
+def remove_consignee_payment(payment_id: int, conn: sqlite3.Connection = Depends(get_db)) -> Response:
+    """Remove a payment entered by mistake with its allocations; the consignee owes it again."""
+    delete_consignee_payment(conn, payment_id)
+    return Response(status_code=204)
+
+
+# ----------------------------------------------------------------------------- summary
+
+
+@router.get("/consignment/summary", response_model=ConsignmentSummaryOut)
+def read_consignment_summary(
+    start_date: str | None = None, end_date: str | None = None, conn: sqlite3.Connection = Depends(get_db)
+) -> ConsignmentSummaryOut:
+    """Per consignee and in total: goods still out, what is owed now, and for the local days start_date..end_date the sales
+    reported and the money received. Payments are cash, never P&L, never part of a settlement."""
+    return ConsignmentSummaryOut.model_validate(get_consignment_summary(conn, start_date, end_date))

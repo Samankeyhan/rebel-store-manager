@@ -14,7 +14,7 @@ from db.costing import exact_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.names import stored_form
 from db.order_lots import cost_after_return, open_movements, sale_point
-from db.orders import VOIDED, _fetch_order_items, get_order, record_order, replaced_by_order_id
+from db.orders import VOIDED, _fetch_order_items, get_order, record_order, refuse_consignment_order, replaced_by_order_id
 from db.payment_methods import PAID_STATUSES
 from db.period_lock import refuse_closed_day
 from db.stocktake import stocktake_after
@@ -75,6 +75,23 @@ def _refuse_settled(order: sqlite3.Row) -> None:
         )
 
 
+def _refuse_consignment_payments(conn: sqlite3.Connection, order: sqlite3.Row) -> None:
+    """A consignment sale with consignee payments allocated to it cannot be voided: delete those payments first (the owed
+    balance would otherwise go negative, section 24)."""
+    if order["channel"] != "CONSIGNMENT":
+        return
+    rows = conn.execute(
+        "SELECT payment_id, SUM(amount) AS paid FROM consignee_payment_allocations WHERE order_id = ? "
+        "GROUP BY payment_id ORDER BY payment_id", (order["id"],),
+    ).fetchall()
+    if rows:
+        raise ConflictError(
+            f"Order #{order['id']} has consignee payments allocated to it; delete them before voiding it.",
+            code=ErrorCode.CONSIGNMENT_SALE_HAS_PAYMENTS,
+            details={"order_id": order["id"], "paid": sum(r["paid"] for r in rows), "payment_ids": [r["payment_id"] for r in rows]},
+        )
+
+
 def _item_name(conn: sqlite3.Connection, item_type: str, item_id: int) -> str:
     table = "products" if item_type == "PRODUCT" else "materials"
     row = conn.execute(f"SELECT name FROM {table} WHERE id = ?", (item_id,)).fetchone()
@@ -115,6 +132,7 @@ def _checks(conn: sqlite3.Connection, order: sqlite3.Row, movements: list[sqlite
     return (
         lambda: _refuse_status(conn, order),
         lambda: _refuse_settled(order),
+        lambda: _refuse_consignment_payments(conn, order),
         lambda: refuse_closed_day(conn, local_day(order["order_date"], conn)),
         lambda: _refuse_stocktake_after(conn, order, movements),
     )
@@ -308,6 +326,7 @@ def correct_order(conn: sqlite3.Connection, order_id: int, reason: str, channel:
             f"A correction is recorded as PENDING, PAID or COMPLETED, not {status}", field="status"
         )
     clean_reason(reason)
+    refuse_consignment_order(_order_row(conn, order_id), "correct")
     with transaction(conn):
         void_order(conn, order_id, reason)
         new_id = record_order(conn, channel, items, **order)

@@ -121,7 +121,7 @@ def test_a_handover_freezes_price_and_cost_takes_the_stock_and_never_touches_the
         "SALE", -4, 500, None)
     assert get_profit_and_loss(test_db) == pnl_before
     assert test_db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0
-    assert consignee_figures(test_db) == {consignee: {"units_out": 4, "value_out_cost": 2000, "value_out_price": 8400}}
+    assert consignee_figures(test_db) == {consignee: {"units_out": 4, "value_out_cost": 2000, "value_out_price": 8400, "owed": 0}}
 
 
 def test_hand_over_numbers_count_up(test_db, consignee):

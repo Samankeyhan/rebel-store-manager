@@ -15,6 +15,7 @@ from fractions import Fraction
 from typing import Callable
 
 from db import jalali
+from db.consignments import get_consignment_summary
 from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_half_even
 from db.distributions import compute_share_amounts, get_profit_distribution
 from db.name_keys import find_name_collisions
@@ -830,7 +831,12 @@ def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
     PRODUCTION_CONSUMPTION movements exist only when some line has made units; the positive movements of an ACTIVE
     hand-over are exactly its returns (each with its item, quantity, hand-over and the line's frozen cost); a CANCELLED
     hand-over's movements net to zero per item; no movement names both an order and a hand-over, and no CONSIGNMENT order
-    has a stock movement (what it sells left the shelf at the hand-over). Reads stored rows only."""
+    has a stock movement (what it sells left the shelf at the hand-over). Sales and payments: every CONSIGNMENT order has
+    items, each naming a line of a hand-over of the order's own consignee, for the same product, at the line's frozen cost,
+    with list price − discount = quantity × the line's price, on or after the hand-over day; each consignee payment equals
+    the sum of its allocations; every allocation pays an open (PENDING) CONSIGNMENT sale of the payment's own consignee, on
+    or after that sale's day; no sale is paid more than its total; and `get_consignment_summary` (owed, sales and payments
+    totals) equals the stored rows. Reads stored rows only."""
     result = CheckResult("m", "Consignments")
     consignments = {row["id"]: row for row in conn.execute("SELECT * FROM consignments")}
     lines = {row["id"]: row for row in conn.execute("SELECT * FROM consignment_lines")}
@@ -943,8 +949,91 @@ def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
     ):
         result.fails.append(Row("stock_movements", row["id"], "reference_order_id", row["reference_order_id"], None,
                                 note="a CONSIGNMENT order has no stock movements"))
+    # ---- sales (CONSIGNMENT orders) and the consignee payments (section 24)
+    sale_orders = {row["id"]: row for row in conn.execute(
+        "SELECT id, status, consignee_id, order_date FROM orders WHERE channel = 'CONSIGNMENT' ORDER BY id")}
+    items_of: dict[int, list] = defaultdict(list)
+    for row in conn.execute(
+        "SELECT oi.* FROM order_items AS oi JOIN orders AS o ON o.id = oi.order_id WHERE o.channel = 'CONSIGNMENT' ORDER BY oi.id"
+    ):
+        items_of[row["order_id"]].append(row)
+    totals: dict[int, int] = {}
+    for order_id, order in sale_orders.items():
+        order_items = items_of.get(order_id, [])
+        totals[order_id] = sum(item["list_price"] - item["discount_amount"] for item in order_items)
+        if not order_items:
+            result.fails.append(Row("orders", order_id, "items", 0, ">= 1", note="a consignment sale with no items"))
+        for item in order_items:
+            line = lines.get(item["consignment_line_id"]) if item["consignment_line_id"] is not None else None
+            hand_over = consignments.get(line["consignment_id"]) if line is not None else None
+            if line is None or hand_over is None:
+                result.fails.append(Row("order_items", item["id"], "consignment_line_id", item["consignment_line_id"],
+                                        "a hand-over line", note=f"item of consignment sale {order_id}"))
+                continue
+            problems = []
+            if hand_over["consignee_id"] != order["consignee_id"]:
+                problems.append("consignee")
+            if item["product_id"] != line["product_id"]:
+                problems.append("product")
+            if problems:
+                result.fails.append(Row("order_items", item["id"], "consignment_line_id", item["consignment_line_id"],
+                                        "a line of the sale's own consignee and product", note="differs in " + ", ".join(problems)))
+            if item["unit_cost_at_time"] != line["unit_cost"]:
+                result.fails.append(_money_row("order_items", item["id"], "unit_cost_at_time", item["unit_cost_at_time"],
+                                               line["unit_cost"], "the hand-over line's frozen cost"))
+            net = item["list_price"] - item["discount_amount"]
+            if net != item["quantity"] * line["unit_price"]:
+                result.fails.append(_money_row("order_items", item["id"], "list_price - discount_amount", net,
+                                               item["quantity"] * line["unit_price"], "quantity × the line's frozen price"))
+            if local_day(order["order_date"], conn) < local_day(hand_over["handover_date"], conn):
+                result.fails.append(Row("orders", order_id, "order_date", order["order_date"],
+                                        f">= hand-over {line['consignment_id']} day", note="a sale before its hand-over"))
+
+    allocations = conn.execute("SELECT * FROM consignee_payment_allocations ORDER BY id").fetchall()
+    payments = {row["id"]: row for row in conn.execute("SELECT * FROM consignee_payments ORDER BY id")}
+    allocated_to_payment: dict[int, int] = defaultdict(int)
+    allocated_to_order: dict[int, int] = defaultdict(int)
+    for allocation in allocations:
+        allocated_to_payment[allocation["payment_id"]] += allocation["amount"]
+        allocated_to_order[allocation["order_id"]] += allocation["amount"]
+        payment = payments.get(allocation["payment_id"])
+        order = sale_orders.get(allocation["order_id"])
+        if order is None or payment is None:
+            result.fails.append(Row("consignee_payment_allocations", allocation["id"], "order_id", allocation["order_id"],
+                                    "a CONSIGNMENT sale", note="an allocation that pays no consignment sale"))
+            continue
+        if order["status"] != "PENDING":
+            result.fails.append(Row("consignee_payment_allocations", allocation["id"], "order_id", allocation["order_id"],
+                                    "an open sale", note=f"pays a {order['status']} sale"))
+        if order["consignee_id"] != payment["consignee_id"]:
+            result.fails.append(Row("consignee_payment_allocations", allocation["id"], "order_id", allocation["order_id"],
+                                    f"a sale of consignee {payment['consignee_id']}", note="pays another consignee's sale"))
+        if local_day(payment["payment_date"], conn) < local_day(order["order_date"], conn):
+            result.fails.append(Row("consignee_payment_allocations", allocation["id"], "payment_date", payment["payment_date"],
+                                    f">= sale day of order {allocation['order_id']}", note="a payment before the sale it pays"))
+    for payment_id, payment in payments.items():
+        if allocated_to_payment.get(payment_id, 0) != payment["amount"]:
+            result.fails.append(_money_row("consignee_payments", payment_id, "amount", payment["amount"],
+                                           allocated_to_payment.get(payment_id, 0), "sum of its allocations"))
+    for order_id, paid in sorted(allocated_to_order.items()):
+        if order_id in totals and paid > totals[order_id]:
+            result.fails.append(_money_row("orders", order_id, "paid", paid, totals[order_id],
+                                           "a consignment sale paid more than its total"))
+    summary = get_consignment_summary(conn)
+    expected_owed = sum(totals[i] - allocated_to_order.get(i, 0) for i, o in sale_orders.items() if o["status"] == "PENDING")
+    if summary["owed"] != expected_owed:
+        result.fails.append(_money_row("consignment summary", "all", "owed", summary["owed"], expected_owed,
+                                       "Σ (total − paid) over the PENDING consignment sales"))
+    stored_payments = sum(p["amount"] for p in payments.values())
+    if summary["payments_total"] != stored_payments:
+        result.fails.append(_money_row("consignment summary", "all", "payments_total", summary["payments_total"],
+                                       stored_payments, "Σ consignee payments"))
+    stored_sales = sum(totals[i] for i, o in sale_orders.items() if o["status"] in REVENUE_ELIGIBLE_STATUSES)
+    if summary["sales_total"] != stored_sales:
+        result.fails.append(_money_row("consignment summary", "all", "sales_total", summary["sales_total"], stored_sales,
+                                       "Σ the PENDING / PAID / COMPLETED consignment sales"))
     result.summary = (f"{len(consignments)} hand-overs, {len(lines)} lines, {len(returns)} returns, "
-                      f"{sum(len(v) for v in movements.values())} movements")
+                      f"{sum(len(v) for v in movements.values())} movements, {len(sale_orders)} sales, {len(payments)} payments")
     return result
 
 

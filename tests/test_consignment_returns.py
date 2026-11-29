@@ -121,7 +121,7 @@ def test_a_return_puts_units_back_at_the_frozen_cost_and_never_touches_the_pnl(t
     assert movement["id"] == test_db.execute(
         "SELECT stock_movement_id FROM consignment_returns WHERE id = ?", (return_id,)).fetchone()[0]
     assert get_profit_and_loss(test_db) == pnl
-    assert consignee_figures(test_db) == {consignee: {"units_out": 1, "value_out_cost": 500, "value_out_price": 2100}}
+    assert consignee_figures(test_db) == {consignee: {"units_out": 1, "value_out_cost": 500, "value_out_price": 2100, "owed": 0}}
     assert [r["id"] for r in consignee_returns(test_db, consignee)] == [return_id]
 
 

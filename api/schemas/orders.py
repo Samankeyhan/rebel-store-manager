@@ -5,6 +5,16 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from api.schemas.common import DateStr, Money, Rial, WholeQuantity
 
 
+class ConsignmentPaymentOut(BaseModel):
+    """What the consignee has paid of a consignment sale; the status is UNPAID, PARTIAL or PAID."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    paid: Rial
+    outstanding: Rial
+    status: Literal["UNPAID", "PARTIAL", "PAID"]
+
+
 class OrderListItemOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -75,6 +85,8 @@ class OrderOut(BaseModel):
     replaces_order_id: int | None
     # the consignee of a CONSIGNMENT order (a later build writes them); None for every other order
     consignee_id: int | None
+    # a consignment sale: what its consignee has paid of it (section 24); None for every other order
+    consignment_payment: "ConsignmentPaymentOut | None" = None
     # Both sides of a correction: the invoice number of the order this one replaces,
     # and the order that replaced this one (None when there is none).
     replaces_invoice_number: str | None
@@ -225,7 +237,7 @@ class VoidBlockerOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: str
-    details: dict[str, str | int | None]
+    details: dict[str, str | int | list[int] | None]
 
 
 class VoidProductOut(BaseModel):
