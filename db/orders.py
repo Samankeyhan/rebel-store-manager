@@ -643,6 +643,16 @@ def list_orders(
             field="settlement_state",
         )
 
+    # Migration 017's table is read only where it exists: this also runs on a database that is not migrated yet (the
+    # update rehearsal reads the figures before it migrates).
+    has_allocations = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'consignee_payment_allocations'"
+    ).fetchone() is not None
+    consignment_paid = (
+        "(SELECT COALESCE(SUM(a.amount), 0) FROM consignee_payment_allocations AS a WHERE a.order_id = orders.id)"
+        if has_allocations
+        else "0"
+    )
     query = """
         SELECT
             orders.*,
@@ -657,13 +667,12 @@ def list_orders(
                     - COALESCE(SUM(order_items.quantity * order_items.unit_cost_at_time), 0)
                     - orders.packaging_cost - orders.postage_cost - orders.transaction_fee
             END AS profit,
-            (SELECT COALESCE(SUM(a.amount), 0) FROM consignee_payment_allocations AS a
-             WHERE a.order_id = orders.id) AS consignment_paid
+            {consignment_paid} AS consignment_paid
         FROM orders
         LEFT JOIN order_items ON order_items.order_id = orders.id
         LEFT JOIN payment_methods ON payment_methods.id = orders.payment_method_id
         WHERE 1=1
-    """
+    """.replace("{consignment_paid}", consignment_paid)
     params: list = []
 
     if payment_method_id is not None:

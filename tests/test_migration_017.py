@@ -247,3 +247,19 @@ def test_the_new_tables_are_audited_and_updated_at_follows_business_columns(upgr
                  "VALUES ('PRODUCT', 1, -1, 'SALE', 1)")
     logged = conn.execute("SELECT after_json FROM audit_log WHERE entity_type = 'stock_movements' ORDER BY id DESC LIMIT 1").fetchone()[0]
     assert '"reference_consignment_id":1' in logged.replace(" ", "")
+
+
+def test_orders_can_be_listed_and_read_on_a_database_that_is_not_migrated_yet(db_at_016):
+    """The update rehearsal reads the figures BEFORE it migrates, with this code: the order list and detail must not need
+    migration 017's tables unless the order is a consignment sale."""
+    from db.orders import get_order, list_orders
+
+    _add_fictional_rows(db_at_016)
+    conn = get_connection(db_at_016)
+    try:
+        rows = list_orders(conn, include_voided=True)
+        assert [r["id"] for r in rows] == [3, 2, 1]
+        assert all(r["consignment_payment"] is None for r in rows)
+        assert get_order(conn, 1)["order"]["consignment_payment"] is None
+    finally:
+        conn.close()
