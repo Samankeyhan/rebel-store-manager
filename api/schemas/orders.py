@@ -46,8 +46,10 @@ class OrderListItemOut(BaseModel):
     void_reason: str | None
     voided_at: str | None
     replaces_order_id: int | None
-    # the consignee of a CONSIGNMENT order (a later build writes them); None for every other order
+    # the consignee of a CONSIGNMENT order (section 24); None for every other order
     consignee_id: int | None
+    # a consignment sale: what its consignee has paid of it; None for every other order
+    consignment_payment: ConsignmentPaymentOut | None = None
     customer_total: Rial
     profit: Rial | None
 

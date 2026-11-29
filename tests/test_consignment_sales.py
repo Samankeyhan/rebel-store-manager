@@ -438,3 +438,28 @@ def test_every_report_agrees_with_consignment_sales_present(test_db, consignee, 
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
         "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m")}, [
         r.render() for r in sum((x.fails for x in results.values()), [])]
+
+
+# ------------------------------------------------------------------ the orders list
+
+
+def test_the_orders_list_carries_a_consignment_sales_payment_status_and_filters_by_the_channel(test_db, consignee, goods):
+    web = record_order(test_db, "WEBSITE", [{"product_id": _product(test_db, "Web LP"), "quantity": 1, "unit_price": 3_000}],
+                       payment_method_id=sale_method(test_db), status="PENDING")
+    a = _sell(test_db, consignee, goods["line"], 4)  # 8,400
+    b = _sell(test_db, consignee, goods["line"], 2, day="2026-11-09")  # 4,200
+    voided = _sell(test_db, consignee, goods["line"], 1, day="2026-11-10")
+    void_order(test_db, voided, "mistake")
+    record_consignee_payment(test_db, consignee, "2026-11-12", 10_000, "CASH")  # A in full, B 1,600
+
+    rows = {o["id"]: o for o in list_orders(test_db)}
+    assert set(rows) == {web, a, b}  # the voided sale is left out, as for every order
+    assert rows[web]["consignment_payment"] is None and rows[web]["consignee_id"] is None
+    assert rows[a]["consignment_payment"] == {"paid": 8_400, "outstanding": 0, "status": "PAID"}
+    assert rows[b]["consignment_payment"] == {"paid": 1_600, "outstanding": 2_600, "status": "PARTIAL"}
+    assert [o["id"] for o in list_orders(test_db, channel="CONSIGNMENT")] == [b, a]  # newest first
+    assert rows[a]["consignment_payment"] == get_order(test_db, a)["order"]["consignment_payment"]
+    assert "consignment_paid" not in rows[a]
+    assert list_orders(test_db, channel="CONSIGNMENT", status="VOIDED")[0]["id"] == voided
+    with pytest.raises(ValidationError):
+        list_orders(test_db, channel="NOWHERE")

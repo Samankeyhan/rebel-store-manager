@@ -607,15 +607,10 @@ def get_order(conn: sqlite3.Connection, order_id: int) -> dict:
     order_dict.update(_correction_links(conn, order))
     order_dict["consignment_payment"] = None
     if order["channel"] == CONSIGNMENT_CHANNEL:
-        from db.supplier_payments import payment_status
-
-        total = compute_order_revenue(order, items)
         paid = conn.execute(
             "SELECT COALESCE(SUM(amount), 0) FROM consignee_payment_allocations WHERE order_id = ?", (order_id,)
         ).fetchone()[0]
-        order_dict["consignment_payment"] = {
-            "paid": paid, "outstanding": total - paid, "status": payment_status(total, paid),
-        }
+        order_dict["consignment_payment"] = _consignment_payment(compute_order_revenue(order, items), paid)
     return {
         "order": order_dict,
         "items": [{**item, "list_unit_price": list_unit_price(item)} for item in map(dict, items)],
@@ -637,7 +632,7 @@ def list_orders(
     """settlement_state 'pending': paid, has a method, not yet settled;
     'settled': in a settlement. VOIDED orders are left out unless include_voided
     (or status='VOIDED') asks for them (accounting-rules section 20)."""
-    if channel is not None:
+    if channel is not None and channel != CONSIGNMENT_CHANNEL:  # the list also filters consignment sales (section 24)
         _validate_channel(channel)
     if status is not None:
         _validate_status(status)
@@ -661,7 +656,9 @@ def list_orders(
                     + orders.shipping_charge
                     - COALESCE(SUM(order_items.quantity * order_items.unit_cost_at_time), 0)
                     - orders.packaging_cost - orders.postage_cost - orders.transaction_fee
-            END AS profit
+            END AS profit,
+            (SELECT COALESCE(SUM(a.amount), 0) FROM consignee_payment_allocations AS a
+             WHERE a.order_id = orders.id) AS consignment_paid
         FROM orders
         LEFT JOIN order_items ON order_items.order_id = orders.id
         LEFT JOIN payment_methods ON payment_methods.id = orders.payment_method_id
@@ -705,7 +702,22 @@ def list_orders(
     """
 
     rows = conn.execute(query, params).fetchall()
-    return [dict(row) for row in rows]
+    orders = []
+    for row in rows:
+        order = dict(row)
+        paid = order.pop("consignment_paid")
+        order["consignment_payment"] = None
+        if order["channel"] == CONSIGNMENT_CHANNEL:
+            order["consignment_payment"] = _consignment_payment(order["customer_total"], paid)
+        orders.append(order)
+    return orders
+
+
+def _consignment_payment(total: int, paid: int) -> dict:
+    """What a consignee has paid of a consignment sale: {paid, outstanding, status UNPAID | PARTIAL | PAID} (section 24)."""
+    from db.supplier_payments import payment_status
+
+    return {"paid": paid, "outstanding": total - paid, "status": payment_status(total, paid)}
 
 
 def get_revenue_summary(

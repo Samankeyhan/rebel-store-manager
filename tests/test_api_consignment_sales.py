@@ -235,3 +235,16 @@ def test_the_summary_over_http(client, shop):
     assert (body["owed"], body["payments_total"], body["sales_total"]) == (76_000, 50_000, 126_000)
     early = client.get("/consignment/summary", params={"start_date": "2026-11-01", "end_date": "2026-11-07"}).json()
     assert (early["sales_count"], early["sales_total"], early["payments_total"], early["owed"]) == (1, 84_000, 0, 76_000)
+
+
+def test_the_orders_list_over_http_shows_the_payment_status_and_filters_the_channel(client, shop):
+    a = _sell(client, shop, 4, "2026-11-05")["order"]["id"]
+    b = _sell(client, shop, 2, "2026-11-09")["order"]["id"]
+    client.post("/consignee-payments", json={"consignee_id": shop["consignee"], "payment_date": "2026-11-12",
+                                            "amount": 100_000, "method": "CASH"})
+    rows = {o["id"]: o for o in client.get("/orders", params={"channel": "CONSIGNMENT"}).json()}
+    assert set(rows) == {a, b}
+    assert rows[a]["consignment_payment"] == {"paid": 84_000, "outstanding": 0, "status": "PAID"}
+    assert rows[b]["consignment_payment"] == {"paid": 16_000, "outstanding": 26_000, "status": "PARTIAL"}
+    assert rows[a]["consignee_id"] == shop["consignee"]
+    assert client.get("/orders", params={"channel": "NOWHERE"}).status_code == 422
