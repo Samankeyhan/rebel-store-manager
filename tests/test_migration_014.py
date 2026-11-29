@@ -26,9 +26,13 @@ INDEXES = {
 }
 
 
+LATER_COLUMNS = {"consignment_line_id", "reference_consignment_id"}  # 017: not part of what 014 must keep
+
+
 def _old_rows(conn, table):
     columns = OLD_COLUMNS if table == "orders" else ("*",)
-    return [dict(r) for r in conn.execute(f"SELECT {', '.join(columns)} FROM {table} ORDER BY id")]
+    rows = [dict(r) for r in conn.execute(f"SELECT {', '.join(columns)} FROM {table} ORDER BY id")]
+    return [{k: v for k, v in row.items() if k not in LATER_COLUMNS} for row in rows]
 
 
 def _snapshot(conn) -> dict:
@@ -151,7 +155,7 @@ def test_upgrade_of_an_empty_database_leaves_no_sequence_row(db_at_013):
 
 def test_new_columns_come_last_and_old_ones_keep_their_order(test_db):
     columns = [r["name"] for r in test_db.execute("PRAGMA table_info(orders)")]
-    assert tuple(columns) == OLD_COLUMNS + NEW_COLUMNS
+    assert tuple(columns) == OLD_COLUMNS + NEW_COLUMNS + ("consignee_id",)  # 017 adds consignee_id
 
 
 def _insert(conn, **cols):

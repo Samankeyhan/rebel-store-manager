@@ -86,7 +86,9 @@ def _check_upgraded(conn, before: dict) -> dict:
     after = [tuple(r) for r in conn.execute("SELECT id, payment_id, purchase_invoice_id, amount FROM supplier_payment_allocations ORDER BY id")]
     assert after == [(a[0], a[1], invoice_of[(a[2], a[3])], a[4]) for a in before["allocations"]]
     assert [dict(r) for r in conn.execute("SELECT * FROM supplier_payments ORDER BY id")] == before["payments"]
-    assert [dict(r) for r in conn.execute("SELECT * FROM stock_movements ORDER BY id")] == before["movements"]
+    # (017 later adds reference_consignment_id to every movement)
+    assert [{k: v for k, v in dict(r).items() if k != "reference_consignment_id"}
+            for r in conn.execute("SELECT * FROM stock_movements ORDER BY id")] == before["movements"]
     assert [tuple(r) for r in conn.execute("SELECT * FROM counters ORDER BY name")] == before["counters"]
     for table, seq in before["seq"].items():
         row = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (table,)).fetchone()
