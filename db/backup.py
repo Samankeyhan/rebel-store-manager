@@ -156,8 +156,12 @@ def make_backup(
     backups_dir: str | os.PathLike | None = None,
     keep: int = DEFAULT_KEEP,
     now: datetime | None = None,
+    prefix: str = BACKUP_PREFIX,
 ) -> dict:
-    """Back the database up now. Returns {name, size, created_at, kept, deleted}; raises BackupError (nothing older is deleted)."""
+    """Back the database up now. Returns {name, size, created_at, kept, deleted}; raises BackupError (nothing older is deleted).
+    A `prefix` other than `daily-` (a one-off tool's own safety copy, e.g. `pre-convert-`) names the file `<prefix>YYYY-MM-DD-HHMMSS.db`
+    in the folder and is not part of the daily set: it is never rotated or deleted, and it does not touch `backup-status.json`."""
+    named = prefix != BACKUP_PREFIX
     source = absolute_db_path(db_path)
     folder = Path(backups_dir) if backups_dir is not None else backups_dir_for(source)
     partial: Path | None = None
@@ -173,24 +177,30 @@ def make_backup(
             stamp = now or now_local(probe)
         finally:
             probe.close()
-        base = f"{BACKUP_PREFIX}{stamp:%Y-%m-%d-%H%M%S}"
+        base = f"{prefix}{stamp:%Y-%m-%d-%H%M%S}"
         # a private partial name (process + thread), so two simultaneous backups never share a file
         partial = folder / f"{base}.{os.getpid()}-{threading.get_ident()}.partial"
         _copy(source, partial)
         _verify(partial)
         name = _publish(partial, folder, base)
         partial = None
-        deleted = _rotate(folder, keep)
+        deleted = [] if named else _rotate(folder, keep)
     except BackupError as exc:
         _cleanup(partial)
-        _write_status(folder, False, None, exc.reason, str(exc))
+        if not named:
+            _write_status(folder, False, None, exc.reason, str(exc))
         raise
     except (OSError, sqlite3.Error) as exc:
         _cleanup(partial)
         reason = _reason(exc)
-        _write_status(folder, False, None, reason, str(exc))
+        if not named:
+            _write_status(folder, False, None, reason, str(exc))
         raise BackupError(f"backup failed: {exc}", reason) from None
     final = folder / name
+    if named:
+        stat = final.stat()
+        created = datetime.fromtimestamp(stat.st_mtime, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        return {"name": name, "size": stat.st_size, "created_at": created, "path": str(final), "kept": len(list_backups(folder)), "deleted": []}
     item = next(i for i in list_backups(folder) if i["name"] == name)
     _write_status(folder, True, name, None, None)
     return {**item, "path": str(final), "kept": len(list_backups(folder)), "deleted": deleted}

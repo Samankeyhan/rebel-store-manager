@@ -326,3 +326,23 @@ def test_listing_an_absent_folder_and_a_bad_status_file(tmp_path):
     assert read_status(tmp_path / "none") is None
     (tmp_path / STATUS_FILE).write_text("{not json")
     assert read_status(tmp_path) is None
+
+
+def test_a_named_backup_is_verified_kept_apart_from_the_daily_set_and_never_rotated(shop):
+    """A one-off tool's own safety copy (`prefix`): `pre-convert-<time>.db` next to the others; it is not a daily backup, so it is not
+    listed, not rotated away by 60 newer dailies, and it does not touch backup-status.json."""
+    folder = backups_dir_for(shop)
+    when = datetime(2026, 11, 30, 9, 30, 15, tzinfo=TEHRAN)
+    result = make_backup(shop, folder, prefix="pre-convert-", now=when)
+    assert result["name"] == "pre-convert-2026-11-30-093015.db"
+    assert Path(result["path"]) == folder / result["name"]
+    assert result["size"] > 0 and result["deleted"] == []
+    check = sqlite3.connect(f"{Path(result['path']).as_uri()}?mode=ro", uri=True)
+    assert check.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0] == 1  # a real copy of the database
+    check.close()
+    assert list_backups(folder) == [] and read_status(folder) is None  # not a daily backup, no status written
+    for day in range(1, DEFAULT_KEEP + 3):  # more dailies than are kept: only dailies are rotated
+        make_backup(shop, folder, now=datetime(2026, 12, 1, 0, 0, day % 60, tzinfo=TEHRAN) if day < 60 else datetime(2027, 1, day - 58, tzinfo=TEHRAN))
+    assert (folder / "pre-convert-2026-11-30-093015.db").is_file()
+    again = make_backup(shop, folder, prefix="pre-convert-", now=when)  # the same second: never overwritten
+    assert again["name"] == "pre-convert-2026-11-30-093015-1.db"
