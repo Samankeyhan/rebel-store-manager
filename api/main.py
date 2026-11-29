@@ -20,6 +20,7 @@ from api.routers import (
     backups,
     catalog,
     categories,
+    consignments,
     distributions,
     expenses,
     materials,
@@ -166,6 +167,7 @@ app.include_router(orders.router)
 app.include_router(suppliers.router)
 app.include_router(purchases.router)
 app.include_router(supplier_payments.router)
+app.include_router(consignments.router)
 app.include_router(adjustments.router)
 app.include_router(stocktake.router)
 app.include_router(expenses.router)

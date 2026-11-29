@@ -13,7 +13,8 @@ from db.connection import MIGRATIONS_DIR, get_connection, init_db
 from db.names import name_key
 
 OLD_TS = "2026-01-02 03:04:05"
-NAME_TABLES = tuple(name_keys.NAME_KEY_TABLES)
+# consignees came with migration 017, long after the name keys: this database (at 012) has no such table
+NAME_TABLES = tuple(t for t in name_keys.NAME_KEY_TABLES if t != "consignees")
 TRIGGER_TABLES = (
     "suppliers", "expense_categories", "products", "materials", "categories", "packaging_kits", "partners",
 )
@@ -170,7 +171,7 @@ def test_migration_adds_columns_and_partial_unique_indexes(test_db):
     indexes = {
         r["name"]: r["sql"] for r in test_db.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name LIKE 'ux_%name_key'")
     }
-    assert len(indexes) == 9  # 8 tables, categories has two
+    assert len(indexes) == 10  # 9 tables (consignees came with 017), categories has two
     assert all("UNIQUE" in sql and "name_key IS NOT NULL" in sql for sql in indexes.values())
     # NULL keys never collide
     test_db.execute("INSERT INTO suppliers (name) VALUES ('x')")

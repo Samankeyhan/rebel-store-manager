@@ -110,6 +110,21 @@ class ErrorCode(StrEnum):
                                      the cost history was kept (no snapshot, or a stock line with no movement link)
     PURCHASE_CORRECTION_BELOW_PAID   purchase_id, paid, new_total (field lines): the corrected total is below what
                                      was already paid
+    CONSIGNEE_INACTIVE               consignee_id, consignee_name: a hand-over to a deactivated consignee
+    CONSIGNMENT_DUPLICATE_ITEM       index, product_id (field lines.N.product_id): the same product twice on one
+                                     hand-over, or the same line twice in one return or edit
+    CONSIGNMENT_ALREADY_CANCELLED    consignment_id, cancelled_at (UTC)
+    CONSIGNMENT_HAS_ACTIVITY         consignment_id, returns, sales, first_activity_date (local day, None without):
+                                     the hand-over already has returns or active sales, which blocks a cancel, a
+                                     later day, or a new price on a line that was sold
+    STOCKTAKE_AFTER_HANDOVER         consignment_id, item_type, item_id, item_name, stocktake_date (local day): a count
+                                     recorded after the hand-over already took the item's stock as it was
+    CONSIGNMENT_LINE_MISMATCH        index, consignment_line_id: not a line of that consignee's (or that hand-over's)
+                                     active hand-over
+    CONSIGNMENT_QUANTITY_EXCEEDS_OUT index, consignment_line_id, product_id, product_name, out, requested: more units
+                                     than the line still has out (quantity - sold - returned)
+    CONSIGNMENT_DATE_BEFORE_HANDOVER index, consignment_id, handover_date (local day), date (field return_date): a
+                                     return dated before the hand-over day
 
     The five class defaults (APP_ERROR, NOT_FOUND, VALIDATION_FAILED,
     CONFLICT, INSUFFICIENT_STOCK) carry no details, except INSUFFICIENT_STOCK:
@@ -219,6 +234,16 @@ class ErrorCode(StrEnum):
     PURCHASE_COST_CHANGED_SINCE = "PURCHASE_COST_CHANGED_SINCE"
     PURCHASE_COST_HISTORY_UNKNOWN = "PURCHASE_COST_HISTORY_UNKNOWN"
     PURCHASE_CORRECTION_BELOW_PAID = "PURCHASE_CORRECTION_BELOW_PAID"
+
+    # Consignment
+    CONSIGNEE_INACTIVE = "CONSIGNEE_INACTIVE"
+    CONSIGNMENT_DUPLICATE_ITEM = "CONSIGNMENT_DUPLICATE_ITEM"
+    CONSIGNMENT_ALREADY_CANCELLED = "CONSIGNMENT_ALREADY_CANCELLED"
+    CONSIGNMENT_HAS_ACTIVITY = "CONSIGNMENT_HAS_ACTIVITY"
+    STOCKTAKE_AFTER_HANDOVER = "STOCKTAKE_AFTER_HANDOVER"
+    CONSIGNMENT_LINE_MISMATCH = "CONSIGNMENT_LINE_MISMATCH"
+    CONSIGNMENT_QUANTITY_EXCEEDS_OUT = "CONSIGNMENT_QUANTITY_EXCEEDS_OUT"
+    CONSIGNMENT_DATE_BEFORE_HANDOVER = "CONSIGNMENT_DATE_BEFORE_HANDOVER"
 
     # Backups
     BACKUP_FAILED = "BACKUP_FAILED"

@@ -1,0 +1,185 @@
+"""Integrity check m (consignments, accounting-rules sections 18 and 24) and the CON numbers of check f: a shop with a
+hand-over, a return and a cancelled hand-over passes every check, and each corruption is named."""
+
+import pytest
+
+from db.consignees import add_consignee
+from db.consignments import cancel_handover, get_handover, record_consignment_return, record_handover
+from db.adjustments import record_stock_adjustment
+from db.products import add_product
+from tests.helpers import cat
+from tests.test_integrity_check import fails, run, writable
+
+
+def stocked_product(conn, name="Test LP", stock=100, unit_cost=500):
+    """A product whose opening stock is a real ADJUSTMENT movement, so the stock replay (check d1) agrees."""
+    product = add_product(conn, name, cat(conn, "VINYL"), 3000, 2000)
+    record_stock_adjustment(conn, "PRODUCT", product, stock, "ADJUSTMENT", unit_cost=unit_cost)
+    return product
+
+
+@pytest.fixture
+def shop(test_db):
+    """Hand-over A (4 units, 1 returned) and hand-over B (2 units, cancelled), all stock movements consistent."""
+    consignee = add_consignee(test_db, "Fictional Consignee", default_discount_bps=3000)
+    product = stocked_product(test_db, stock=20, unit_cost=500)
+    a = record_handover(test_db, consignee, [{"product_id": product, "quantity": 4}], handover_date="2026-10-10")
+    line = get_handover(test_db, a)["lines"][0]["id"]
+    (return_id,) = record_consignment_return(test_db, consignee, [{"consignment_line_id": line, "quantity": 1}])
+    b = record_handover(test_db, consignee, [{"product_id": product, "quantity": 2}], handover_date="2026-10-12")
+    cancel_handover(test_db, b, "mistake")
+    test_db.commit()
+    return {"consignee": consignee, "product": product, "a": a, "b": b, "line": line, "return": return_id}
+
+
+def _movements(test_db, consignment_id, reason):
+    return [dict(r) for r in test_db.execute(
+        "SELECT * FROM stock_movements WHERE reference_consignment_id = ? AND reason = ? ORDER BY id", (consignment_id, reason))]
+
+
+def test_a_shop_with_hand_overs_returns_and_a_cancel_passes_every_check(shop, test_db):
+    results = run(test_db)
+    assert results["m"].status == "PASS", [r.render() for r in results["m"].fails]
+    assert results["m"].summary == "2 hand-overs, 2 lines, 1 returns, 4 movements"
+    assert {key: r.status for key, r in results.items() if key != "d3"} == {
+        key: "PASS" for key in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m")}
+
+
+def test_an_empty_shop_passes_check_m(test_db):
+    result = run(test_db)["m"]
+    assert result.status == "PASS" and result.summary == "0 hand-overs, 0 lines, 0 returns, 0 movements"
+
+
+def test_units_sold_and_returned_above_the_quantity_fail(shop, test_db):
+    raw = writable(test_db)
+    order_id = raw.execute(
+        "INSERT INTO orders (status, channel, consignee_id) VALUES ('PENDING', 'CONSIGNMENT', ?)", (shop["consignee"],)).lastrowid
+    raw.execute(
+        "INSERT INTO order_items (order_id, product_id, quantity, list_price, unit_price, unit_cost_at_time, consignment_line_id) "
+        "VALUES (?, ?, 4, 8400, 2100, 500, ?)", (order_id, shop["product"], shop["line"]))  # 4 sold + 1 returned > 4
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert len(rows) == 1 and "sold + returned" in rows[0] and f"id={shop['line']}" in rows[0]
+
+
+def test_a_cancelled_hand_over_with_a_sale_fails(shop, test_db):
+    raw = writable(test_db)
+    line_b = raw.execute("SELECT id FROM consignment_lines WHERE consignment_id = ?", (shop["b"],)).fetchone()[0]
+    order_id = raw.execute(
+        "INSERT INTO orders (status, channel, consignee_id) VALUES ('PENDING', 'CONSIGNMENT', ?)", (shop["consignee"],)).lastrowid
+    raw.execute(
+        "INSERT INTO order_items (order_id, product_id, quantity, list_price, unit_price, unit_cost_at_time, consignment_line_id) "
+        "VALUES (?, ?, 1, 2100, 2100, 500, ?)", (order_id, shop["product"], line_b))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert len(rows) == 1 and "sold + returned" in rows[0] and "<= 0" in rows[0]
+
+
+def test_a_missing_hand_over_movement_is_named(shop, test_db):
+    raw = writable(test_db)
+    raw.execute("DELETE FROM stock_movements WHERE reference_consignment_id = ? AND reason = 'SALE'", (shop["a"],))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert len(rows) == 1 and "SALE units" in rows[0] and f"id={shop['line']}" in rows[0]
+
+
+def test_a_movement_of_a_product_with_no_line_is_named(shop, test_db):
+    other = stocked_product(test_db, name="Other LP", stock=5)
+    raw = writable(test_db)
+    raw.execute(
+        "INSERT INTO stock_movements (item_type, item_id, quantity_change, reason, reference_consignment_id, unit_cost_at_time) "
+        "VALUES ('PRODUCT', ?, -1, 'SALE', ?, 500)", (other, shop["a"]))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert len(rows) == 1 and f"SALE product {other}" in rows[0] and "no line" in rows[0]
+
+
+def test_a_positive_movement_that_no_return_explains_is_named(shop, test_db):
+    raw = writable(test_db)
+    raw.execute(
+        "INSERT INTO stock_movements (item_type, item_id, quantity_change, reason, reference_consignment_id, unit_cost_at_time) "
+        "VALUES ('PRODUCT', ?, 1, 'RETURN', ?, 500)", (shop["product"], shop["a"]))
+    raw.close()
+    assert any("no return explains" in row for row in fails(run(test_db), "m"))
+
+
+def test_materials_taken_for_made_units_on_a_hand_over_with_none_are_named(shop, test_db):
+    raw = writable(test_db)
+    material = raw.execute(
+        "INSERT INTO materials (name, type, unit, current_stock, unit_cost) VALUES ('Paper', 'STOCK', 'piece', 5, 10)").lastrowid
+    raw.execute(
+        "INSERT INTO stock_movements (item_type, item_id, quantity_change, reason, reference_consignment_id, unit_cost_at_time) "
+        "VALUES ('MATERIAL', ?, -2, 'PRODUCTION_CONSUMPTION', ?, 10)", (material, shop["a"]))
+    raw.close()
+    assert any("which has none" in row for row in fails(run(test_db), "m"))
+
+
+def test_a_cancelled_hand_over_that_does_not_net_to_zero_is_named(shop, test_db):
+    raw = writable(test_db)
+    raw.execute("DELETE FROM stock_movements WHERE reference_consignment_id = ? AND reason = 'RETURN'", (shop["b"],))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert len(rows) == 1 and f"consignment {shop['b']}" in rows[0] and "net to zero" in rows[0]
+
+
+def test_a_return_that_differs_from_its_movement_is_named(shop, test_db):
+    raw = writable(test_db)
+    raw.execute("UPDATE consignment_returns SET quantity = 2 WHERE id = ?", (shop["return"],))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert any("differs in quantity" in row and f"id={shop['return']}" in row for row in rows)
+
+
+def test_a_return_with_a_changed_frozen_cost_or_hand_over_is_named(shop, test_db):
+    raw = writable(test_db)
+    movement = raw.execute("SELECT stock_movement_id FROM consignment_returns WHERE id = ?", (shop["return"],)).fetchone()[0]
+    raw.execute("UPDATE stock_movements SET unit_cost_at_time = 499, reference_consignment_id = ? WHERE id = ?", (shop["b"], movement))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert any("differs in hand-over, frozen cost" in row for row in rows)
+
+
+def test_a_sale_movement_that_lost_its_frozen_cost_is_named(shop, test_db):
+    raw = writable(test_db)
+    raw.execute("UPDATE stock_movements SET unit_cost_at_time = 450 WHERE reference_consignment_id = ? AND reason = 'SALE' "
+                "AND quantity_change = -4", (shop["a"],))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert len(rows) == 1 and "unit_cost_at_time" in rows[0] and "stored=450" in rows[0] and "expected=500" in rows[0]
+
+
+def test_a_consignment_order_with_a_stock_movement_is_named(shop, test_db):
+    raw = writable(test_db)
+    order_id = raw.execute(
+        "INSERT INTO orders (status, channel, consignee_id) VALUES ('PENDING', 'CONSIGNMENT', ?)", (shop["consignee"],)).lastrowid
+    raw.execute(
+        "INSERT INTO stock_movements (item_type, item_id, quantity_change, reason, reference_order_id) "
+        "VALUES ('PRODUCT', ?, -1, 'SALE', ?)", (shop["product"], order_id))
+    raw.close()
+    rows = fails(run(test_db), "m")
+    assert len(rows) == 1 and "no stock movements" in rows[0]
+
+
+def test_a_movement_naming_an_order_and_a_hand_over_is_named(shop, test_db):
+    raw = writable(test_db)
+    order_id = raw.execute("INSERT INTO orders (status, channel) VALUES ('PENDING', 'WEBSITE')").lastrowid
+    raw.execute("UPDATE stock_movements SET reference_order_id = ? WHERE reference_consignment_id = ? AND reason = 'SALE'",
+                (order_id, shop["a"]))
+    raw.close()
+    assert any("both an order and a hand-over" in row for row in fails(run(test_db), "m"))
+
+
+def test_hand_over_numbers_are_checked_with_the_invoice_numbers(shop, test_db):
+    raw = writable(test_db)
+    raw.execute("DROP INDEX ux_consignments_number")
+    raw.execute("UPDATE consignments SET consignment_number = 'CON-000001' WHERE id = ?", (shop["b"],))
+    raw.close()
+    rows = fails(run(test_db), "f")
+    assert len(rows) == 1 and "invoice_number" in rows[0] and "also used by consignments" in rows[0]
+    raw = writable(test_db)
+    raw.execute("UPDATE consignments SET consignment_number = 'CON-12' WHERE id = ?", (shop["b"],))
+    raw.execute("UPDATE counters SET value = 0 WHERE name = 'CON'")
+    raw.close()
+    rows = fails(run(test_db), "f")
+    assert any("consignment_number" in row and "CON-nnnnnn" in row for row in rows)
+    assert any("counters" in row and "CON" in row for row in rows)

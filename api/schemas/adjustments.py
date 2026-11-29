@@ -12,6 +12,7 @@ class AdjustmentOut(BaseModel):
     quantity_change: float
     reason: str
     reference_order_id: int | None
+    reference_consignment_id: int | None
     reference_production_batch_id: int | None
     movement_date: str
     notes: str | None

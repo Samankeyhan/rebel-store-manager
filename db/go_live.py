@@ -26,11 +26,14 @@ METHOD_RESET, METHOD_MARK_LIVE = "reset", "mark_live"
 KEEP, CLEAR, VALUE, BOOKKEEPING = "KEEP", "CLEAR", "VALUE", "BOOKKEEPING"
 
 # Rows are deleted in this order (children, then parents): supplier payment allocations point at payments and purchase
-# invoices, purchase lines point at their invoice and their stock movements, stock_movements points at orders and batches.
+# invoices, purchase lines point at their invoice and their stock movements, stock_movements points at orders, batches and
+# hand-overs (consignments), consignment returns point at stock movements and hand-over lines, order items at hand-over lines.
 CLEAR_ORDER = (
     "supplier_payment_allocations", "supplier_payments",
+    "consignee_payment_allocations", "consignee_payments", "consignment_returns",
     "material_purchases", "product_purchases", "purchase_invoices",
     "stock_movements", "order_items", "orders", "settlements",
+    "consignment_lines", "consignments",
     "production_batch_materials", "production_batches",
     "expenses", "postage_batches",
     "distribution_shares", "profit_distributions",
@@ -40,7 +43,7 @@ TABLE_CLASS = {
     **{table: CLEAR for table in CLEAR_ORDER},
     **{table: KEEP for table in (
         "categories", "suppliers", "partners", "packaging_kits", "packaging_kit_items", "product_recipe",
-        "expense_categories", "settings", "channel_settings",
+        "expense_categories", "settings", "channel_settings", "consignees",
     )},
     **{table: VALUE for table in ("products", "materials", "counters", "payment_methods", "audit_log")},
     **{table: BOOKKEEPING for table in ("schema_migrations", "audit_context", "audit_control")},

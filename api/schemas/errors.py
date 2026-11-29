@@ -213,6 +213,57 @@ class StocktakeAfterSaleDetails(_Details):
     stocktake_date: str
 
 
+class ConsigneeInactiveDetails(_Details):
+    consignee_id: int
+    consignee_name: str
+
+
+class ConsignmentDuplicateItemDetails(_Details):
+    index: int
+    product_id: int
+
+
+class ConsignmentAlreadyCancelledDetails(_Details):
+    consignment_id: int
+    cancelled_at: str | None
+
+
+class ConsignmentHasActivityDetails(_Details):
+    consignment_id: int
+    returns: int
+    sales: int
+    first_activity_date: str | None
+
+
+class StocktakeAfterHandoverDetails(_Details):
+    consignment_id: int
+    item_type: str
+    item_id: int
+    item_name: str
+    stocktake_date: str
+
+
+class ConsignmentLineMismatchDetails(_Details):
+    index: int
+    consignment_line_id: int
+
+
+class ConsignmentQuantityExceedsOutDetails(_Details):
+    index: int
+    consignment_line_id: int
+    product_id: int
+    product_name: str
+    out: int
+    requested: int
+
+
+class ConsignmentDateBeforeHandoverDetails(_Details):
+    index: int
+    consignment_id: int
+    handover_date: str
+    date: str
+
+
 class BackupFailedDetails(_Details):
     # disk_full | locked | integrity | folder | unknown
     reason: str
@@ -406,6 +457,14 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.PURCHASE_COST_CHANGED_SINCE: PurchaseCostChangedDetails,
     C.PURCHASE_COST_HISTORY_UNKNOWN: PurchaseLineDetails,
     C.PURCHASE_CORRECTION_BELOW_PAID: PurchaseCorrectionBelowPaidDetails,
+    C.CONSIGNEE_INACTIVE: ConsigneeInactiveDetails,
+    C.CONSIGNMENT_DUPLICATE_ITEM: ConsignmentDuplicateItemDetails,
+    C.CONSIGNMENT_ALREADY_CANCELLED: ConsignmentAlreadyCancelledDetails,
+    C.CONSIGNMENT_HAS_ACTIVITY: ConsignmentHasActivityDetails,
+    C.STOCKTAKE_AFTER_HANDOVER: StocktakeAfterHandoverDetails,
+    C.CONSIGNMENT_LINE_MISMATCH: ConsignmentLineMismatchDetails,
+    C.CONSIGNMENT_QUANTITY_EXCEEDS_OUT: ConsignmentQuantityExceedsOutDetails,
+    C.CONSIGNMENT_DATE_BEFORE_HANDOVER: ConsignmentDateBeforeHandoverDetails,
 }
 
 

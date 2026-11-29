@@ -18,7 +18,7 @@ from db.go_live import (
 )
 from db.orders import record_order
 from db.purchases import record_material_purchase
-from tests.go_live_fixture import build_shop, db_file, dump
+from tests.go_live_fixture import add_consignment_data, build_shop, db_file, dump
 from tools.go_live_reset.__main__ import integrity_verifier
 from tools.integrity_check.checks import run_checks
 from tools.integrity_check.readonly import schema_version
@@ -26,7 +26,7 @@ from tools.integrity_check.readonly import schema_version
 
 @pytest.fixture
 def shop(test_db):
-    ids = build_shop(test_db)
+    ids = add_consignment_data(test_db, build_shop(test_db))
     return test_db, ids
 
 
@@ -68,7 +68,7 @@ def test_a_table_without_a_class_is_reported_and_blocks_the_reset(shop):
     assert unclassified_tables(conn) == ["brand_new"]
     with pytest.raises(ValidationError):
         apply_go_live(conn, archive(conn))
-    assert counts(conn, ["orders"])["orders"] == 3
+    assert counts(conn, ["orders"])["orders"] == 4
 
 
 # ------------------------------------------------------------------- what is cleared
@@ -175,9 +175,9 @@ def test_updated_at_is_restored_after_the_stock_and_cost_reset(shop):
 
 def test_counters_restart_and_the_next_documents_start_at_one(shop):
     conn, ids = shop
-    assert {r["name"]: r["value"] for r in conn.execute("SELECT * FROM counters")} == {"INV": 3, "PUR": 2}
+    assert {r["name"]: r["value"] for r in conn.execute("SELECT * FROM counters")} == {"INV": 3, "PUR": 2, "CON": 1}
     apply_go_live(conn, archive(conn))
-    assert {r["name"]: r["value"] for r in conn.execute("SELECT * FROM counters")} == {"INV": 0, "PUR": 0}
+    assert {r["name"]: r["value"] for r in conn.execute("SELECT * FROM counters")} == {"INV": 0, "PUR": 0, "CON": 0}
     conn.execute("UPDATE products SET current_stock = 5, unit_cost = 1 WHERE id = ?", (ids["shirt"],))
     order = record_order(conn, "IN_PERSON", [{"product_id": ids["shirt"], "quantity": 1, "unit_price": 1000000}], payment_method_id=ids["card"])
     purchase = record_material_purchase(conn, ids["paper"], 1, 1000)
@@ -304,7 +304,7 @@ def test_an_existing_archive_file_is_never_overwritten_or_deleted(shop):
     with pytest.raises(ValidationError):
         apply_go_live(conn, path)
     assert path.read_text(encoding="utf-8") == "precious"
-    assert counts(conn, ["orders"])["orders"] == 3
+    assert counts(conn, ["orders"])["orders"] == 4
 
 
 def test_the_result_passes_every_integrity_check(shop):

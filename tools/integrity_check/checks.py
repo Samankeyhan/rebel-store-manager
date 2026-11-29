@@ -408,14 +408,14 @@ def check_costs(conn: sqlite3.Connection, schema: int) -> CheckResult:
 # ------------------------------------------------------------------ f. invoice numbers
 
 
-def _numbers(conn, table, prefix, result):
+def _numbers(conn, table, prefix, result, column="invoice_number"):
     pattern = re.compile(rf"^{prefix}-(\d{{6,}})$")
     found = defaultdict(list)
-    for row in conn.execute(f"SELECT id, invoice_number FROM {table} WHERE invoice_number IS NOT NULL ORDER BY id"):
-        number = row["invoice_number"]
+    for row in conn.execute(f"SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY id"):
+        number = row[column]
         match = pattern.match(number)
         if match is None:
-            result.fails.append(Row(table, row["id"], "invoice_number", number, f"{prefix}-nnnnnn"))
+            result.fails.append(Row(table, row["id"], column, number, f"{prefix}-nnnnnn"))
             continue
         found[int(match.group(1))].append((table, row["id"], number))
     return found
@@ -433,7 +433,10 @@ def check_invoice_numbers(conn: sqlite3.Connection, schema: int) -> CheckResult:
         for number, rows in _numbers(conn, "product_purchases", "PUR", result).items():
             pur[number].extend(rows)
 
-    for prefix, found in (("INV", inv), ("PUR", pur)):
+    numbered = [("INV", inv), ("PUR", pur)]
+    if schema >= 17:  # one CON number per hand-over (section 24)
+        numbered.append(("CON", _numbers(conn, "consignments", "CON", result, "consignment_number")))
+    for prefix, found in numbered:
         for number, rows in sorted(found.items()):
             if len(rows) > 1:
                 for table, row_id, text in rows[1:]:
@@ -820,6 +823,131 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
     return result
 
 
+def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 24 (hand-overs and returns): per line, sold (units on active sale orders) + returned never exceed the
+    quantity, and a cancelled hand-over has neither; an ACTIVE hand-over's SALE movements add up, per product, to
+    Σ (quantity − made_quantity) of its line, a line that was not made carries the SALE movement's frozen cost, and its
+    PRODUCTION_CONSUMPTION movements exist only when some line has made units; the positive movements of an ACTIVE
+    hand-over are exactly its returns (each with its item, quantity, hand-over and the line's frozen cost); a CANCELLED
+    hand-over's movements net to zero per item; no movement names both an order and a hand-over, and no CONSIGNMENT order
+    has a stock movement (what it sells left the shelf at the hand-over). Reads stored rows only."""
+    result = CheckResult("m", "Consignments")
+    consignments = {row["id"]: row for row in conn.execute("SELECT * FROM consignments")}
+    lines = {row["id"]: row for row in conn.execute("SELECT * FROM consignment_lines")}
+    by_consignment: dict[int, list] = defaultdict(list)
+    for line in lines.values():
+        by_consignment[line["consignment_id"]].append(line)
+    placeholders = ", ".join("?" for _ in REVENUE_ELIGIBLE_STATUSES)
+    sold = {row["consignment_line_id"]: row["quantity"] for row in conn.execute(
+        f"SELECT oi.consignment_line_id, SUM(oi.quantity) AS quantity FROM order_items AS oi "
+        f"JOIN orders AS o ON o.id = oi.order_id WHERE oi.consignment_line_id IS NOT NULL "
+        f"AND o.status IN ({placeholders}) GROUP BY oi.consignment_line_id", REVENUE_ELIGIBLE_STATUSES)}
+    returns = {row["id"]: row for row in conn.execute("SELECT * FROM consignment_returns")}
+    returned: dict[int, int] = defaultdict(int)
+    for ret in returns.values():
+        returned[ret["consignment_line_id"]] += ret["quantity"]
+    movements: dict[int, list] = defaultdict(list)
+    for row in conn.execute(
+        "SELECT id, item_type, item_id, quantity_change, reason, unit_cost_at_time, reference_order_id, "
+        "reference_consignment_id FROM stock_movements WHERE reference_consignment_id IS NOT NULL ORDER BY id"
+    ):
+        movements[row["reference_consignment_id"]].append(row)
+        if row["reference_order_id"] is not None:
+            result.fails.append(Row("stock_movements", row["id"], "reference_order_id", row["reference_order_id"], None,
+                                    note="a movement names both an order and a hand-over"))
+
+    for line_id, line in sorted(lines.items()):
+        consignment = consignments.get(line["consignment_id"])
+        if consignment is None:
+            result.fails.append(Row("consignment_lines", line_id, "consignment_id", line["consignment_id"], "a hand-over"))
+            continue
+        used = sold.get(line_id, 0) + returned.get(line_id, 0)
+        limit = line["quantity"] if consignment["status"] == "ACTIVE" else 0
+        if used > limit:
+            result.fails.append(Row("consignment_lines", line_id, "sold + returned", used, f"<= {limit}",
+                                    note="units sold or returned above what the hand-over holds out"))
+
+    for consignment_id, consignment in sorted(consignments.items()):
+        rows = movements.get(consignment_id, [])
+        mine = by_consignment.get(consignment_id, [])
+        if consignment["status"] == "CANCELLED":
+            net: dict[tuple, Fraction] = defaultdict(Fraction)
+            for row in rows:
+                net[(row["item_type"], row["item_id"])] += _exact(row["quantity_change"])
+            for (item_type, item_id), total in sorted(net.items()):
+                if total != 0:
+                    result.fails.append(Row("stock_movements", f"consignment {consignment_id}", f"{item_type.lower()} {item_id}",
+                                            float(total), 0, float(total), "a cancelled hand-over's movements must net to zero"))
+            continue
+        units_out: dict[int, Fraction] = defaultdict(Fraction)
+        made_any = any(line["made_quantity"] > 0 for line in mine)
+        positive_ids = set()
+        for row in rows:
+            quantity = _exact(row["quantity_change"])
+            if quantity < 0 and row["reason"] == "SALE" and row["item_type"] == "PRODUCT":
+                units_out[row["item_id"]] -= quantity
+            elif quantity < 0 and row["reason"] == "PRODUCTION_CONSUMPTION" and row["item_type"] == "MATERIAL":
+                if not made_any:
+                    result.fails.append(Row("stock_movements", row["id"], "reason", row["reason"], None,
+                                            note=f"materials taken for made units on hand-over {consignment_id}, which has none"))
+            elif quantity > 0 and row["reason"] == "RETURN" and row["item_type"] == "PRODUCT":
+                positive_ids.add(row["id"])
+            else:
+                result.fails.append(Row("stock_movements", row["id"], "reason", row["reason"], "SALE / PRODUCTION_CONSUMPTION / RETURN",
+                                        note=f"unexpected movement on hand-over {consignment_id}"))
+        for line in mine:
+            expected = line["quantity"] - line["made_quantity"]
+            stored = units_out.pop(line["product_id"], Fraction(0))
+            if stored != expected:
+                result.fails.append(Row("consignment_lines", line["id"], "SALE units", float(stored), expected,
+                                        float(stored) - expected, "finished units taken = quantity − made_quantity"))
+            if line["made_quantity"] == 0:
+                for row in rows:
+                    if (row["reason"] == "SALE" and row["item_id"] == line["product_id"]
+                            and row["unit_cost_at_time"] != line["unit_cost"]):
+                        result.fails.append(_money_row("stock_movements", row["id"], "unit_cost_at_time",
+                                                       row["unit_cost_at_time"], line["unit_cost"], "the line's frozen cost"))
+        for product_id, stored in sorted(units_out.items()):
+            result.fails.append(Row("stock_movements", f"consignment {consignment_id}", f"SALE product {product_id}",
+                                    float(stored), 0, note="finished units taken for a product with no line"))
+        linked = {ret["stock_movement_id"] for ret in returns.values()
+                  if (lines.get(ret["consignment_line_id"]) or {"consignment_id": None})["consignment_id"] == consignment_id}
+        for movement_id in sorted(positive_ids - linked):
+            result.fails.append(Row("stock_movements", movement_id, "consignment_returns", None, "a return row",
+                                    note=f"a positive movement on hand-over {consignment_id} that no return explains"))
+
+    by_id = {row["id"]: row for rows in movements.values() for row in rows}
+    for return_id, ret in sorted(returns.items()):
+        line = lines.get(ret["consignment_line_id"])
+        movement = by_id.get(ret["stock_movement_id"])
+        if line is None or movement is None:
+            result.fails.append(Row("consignment_returns", return_id, "stock_movement_id", ret["stock_movement_id"],
+                                    "a RETURN movement of the same hand-over"))
+            continue
+        problems = []
+        if movement["reason"] != "RETURN" or movement["item_type"] != "PRODUCT" or movement["item_id"] != line["product_id"]:
+            problems.append("item or reason")
+        if movement["reference_consignment_id"] != line["consignment_id"]:
+            problems.append("hand-over")
+        if _exact(movement["quantity_change"]) != ret["quantity"]:
+            problems.append("quantity")
+        if movement["unit_cost_at_time"] != line["unit_cost"]:
+            problems.append("frozen cost")
+        if problems:
+            result.fails.append(Row("consignment_returns", return_id, "stock_movement_id", ret["stock_movement_id"],
+                                    "the return's own movement", note="differs in " + ", ".join(problems)))
+
+    for row in conn.execute(
+        "SELECT m.id, m.reference_order_id FROM stock_movements AS m JOIN orders AS o ON o.id = m.reference_order_id "
+        "WHERE o.channel = 'CONSIGNMENT' ORDER BY m.id"
+    ):
+        result.fails.append(Row("stock_movements", row["id"], "reference_order_id", row["reference_order_id"], None,
+                                note="a CONSIGNMENT order has no stock movements"))
+    result.summary = (f"{len(consignments)} hand-overs, {len(lines)} lines, {len(returns)} returns, "
+                      f"{sum(len(v) for v in movements.values())} movements")
+    return result
+
+
 @dataclass(frozen=True)
 class Check:
     key: str
@@ -844,7 +972,7 @@ CHECKS = [
     Check("i", "Voided orders and corrections", 14, check_voided_orders, "VOIDED exists from migration 014"),
     Check("j", "Supplier payables", 16, check_supplier_payables, "supplier payments are per purchase invoice from migration 016"),
     Check("k", "Cancelled and corrected purchases", 16, check_cancelled_purchases, "purchase invoices exist from migration 016"),
-    Check("l", "Order lots and edits", 14, check_order_lots, "frozen costs on order movements and VOIDED exist from migration 014"),
+    Check("l", "Order lots and edits", 14, check_order_lots, "frozen costs on order movements and VOIDED exist from migration 014"),    Check("m", "Consignments", 17, check_consignments, "consignments exist from migration 017"),
 ]
 
 

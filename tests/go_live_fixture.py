@@ -73,6 +73,37 @@ def build_shop(conn: sqlite3.Connection) -> dict:
     return ids
 
 
+def add_consignment_data(conn: sqlite3.Connection, ids: dict) -> dict:
+    """A consignee, a hand-over with a return, one reported sale (a CONSIGNMENT order written as the sold-record build
+    will write it) and a payment allocated to it, so every consignment table holds a row the reset must clear or keep."""
+    from db.consignees import add_consignee
+    from db.consignments import get_handover, record_consignment_return, record_handover
+
+    ids["consignee"] = add_consignee(conn, "Test Consignee", default_discount_bps=3000)
+    ids["handover"] = record_handover(conn, ids["consignee"], [{"product_id": ids["shirt"], "quantity": 4}])
+    line = get_handover(conn, ids["handover"])["lines"][0]
+    record_consignment_return(conn, ids["consignee"], [{"consignment_line_id": line["id"], "quantity": 1}])
+    order_id = conn.execute(
+        "INSERT INTO orders (status, channel, consignee_id) VALUES ('PENDING', 'CONSIGNMENT', ?)", (ids["consignee"],)
+    ).lastrowid
+    conn.execute(
+        "INSERT INTO order_items (order_id, product_id, quantity, list_price, discount_amount, unit_price, unit_cost_at_time, "
+        "consignment_line_id) VALUES (?, ?, 2, ?, ?, ?, ?, ?)",
+        (order_id, ids["shirt"], 2 * line["list_unit_price"], 2 * (line["list_unit_price"] - line["unit_price"]),
+         line["unit_price"], line["unit_cost"], line["id"]),
+    )
+    payment = conn.execute(
+        "INSERT INTO consignee_payments (consignee_id, payment_date, amount, method) VALUES (?, '2026-10-05', ?, 'CASH')",
+        (ids["consignee"], line["unit_price"]),
+    ).lastrowid
+    conn.execute(
+        "INSERT INTO consignee_payment_allocations (payment_id, order_id, amount) VALUES (?, ?, ?)",
+        (payment, order_id, line["unit_price"]),
+    )
+    ids["consignment_order"] = order_id
+    return ids
+
+
 def dump(conn: sqlite3.Connection, tables: list[str]) -> dict:
     return {t: [tuple(r) for r in conn.execute(f'SELECT * FROM "{t}" ORDER BY 1')] for t in tables}
 
