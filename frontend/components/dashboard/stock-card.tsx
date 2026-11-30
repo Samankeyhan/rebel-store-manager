@@ -52,7 +52,7 @@ export function StockCard({
   lowStock: Loader<Material[]>
   mobile: boolean
 }) {
-  const [tab, setTab] = React.useState<Tab>("products")
+  const [tab, setTab] = React.useState<Tab>("materials")
   const id = "dash-stock"
 
   if (catalog.status !== "ready" || lowStock.status !== "ready") {
@@ -100,8 +100,8 @@ export function StockCard({
 
   const rows = lists[tab]
   const tabs: [Tab, string][] = [
-    ["products", D.stockTabProducts],
     ["materials", D.stockTabMaterials],
+    ["products", D.stockTabProducts],
   ]
 
   return (
