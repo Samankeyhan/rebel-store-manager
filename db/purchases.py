@@ -28,6 +28,7 @@ from db.materials import get_material
 from db.products import get_product
 from db.supplier_payments import (
     BACKFILL_NOTE,
+    PAID,
     check_purchase_payment,
     not_found,
     paid_sql,
@@ -485,6 +486,8 @@ def purchase_lines(conn: sqlite3.Connection, purchase_id: int) -> list[dict]:
 
 def _invoice(conn: sqlite3.Connection, row) -> dict:
     purchase = with_payment_figures(dict(row))
+    if purchase["status"] != "ACTIVE":  # a cancelled purchase owes nothing (section 23); its total and lines stay
+        purchase.update(outstanding=0, payment_status=PAID)
     purchase["lines"] = purchase_lines(conn, purchase["id"])
     return purchase
 

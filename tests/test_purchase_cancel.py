@@ -310,3 +310,30 @@ def test_a_cancelled_invoice_leaves_the_list_and_the_summary(shop):
     assert {p["id"] for p in list_purchases(conn, include_cancelled=True)} == {keep, gone}
     summary = get_purchases_summary(conn)
     assert (summary["material_purchases_total"], summary["service_purchases_total"], summary["purchase_invoices_count"]) == (50, 0, 1)
+
+
+def test_a_cancelled_purchase_owes_nothing_in_any_read_and_is_never_a_payable(shop):
+    conn, ids = shop
+    keep = buy(conn, ids, [line(ids["paper"], 10, 4000)], purchase_date=DAY)
+    wrong = buy(conn, ids, [line(ids["ink"], 5, 900)], purchase_date="2026-10-01")  # older than the one kept
+    cancel_purchase(conn, wrong, "wrong")
+
+    detail = get_purchase(conn, wrong)
+    assert (detail["status"], detail["total"], detail["paid"]) == ("CANCELLED", 900, 0)
+    assert (detail["outstanding"], detail["payment_status"]) == (0, "PAID")
+    listed = {p["id"]: p for p in list_purchases(conn, include_cancelled=True)}
+    assert (listed[wrong]["outstanding"], listed[wrong]["payment_status"]) == (0, "PAID")
+    assert (listed[keep]["outstanding"], listed[keep]["payment_status"]) == (4000, "UNPAID")
+
+    payables = get_payables(conn)
+    assert payables["outstanding_total"] == 4000
+    [supplier] = payables["suppliers"]
+    assert [p["purchase_id"] for p in supplier["open_purchases"]] == [keep]
+    assert supplier["oldest_unpaid_date"] == get_purchase(conn, keep)["purchase_date"]
+    assert get_purchases_summary(conn)["payables_outstanding"] == 4000
+
+
+def test_a_supplier_whose_only_credit_purchase_is_cancelled_is_not_a_payable(shop):
+    conn, ids = shop
+    cancel_purchase(conn, buy(conn, ids, [line(ids["paper"])]), "wrong")
+    assert get_payables(conn) == {"outstanding_total": 0, "suppliers": []}

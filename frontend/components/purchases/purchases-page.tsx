@@ -118,7 +118,7 @@ export function PurchasesPage() {
       ? list.rows.filter(
           (r) =>
             (!query || r.itemNames.some((n) => norm(n).includes(query)) || norm(r.invoiceNumber ?? "").includes(query)) &&
-            matchesPayFilter(r.paymentStatus, pay)
+            matchesPayFilter(r.paymentStatus, pay, r.status === "CANCELLED")
         )
       : []
   const filtersActive = !!q || pay != null || showCancelled || type !== "all" || supplierId != null || range.from !== defaultRange.from || range.to !== defaultRange.to

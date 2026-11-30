@@ -8,6 +8,7 @@ import {
   classifyPayablesError,
   matchesPayFilter,
   parsePayFilter,
+  payablesOverview,
   purchasePaymentBody,
   purchasePaymentProblem,
 } from "./payables.ts"
@@ -19,6 +20,29 @@ test("parsePayFilter / matchesPayFilter: only the three statuses, none = all", (
   assert.equal(matchesPayFilter("PARTIAL", "partial"), true)
   assert.equal(matchesPayFilter("PAID", "unpaid"), false)
   assert.equal(matchesPayFilter("UNPAID", null), true)
+})
+
+test("matchesPayFilter: a cancelled purchase is listed under no payment filter", () => {
+  assert.equal(matchesPayFilter("PAID", "paid", true), false)
+  assert.equal(matchesPayFilter("PAID", null, true), true)
+})
+
+test("payablesOverview: invoice count, oldest unpaid day and the top suppliers in the API's order", () => {
+  const supplier = (id, day, invoices) => ({ id, oldest_unpaid_date: day, open_purchases: Array(invoices).fill({}) })
+  const list = [
+    supplier(1, "2026-10-05 20:30:00", 2),
+    supplier(2, "2026-09-01 20:30:00", 1),
+    supplier(3, "2026-11-01 20:30:00", 3),
+    supplier(4, "2026-09-01 08:00:00", 1),
+    supplier(5, "2026-10-01 20:30:00", 1),
+    supplier(6, "2026-10-02 20:30:00", 1),
+  ]
+  const o = payablesOverview(list)
+  assert.equal(o.invoices, 9)
+  assert.equal(o.oldest, "2026-09-01 08:00:00")
+  assert.deepEqual(o.top.map((s) => s.id), [1, 2, 3, 4, 5])
+  assert.equal(o.more, 1)
+  assert.deepEqual(payablesOverview([]), { invoices: 0, oldest: null, top: [], more: 0 })
 })
 
 test("purchasePaymentProblem mirrors check_purchase_payment", () => {

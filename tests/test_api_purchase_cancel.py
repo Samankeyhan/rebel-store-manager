@@ -149,3 +149,13 @@ def test_the_openapi_names_the_new_routes(client, world):
     assert {"patch"} <= set(paths["/purchases/{purchase_id}"])
     assert "/purchases/{purchase_id}/cancel-preview" in paths and "/purchases/{purchase_id}/cancel" in paths
     assert "/purchases/{purchase_id}/correct" in paths
+
+
+def test_the_detail_of_a_cancelled_purchase_owes_nothing(client, world):
+    purchase = _buy(client, world, [line(world["paper"], 10, 4000)], payment={"mode": "NONE"})
+    assert client.get("/payables").json()["outstanding_total"] == 4000
+    cancelled = client.post(f"/purchases/{purchase['id']}/cancel", json={"reason": "wrong"}).json()
+    for body in (cancelled, client.get(f"/purchases/{purchase['id']}").json()):
+        assert (body["status"], body["total"], body["paid"], body["outstanding"], body["payment_status"]) == (
+            "CANCELLED", 4000, 0, 0, "PAID")
+    assert client.get("/payables").json() == {"outstanding_total": 0, "suppliers": []}

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { D } from "./copy"
 import { ConsignmentCard } from "./consignment-card"
 import { KpiCards } from "./kpi-cards"
+import { PayablesCard } from "./payables-card"
 import { PRESET_KINDS, periodQuery, presets, readPeriod, storeToday, type PeriodKind } from "./period"
 import { RecentOrders } from "./recent-orders"
 import { SettlementsCard } from "./settlements-card"
@@ -103,6 +104,8 @@ export function Dashboard() {
       </div>
 
       <SettlementsCard pending={data.settlements} mobile={mobile} />
+
+      <PayablesCard payables={data.payables} timeZone={timeZone ?? "Asia/Tehran"} mobile={mobile} />
 
       <ConsignmentCard summary={data.consignment} mobile={mobile} />
 

@@ -147,6 +147,20 @@ export const D = {
   settleEmpty: "چیزی در انتظار تسویه نیست", // NEW
   settleErrorTitle: "تسویه‌ها بارگذاری نشد", // NEW
 
+  // ── supplier debt (NEW card: not in the design) ──
+  payTitle: "بدهی به تأمین‌کنندگان", // NEW
+  payCaption: "وضعیت همین حالا؛ بدهی نقدی است و جزو سود و زیان نیست", // NEW
+  payTotal: "مجموع بدهی", // NEW
+  payInvoices: "فاکتورهای خرید تسویه‌نشده", // NEW
+  payInvoiceCount: (n: number) => `${fa(n)} فاکتور`, // NEW
+  payOldest: "قدیمی‌ترین خرید تسویه‌نشده", // NEW
+  payTop: "بیشترین بدهی", // NEW
+  payNoSupplier: "بدون تأمین‌کننده", // NEW
+  payMore: (n: number) => `و ${fa(n)} تأمین‌کننده دیگر`, // NEW
+  payLink: "مشاهده بدهی‌ها و پرداخت‌ها", // NEW
+  payEmpty: "بدهی پرداخت‌نشده‌ای به تأمین‌کنندگان نیست", // NEW
+  payErrorTitle: "بدهی تأمین‌کنندگان بارگذاری نشد", // NEW
+
   // ── first run ──
   welcomeTitle: "به مدیریت ربل شاپ خوش آمدید",
   welcomeBody: "برای دیدن گزارش‌ها، ابتدا محصولات و کیت‌های بسته‌بندی را تعریف کنید و سپس اولین فروش را ثبت کنید.",

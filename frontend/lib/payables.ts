@@ -23,8 +23,30 @@ export function parsePayFilter(value: string | null): PayFilter | null {
   return PAY_FILTERS.includes(value as PayFilter) ? (value as PayFilter) : null
 }
 
-export function matchesPayFilter(status: PaymentStatus, filter: PayFilter | null): boolean {
-  return filter == null || status.toLowerCase() === filter
+/** A cancelled purchase is owed nothing and has no payment state, so no payment filter lists it. */
+export function matchesPayFilter(status: PaymentStatus, filter: PayFilter | null, cancelled = false): boolean {
+  return filter == null || (!cancelled && status.toLowerCase() === filter)
+}
+
+type SupplierDebt = { oldest_unpaid_date: string; open_purchases: readonly unknown[] }
+
+/**
+ * The dashboard's «بدهی به تأمین‌کنندگان», from GET /payables: how many purchase invoices still owe something, the
+ * oldest unpaid purchase date (a stored UTC moment, null when nothing is owed), the first `top` suppliers (the API
+ * lists the largest debt first) and how many more there are. It adds up no money: the total is the API's.
+ */
+export function payablesOverview<S extends SupplierDebt>(
+  suppliers: readonly S[],
+  top = 5
+): { invoices: number; oldest: string | null; top: S[]; more: number } {
+  let invoices = 0
+  let oldest: string | null = null
+  for (const s of suppliers) {
+    invoices += s.open_purchases.length
+    // "YYYY-MM-DD HH:MM:SS" sorts as text
+    if (oldest === null || s.oldest_unpaid_date < oldest) oldest = s.oldest_unpaid_date
+  }
+  return { invoices, oldest, top: suppliers.slice(0, top), more: Math.max(0, suppliers.length - top) }
 }
 
 /**
