@@ -2,7 +2,7 @@
 `today_local(conn)` is the only source of "today" for business rules — never `date.today()`/`datetime.now()`. Tests monkeypatch `today_local` in the module under test."""
 
 import sqlite3
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from db.errors import ErrorCode, ValidationError
@@ -40,8 +40,8 @@ def now_utc() -> str:
 def normalize_record_date(value: str, conn: sqlite3.Connection | None = None) -> str:
     """Convert a caller-supplied local record date/time to a stored UTC string.
 
-    Accepts "YYYY-MM-DD" (local midnight of that day) or
-    "YYYY-MM-DD HH:MM" (that local wall-clock time).
+    Accepts "YYYY-MM-DD" (local midnight of that day; a sale uses
+    `normalize_sale_date` instead) or "YYYY-MM-DD HH:MM" (that local wall-clock time).
     """
     stripped = value.strip()
     tz = _get_timezone(conn)
@@ -55,6 +55,26 @@ def normalize_record_date(value: str, conn: sqlite3.Connection | None = None) ->
         f"Invalid date '{value}'. Expected 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM'.",
         field="date",
     )
+
+
+def day_sale_moment(day: date, conn: sqlite3.Connection | None = None) -> str:
+    """The stored UTC moment of a sale on local calendar `day` that has no time of its own: the current moment when
+    `day` is the current local day, else 23:59:59 local of `day`, so a backdated sale sorts after the sales already
+    entered on that day (accounting-rules section 7, Backdated orders). Callers refuse a future day themselves."""
+    now = now_utc()
+    if local_day(now, conn) == day:
+        return now
+    return _local_to_utc_text(datetime.combine(day, time(23, 59, 59)), _get_timezone(conn))
+
+
+def normalize_sale_date(value: str, conn: sqlite3.Connection | None = None) -> str:
+    """`normalize_record_date` for a sale: "YYYY-MM-DD HH:MM" is that local time; a bare day is `day_sale_moment`."""
+    moment = normalize_record_date(value, conn)
+    try:
+        day = parse_calendar_date(value.strip())
+    except ValidationError:
+        return moment
+    return day_sale_moment(day, conn)
 
 
 def validate_calendar_date(value: str) -> str:

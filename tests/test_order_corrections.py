@@ -112,7 +112,7 @@ def test_the_new_order_is_dated_as_picked_and_costed_as_of_today(test_db):
     record_product_purchase(test_db, product, 4, 800)  # 8 at 150
     new = _correct(test_db, old, product, quantity=1, order_date="2026-10-01")
     detail = get_order(test_db, new)
-    assert detail["order"]["order_date"].startswith("2026-09-30")  # local midnight of 1 Oct, as UTC
+    assert detail["order"]["order_date"] == "2026-10-01 20:29:59"  # 23:59:59 local of 1 Oct, as UTC
     # the void blended the unit back at 100: (8 × 150 + 100) ÷ 9 = 144; the new sale freezes that
     assert [i["unit_cost_at_time"] for i in detail["items"]] == [144]
 

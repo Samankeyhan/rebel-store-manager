@@ -45,7 +45,7 @@ def test_patch_changes_the_sent_fields_and_returns_the_detail(client, order):
                                                             "customer_name": "Test Customer"})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["order"]["order_date"] == "2026-10-10 20:30:00"
+    assert body["order"]["order_date"] == "2026-10-11 20:29:59"
     assert body["order"]["shipping_charge"] == 5_000
     assert body["order"]["customer_name"] == "Test Customer"
     assert body["customer_total"] == 35_000

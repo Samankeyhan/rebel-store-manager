@@ -80,7 +80,7 @@ def _pending_orders(conn: sqlite3.Connection, payment_method_id: int | None) -> 
     if payment_method_id is not None:
         query += " AND orders.payment_method_id = ?"
         params.append(payment_method_id)
-    query += " ORDER BY orders.paid_date, orders.id"
+    query += " ORDER BY orders.paid_date, orders.order_date, orders.id"
     return [_with_expected(row) for row in conn.execute(query, params).fetchall()]
 
 
@@ -351,7 +351,7 @@ def _orders_for_month(
           AND orders.settlement_id IS NULL
           AND orders.paid_jalali_year = ?
           AND orders.paid_jalali_month = ?
-        ORDER BY orders.paid_date, orders.id
+        ORDER BY orders.paid_date, orders.order_date, orders.id
         """,
         (method["id"], *PAID_STATUSES, jy, jm),
     ).fetchall()
@@ -479,7 +479,7 @@ def _settlement_orders(conn: sqlite3.Connection, settlement_id: int) -> list[dic
         SELECT {_ORDER_COLUMNS_SQL}
         FROM orders
         WHERE orders.settlement_id = ?
-        ORDER BY orders.paid_date, orders.id
+        ORDER BY orders.paid_date, orders.order_date, orders.id
         """,
         (settlement_id,),
     ).fetchall()

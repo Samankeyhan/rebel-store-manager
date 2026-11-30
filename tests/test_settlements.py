@@ -114,7 +114,7 @@ def test_pending_shape_for_date_rules(test_db, setup):
         {
             "id": order_id,
             "invoice_number": "INV-000001",
-            "order_date": "2026-09-30 20:30:00",
+            "order_date": "2026-10-01 20:29:59",
             "paid_date": "2026-10-01",
             "customer_name": "Test Buyer",
             "channel": "WEBSITE",
@@ -316,7 +316,7 @@ def test_whole_month_settlement(test_db, setup):
     assert settlement["orders"][1] == {
         "id": b,
         "invoice_number": "INV-000002",
-        "order_date": "2026-09-09 20:30:00",
+        "order_date": "2026-09-10 20:29:59",
         "paid_date": "2026-09-10",
         "customer_name": None,
         "channel": "WEBSITE",

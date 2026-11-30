@@ -106,7 +106,7 @@ def _allocation_rows(conn: sqlite3.Connection, payment_id: int) -> list[dict]:
         """
         SELECT a.id, a.order_id, a.amount, o.invoice_number, o.order_date
         FROM consignee_payment_allocations AS a JOIN orders AS o ON o.id = a.order_id
-        WHERE a.payment_id = ? ORDER BY o.order_date, a.id
+        WHERE a.payment_id = ? ORDER BY o.order_date, o.id
         """,
         (payment_id,),
     )]

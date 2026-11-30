@@ -27,7 +27,7 @@ from db.products import get_product
 from db.settings import get_channel_settings, get_setting
 from db.stock_take import fetch_recipe, plan_takes, recipe_requirements, write_takes
 from db.timeutil import (
-    normalize_record_date,
+    normalize_sale_date,
     parse_calendar_date,
     to_utc_range,
     today_local,
@@ -363,7 +363,8 @@ def record_order(
     PAYMENT_METHOD_REQUIRED, for every status. transaction_fee None means computed from
     the payment method; an int, including 0, overrides it. paid_date is only for an order
     created PAID/COMPLETED and defaults to the local day of order_date.
-    order_date may be in the past (a backdated sale, accounting-rules section 7)
+    order_date may be in the past (a backdated sale, accounting-rules section 7;
+    a bare past day is stored at 23:59:59 local, `timeutil.normalize_sale_date`)
     but its local day may not be after today (DATE_IN_FUTURE, field order_date)."""
     _validate_channel(channel)
     _validate_creation_status(status)
@@ -404,7 +405,7 @@ def record_order(
     order_local_day = today_local(conn)
     if order_date is not None:
         raw_order_date = order_date
-        order_date = normalize_record_date(order_date, conn)
+        order_date = normalize_sale_date(order_date, conn)
         # Valid by now, so its first 10 characters are the local calendar day.
         order_local_day = parse_calendar_date(raw_order_date.strip()[:10])
         today = today_local(conn)

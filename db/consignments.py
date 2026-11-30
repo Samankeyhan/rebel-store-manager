@@ -51,6 +51,7 @@ from db.timeutil import (
     local_day,
     move_to_local_day,
     normalize_record_date,
+    normalize_sale_date,
     now_utc,
     parse_calendar_date,
     refuse_future_day,
@@ -89,15 +90,17 @@ def default_unit_price(retail_price: int, discount_bps: int) -> int:
     return round_half_even(Fraction(retail_price * (10000 - discount_bps), 10000))
 
 
-def _record_day(conn: sqlite3.Connection, value: str | None, field: str) -> tuple[str, date]:
+def _record_day(
+    conn: sqlite3.Connection, value: str | None, field: str, normalize=normalize_record_date
+) -> tuple[str, date]:
     """(stored UTC moment, local day) of a record date: None = now; a day or "YYYY-MM-DD HH:MM" local; never in the
-    future (422 DATE_IN_FUTURE, field)."""
+    future (422 DATE_IN_FUTURE, field). `normalize` turns the text into the moment (a sale's: `normalize_sale_date`)."""
     if value is None:
         return now_utc(), today_local(conn)
     if not isinstance(value, str):
         raise ValidationError(f"{field} must be a date", field=field)
     try:
-        moment = normalize_record_date(value, conn)
+        moment = normalize(value, conn)
     except ValidationError as exc:
         raise ValidationError(str(exc), field=field) from None
     day = parse_calendar_date(value.strip()[:10])
@@ -1018,7 +1021,7 @@ def _validate_sale(
     consignee = require_consignee(conn, consignee_id)
     moment, day = now_utc(), today_local(conn)
     try:
-        moment, day = _record_day(conn, sale_date, "sale_date")
+        moment, day = _record_day(conn, sale_date, "sale_date", normalize_sale_date)
         refuse_closed_day(conn, day)
     except AppError as exc:
         problem(exc)

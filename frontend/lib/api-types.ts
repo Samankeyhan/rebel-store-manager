@@ -430,9 +430,9 @@ export interface paths {
          *     **transaction_fee**: `null` (or omitted) = computed from the payment method;
          *     an integer, including 0, overrides it.
          *
-         *     **order_date**: omitted = now; a past day backdates the sale (cost, stock and
-         *     packaging are still frozen as of today); after today = 422 `DATE_IN_FUTURE`,
-         *     field `order_date`.
+         *     **order_date**: omitted = now (as is today's day); a past day backdates the sale,
+         *     stored at 23:59:59 local time of that day (cost, stock and packaging are still
+         *     frozen as of today); after today = 422 `DATE_IN_FUTURE`, field `order_date`.
          *
          *     **paid_date**: only for a PAID/COMPLETED order; defaults to the local day
          *     of order_date (or today). Never in the future.
@@ -5247,7 +5247,7 @@ export interface components {
         /**
          * OrderEdit
          * @description An edit in place (accounting-rules section 20, "Light edit" and "Edit: lines and kit"): only the fields sent
-         *     change; omitted = unchanged. Days are local "YYYY-MM-DD"; order_date keeps the order's local time of day.
+         *     change; omitted = unchanged. Days are local "YYYY-MM-DD"; a new order_date is stored as a sale of that day (past: 23:59:59 local; today: now).
          *     payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge or
          *     items (omitted = recomputed). `items` is the full list of lines, at least one, one per product: a quantity may change,
          *     a product may be added (a line that is not stored) or removed (a stored product that is not listed), and every

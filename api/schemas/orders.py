@@ -146,9 +146,9 @@ class OrderCreate(BaseModel):
     channel: str
     items: list[OrderItemCreate]
     customer_name: str | None = None
-    # The sale day: omitted = now. A past day backdates the sale (cost, stock and
-    # packaging stay as of today, accounting-rules section 7); a day after today is
-    # a 422 DATE_IN_FUTURE on field order_date.
+    # The sale day: omitted = now (as is today's day). A past day backdates the sale, stored
+    # at 23:59:59 local time of that day (cost, stock and packaging stay as of today,
+    # accounting-rules section 7); a day after today is a 422 DATE_IN_FUTURE on field order_date.
     order_date: DateStr | None = None
     # null = use the channel default; 0 = a real zero override.
     shipping_charge: Money | None = None
@@ -336,7 +336,7 @@ class OrderEditItem(BaseModel):
 
 class OrderEdit(BaseModel):
     """An edit in place (accounting-rules section 20, "Light edit" and "Edit: lines and kit"): only the fields sent
-    change; omitted = unchanged. Days are local "YYYY-MM-DD"; order_date keeps the order's local time of day.
+    change; omitted = unchanged. Days are local "YYYY-MM-DD"; a new order_date is stored as a sale of that day (past: 23:59:59 local; today: now).
     payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge or
     items (omitted = recomputed). `items` is the full list of lines, at least one, one per product: a quantity may change,
     a product may be added (a line that is not stored) or removed (a stored product that is not listed), and every

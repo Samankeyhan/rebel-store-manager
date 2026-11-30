@@ -12,7 +12,8 @@ Fields (`EDITABLE_FIELDS`):
 - packaging_kit_id (money): a kit id or None. The order's open PACKAGING lots come back and the new kit is taken, in
   the same `StockPlan` as the lines (`order_edit_stock`: stock, costs, counted items, packaging_cost); refused with
   INSUFFICIENT_STOCK when a material is short, PACKAGING_KIT_INACTIVE / PACKAGING_KIT_NOT_FOUND for the kit.
-- money/date: order_date (a local day; the stored local time of day is kept), payment_method_id (active, never None),
+- money/date: order_date (a local day; a new day is stored as a sale of that day: now for today, else 23:59:59 local,
+  `timeutil.day_sale_moment`), payment_method_id (active, never None),
   transaction_fee (only with payment_method_id, shipping_charge or items: keeps a hand fee), paid_date,
   shipping_charge, postage_cost. A method, shipping or line price change recomputes the fee from the method's current
   rule unless
@@ -59,7 +60,7 @@ from db.orders import (
 )
 from db.payment_methods import PAID_STATUSES, compute_fee, get_payment_method
 from db.period_lock import refuse_closed_day
-from db.timeutil import local_day, move_to_local_day, parse_calendar_date, refuse_future_day
+from db.timeutil import day_sale_moment, local_day, parse_calendar_date, refuse_future_day
 
 TEXT_FIELDS = ("payment_reference", "customer_name", "notes")
 MONEY_DATE_FIELDS = (
@@ -220,7 +221,7 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
     new_day = old_day
     if "order_date" in clean and clean["order_date"] != old_day:
         new_day = clean["order_date"]
-        columns["order_date"] = move_to_local_day(order["order_date"], new_day, conn)
+        columns["order_date"] = day_sale_moment(new_day, conn)
 
     old_method = get_payment_method(conn, order["payment_method_id"]) if order["payment_method_id"] else None
     method = old_method

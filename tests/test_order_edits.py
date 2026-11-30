@@ -20,7 +20,7 @@ from db.payment_methods import add_payment_method, deactivate_payment_method
 from db.reports import get_profit_and_loss
 from db.returns import process_return
 from db.settlements import get_pending, record_settlement
-from db.timeutil import local_day
+from db.timeutil import local_day, normalize_record_date
 from tests.helpers import make_legacy_no_method, stocked_product
 
 TODAY = date(2026, 11, 13)  # 22 Aban 1405
@@ -84,27 +84,27 @@ def test_the_test_days_are_the_jalali_month_end():
 # ------------------------------------------------------------------ order_date
 
 
-def test_a_shop_midnight_date_moves_across_the_jalali_month_end_and_stays_midnight(test_db, shop):
+def test_a_moved_date_crosses_the_jalali_month_end_and_is_stored_at_the_end_of_the_day(test_db, shop):
     order_id = _sell(test_db, shop, order_date=MEHR_LAST)
-    assert _row(test_db, order_id)["order_date"] == "2026-10-21 20:30:00"  # Tehran midnight of 30 Mehr
+    assert _row(test_db, order_id)["order_date"] == "2026-10-22 20:29:59"  # 23:59:59 Tehran of 30 Mehr
 
     edit_order(test_db, order_id, order_date=ABAN_FIRST)
 
     row = _row(test_db, order_id)
-    assert row["order_date"] == "2026-10-22 20:30:00"
+    assert row["order_date"] == "2026-10-23 20:29:59"
     assert local_day(row["order_date"], test_db).isoformat() == ABAN_FIRST
 
 
-def test_a_shop_midnight_date_moves_back_across_the_month_end(test_db, shop):
+def test_a_moved_date_goes_back_across_the_month_end(test_db, shop):
     order_id = _sell(test_db, shop, order_date=ABAN_FIRST)
     edit_order(test_db, order_id, order_date=MEHR_LAST)
     row = _row(test_db, order_id)
-    assert row["order_date"] == "2026-10-21 20:30:00"
+    assert row["order_date"] == "2026-10-22 20:29:59"
     assert local_day(row["order_date"], test_db).isoformat() == MEHR_LAST
 
 
-@pytest.mark.parametrize("new_day", [ABAN_FIRST, "2026-10-01", "2026-11-13", "2026-03-20", "2026-03-21"])
-def test_a_daytime_order_keeps_its_local_time_of_day(test_db, shop, new_day):
+@pytest.mark.parametrize("new_day", [ABAN_FIRST, "2026-10-01", "2026-11-12", "2026-03-20", "2026-03-21"])
+def test_a_daytime_order_moved_to_a_past_day_goes_to_the_end_of_that_day(test_db, shop, new_day):
     order_id = _sell(test_db, shop, order_date=f"{MEHR_LAST} 14:15")
     assert _row(test_db, order_id)["order_date"] == "2026-10-22 10:45:00"
 
@@ -112,16 +112,14 @@ def test_a_daytime_order_keeps_its_local_time_of_day(test_db, shop, new_day):
 
     row = _row(test_db, order_id)
     assert local_day(row["order_date"], test_db).isoformat() == new_day
-    assert row["order_date"][11:] == "10:45:00"
+    assert row["order_date"] == normalize_record_date(f"{new_day} 23:59", test_db)[:-2] + "59"
 
 
-def test_a_late_evening_order_keeps_its_day_exactly(test_db, shop):
-    # 23:59 Tehran is 20:29 UTC of the same day: the day must not slip.
-    order_id = _sell(test_db, shop, order_date=f"{MEHR_LAST} 23:59")
-    edit_order(test_db, order_id, order_date=ABAN_FIRST)
-    row = _row(test_db, order_id)
-    assert row["order_date"] == "2026-10-23 20:29:00"
-    assert local_day(row["order_date"], test_db).isoformat() == ABAN_FIRST
+def test_an_order_moved_to_today_takes_the_current_time(test_db, shop, monkeypatch):
+    order_id = _sell(test_db, shop, order_date=MEHR_LAST)
+    monkeypatch.setattr(db.timeutil, "now_utc", lambda: "2026-11-13 08:15:30")
+    edit_order(test_db, order_id, order_date=TODAY.isoformat())
+    assert _row(test_db, order_id)["order_date"] == "2026-11-13 08:15:30"
 
 
 def test_the_same_day_is_no_change_and_writes_nothing(test_db, shop):
@@ -463,7 +461,7 @@ def test_an_edit_is_one_audited_operation_with_before_and_after(test_db, shop):
     assert len({r["op_id"] for r in rows}) == 1
     assert [(r["entity_type"], r["action"]) for r in rows] == [("orders", "UPDATE")]
     before, after = rows[0]["before"], rows[0]["after"]
-    assert before["order_date"] == "2026-10-21 20:30:00" and after["order_date"] == "2026-10-22 20:30:00"
+    assert before["order_date"] == "2026-10-22 20:29:59" and after["order_date"] == "2026-10-23 20:29:59"
     assert (before["payment_method_id"], after["payment_method_id"]) == (shop["card"], shop["zarinpal"])
     assert (before["transaction_fee"], after["transaction_fee"]) == (0, 10_000)
     assert after["notes"] == "fixed"
