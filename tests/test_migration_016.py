@@ -103,7 +103,9 @@ def _check_upgraded(conn, before: dict) -> dict:
         purchase = get_purchase(conn, invoice_id)
         old = before["lines"][(kind, line_id)]
         assert (purchase["total"], purchase["paid"]) == (old["total_paid"], before["paid"][(kind, line_id)])
-        assert purchase["outstanding"] == old["total_paid"] - before["paid"][(kind, line_id)]
+        # (a cancelled one reads as owing nothing, section 23)
+        owed = 0 if old["status"] == "CANCELLED" else old["total_paid"] - before["paid"][(kind, line_id)]
+        assert purchase["outstanding"] == owed
     return invoice_of
 
 
