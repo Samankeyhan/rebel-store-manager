@@ -286,6 +286,8 @@ def _commit_order(
                 )
             for material_id, needed in needed_by_material.items():
                 material = get_material(conn, material_id)
+                # A material may be in the kit AND in the recipe of a made-to-order line: the stock must cover both.
+                needed += plan["material_needed"].get(material_id, 0)
                 if material["current_stock"] < needed:
                     raise InsufficientStockError(
                         f"Material '{material['name']}': insufficient stock — "
