@@ -169,6 +169,8 @@ class BulkIneligibleOrder(_Details):
     order_id: int
     invoice_number: str | None
     status: str
+    # 1: the order is PAID but waits for materials (stock_committed 0), so it cannot be completed yet
+    awaiting_materials: int
 
 
 class OrderBulkNotEligibleDetails(_Details):
@@ -303,6 +305,44 @@ class ConsigneePaymentBeforeSaleDetails(_Details):
     order_id: int
     sale_date: str
     payment_date: str
+
+
+class OrderAwaitingMaterialsDetails(_Details):
+    order_id: int
+    # status, bulk_status, refund, correct
+    action: str
+
+
+class OrderNotAwaitingDetails(_Details):
+    order_id: int
+    status: str
+    stock_committed: int
+
+
+class ShortageOut(_Details):
+    item_type: str
+    item_id: int
+    item_name: str
+    unit: str
+    needed: float
+    available: float
+    missing: float
+    sources: list[str]
+
+
+class FulfilShortOrder(_Details):
+    order_id: int
+    invoice_number: str | None
+    shortages: list[ShortageOut]
+
+
+class FulfilStockShortDetails(_Details):
+    orders: list[FulfilShortOrder]
+
+
+class FulfilDateBeforeOrderDetails(_Details):
+    order_id: int
+    order_day: str
 
 
 class BackupFailedDetails(_Details):
@@ -513,6 +553,11 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH: ConsigneePaymentAllocationMismatchDetails,
     C.CONSIGNEE_PAYMENT_ORDER_MISMATCH: ConsigneePaymentOrderMismatchDetails,
     C.CONSIGNEE_PAYMENT_BEFORE_SALE: ConsigneePaymentBeforeSaleDetails,
+    C.ORDER_NOT_SHORT: NoDetails,
+    C.ORDER_AWAITING_MATERIALS: OrderAwaitingMaterialsDetails,
+    C.ORDER_NOT_AWAITING: OrderNotAwaitingDetails,
+    C.FULFIL_STOCK_SHORT: FulfilStockShortDetails,
+    C.FULFIL_DATE_BEFORE_ORDER: FulfilDateBeforeOrderDetails,
 }
 
 

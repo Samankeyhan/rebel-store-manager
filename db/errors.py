@@ -136,6 +136,17 @@ class ErrorCode(StrEnum):
     CONSIGNEE_PAYMENT_ORDER_MISMATCH index, order_id: not an open consignment sale of that consignee
     CONSIGNEE_PAYMENT_BEFORE_SALE    index, order_id, sale_date (local day), payment_date (local day): a payment dated
                                      before the sale it pays
+    ORDER_NOT_SHORT                  - : an order was recorded as waiting for materials (awaiting_materials) but every
+                                     product and material it needs is in stock
+    ORDER_AWAITING_MATERIALS         order_id, action (status, bulk_status, refund, correct): the order is paid but waits for
+                                     materials (stock_committed 0), so it cannot be marked completed, refunded or corrected
+    ORDER_NOT_AWAITING               order_id, status, stock_committed: «ساخت و ارسال» takes only orders that wait for
+                                     materials (PENDING or PAID, stock_committed 0)
+    FULFIL_STOCK_SHORT               orders: [{order_id, invoice_number, shortages: [{item_type, item_id, item_name, unit,
+                                     needed, available, missing, sources}]}]: the stock still does not cover the listed
+                                     orders (oldest first, each order after the stock the older ones take)
+    FULFIL_DATE_BEFORE_ORDER         order_id, order_day (local day) (field fulfil_date): the booking day is before the
+                                     day the order was made
 
     The five class defaults (APP_ERROR, NOT_FOUND, VALIDATION_FAILED,
     CONFLICT, INSUFFICIENT_STOCK) carry no details, except INSUFFICIENT_STOCK:
@@ -262,6 +273,13 @@ class ErrorCode(StrEnum):
     CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH = "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH"
     CONSIGNEE_PAYMENT_ORDER_MISMATCH = "CONSIGNEE_PAYMENT_ORDER_MISMATCH"
     CONSIGNEE_PAYMENT_BEFORE_SALE = "CONSIGNEE_PAYMENT_BEFORE_SALE"
+
+    # Orders waiting for materials
+    ORDER_NOT_SHORT = "ORDER_NOT_SHORT"
+    ORDER_AWAITING_MATERIALS = "ORDER_AWAITING_MATERIALS"
+    ORDER_NOT_AWAITING = "ORDER_NOT_AWAITING"
+    FULFIL_STOCK_SHORT = "FULFIL_STOCK_SHORT"
+    FULFIL_DATE_BEFORE_ORDER = "FULFIL_DATE_BEFORE_ORDER"
 
     # Backups
     BACKUP_FAILED = "BACKUP_FAILED"

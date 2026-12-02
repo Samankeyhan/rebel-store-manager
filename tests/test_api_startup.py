@@ -96,7 +96,7 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
     assert LATEST not in _applied(db_path)
 
     # Without the startup event (no `with`), nothing applies the newest
-    # migration: it is not recorded, and there is no consignees table yet (017).
+    # migration: it is not recorded, and orders has no ordered_at column yet (018).
     # (Earlier migrations added the columns /products and /production
     # need, and reads 500'd without them.)
     assert _applied(db_path) == ALL_MIGRATIONS[:-1]
@@ -106,8 +106,9 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
     assert "supplier_payments" in _tables(db_path)
     assert "purchase_invoices" in _tables(db_path)
     assert "purchase_invoice_id" in _columns(db_path, "material_purchases")
-    assert "consignees" not in _tables(db_path)
-    assert "consignee_id" not in _columns(db_path, "orders")
+    assert "consignees" in _tables(db_path)
+    assert "consignee_id" in _columns(db_path, "orders")
+    assert "ordered_at" not in _columns(db_path, "orders")
     assert "min_stock" in _columns(db_path, "materials")
     assert "fee_cap" in _columns(db_path, "payment_methods")
     assert _setting(db_path, "default_shipping_charge") == "1800000"
@@ -149,6 +150,8 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
             "consignee_payment_allocations"} <= _tables(db_path)
     assert "consignee_id" in _columns(db_path, "orders")
     assert "reference_consignment_id" in _columns(db_path, "stock_movements")
+    # 018: the moment of the sale, NULL on every order that existed before it
+    assert "ordered_at" in _columns(db_path, "orders")
     conn = get_connection(str(db_path))
     try:
         assert conn.execute("SELECT name_key FROM products").fetchone()[0] == "startup vinyl"

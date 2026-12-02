@@ -155,7 +155,7 @@ def test_upgrade_of_an_empty_database_leaves_no_sequence_row(db_at_013):
 
 def test_new_columns_come_last_and_old_ones_keep_their_order(test_db):
     columns = [r["name"] for r in test_db.execute("PRAGMA table_info(orders)")]
-    assert tuple(columns) == OLD_COLUMNS + NEW_COLUMNS + ("consignee_id",)  # 017 adds consignee_id
+    assert tuple(columns) == OLD_COLUMNS + NEW_COLUMNS + ("consignee_id", "ordered_at")  # 017 adds consignee_id, 018 ordered_at
 
 
 def _insert(conn, **cols):

@@ -222,6 +222,8 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
     if "order_date" in clean and clean["order_date"] != old_day:
         new_day = clean["order_date"]
         columns["order_date"] = day_sale_moment(new_day, conn)
+        if "ordered_at" in order.keys() and order["ordered_at"] is not None and order["ordered_at"] == order["order_date"]:
+            columns["ordered_at"] = columns["order_date"]  # the sale moment moves with it (never waited, section 25)
 
     old_method = get_payment_method(conn, order["payment_method_id"]) if order["payment_method_id"] else None
     method = old_method

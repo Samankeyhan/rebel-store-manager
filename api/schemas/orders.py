@@ -50,6 +50,12 @@ class OrderListItemOut(BaseModel):
     consignee_id: int | None
     # a consignment sale: what its consignee has paid of it; None for every other order
     consignment_payment: ConsignmentPaymentOut | None = None
+    # Migration 018: the moment of the sale (UTC; NULL = the same as order_date). order_date is the booking moment.
+    ordered_at: str | None
+    # ordered_at, else order_date: the sale moment to show next to the booking day
+    sale_moment: str
+    # a paid / pending order that waits for materials: nothing taken from stock yet, in no report (section 25)
+    awaiting_materials: int
     customer_total: Rial
     profit: Rial | None
 
@@ -89,6 +95,12 @@ class OrderOut(BaseModel):
     consignee_id: int | None
     # a consignment sale: what its consignee has paid of it (section 24); None for every other order
     consignment_payment: "ConsignmentPaymentOut | None" = None
+    # Migration 018: the moment of the sale (UTC; NULL = the same as order_date). order_date is the booking moment.
+    ordered_at: str | None
+    # ordered_at, else order_date: the sale moment to show next to the booking day
+    sale_moment: str
+    # a paid / pending order that waits for materials: nothing taken from stock yet, in no report (section 25)
+    awaiting_materials: int
     # Both sides of a correction: the invoice number of the order this one replaces,
     # and the order that replaced this one (None when there is none).
     replaces_invoice_number: str | None
@@ -127,7 +139,8 @@ class OrderDetailOut(BaseModel):
     order: OrderOut
     items: list[OrderItemOut]
     customer_total: Rial
-    profit: Rial
+    # None while the order waits for materials: no cost is frozen yet (section 25)
+    profit: Rial | None
 
 
 class OrderItemCreate(BaseModel):
@@ -170,6 +183,9 @@ class OrderCreate(BaseModel):
     # Only for a PAID/COMPLETED order: the local day the money was paid
     # (default: the local day of order_date, or today). Never in the future.
     paid_date: DateStr | None = None
+    # Record the sale as waiting for materials (section 25): PENDING or PAID only, no postage_cost, and only when a
+    # product or material is really short (409 ORDER_NOT_SHORT otherwise). Takes no stock; booked by POST /orders/fulfil.
+    awaiting_materials: bool = False
 
 
 class OrderStatusUpdate(BaseModel):
@@ -280,7 +296,7 @@ class VoidPreviewOut(BaseModel):
     products: list[VoidProductOut]
     materials: list[VoidMaterialOut]
     customer_total: Rial
-    profit: Rial
+    profit: Rial | None
     transaction_fee: Rial
     pending_settlement: int
     order_day: str
@@ -474,3 +490,130 @@ class OrderEditPreviewOut(BaseModel):
     lines: list[OrderEditLineOut]
     stock: list[OrderEditStockOut]
     blockers: list[OrderEditBlockerOut]
+
+
+# --------------------------------------------------------------- orders waiting for materials (section 25)
+
+
+class StockCheckItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: int
+    quantity: WholeQuantity
+
+
+class StockCheckIn(BaseModel):
+    """The lines of a sale form and its kit, checked against the stock without writing anything."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    channel: str
+    items: list[StockCheckItem] = Field(min_length=1)
+    # "default" = the channel's default kit; null = no packaging; int = that kit (as POST /orders).
+    packaging_kit_id: int | Literal["default"] | None = "default"
+
+
+class StockShortageOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_type: Literal["PRODUCT", "MATERIAL"]
+    item_id: int
+    item_name: str
+    unit: str
+    needed: float
+    available: float
+    missing: float
+    # where the need comes from: LINE (a finished product), RECIPE (a made-to-order line) or KIT (packaging)
+    sources: list[Literal["LINE", "RECIPE", "KIT"]]
+    # what the orders already waiting need of this item (it is spoken for)
+    waiting_demand: float
+
+
+class StockNoCostOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: int
+    product_name: str
+
+
+class StockCheckOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # 1 = something is short: the sale may be recorded as waiting for materials
+    short: int
+    shortages: list[StockShortageOut]
+    no_cost: list[StockNoCostOut]
+
+
+class FulfilIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # 1..200 distinct orders that wait for materials
+    order_ids: list[StrictInt] = Field(min_length=1, max_length=200)
+    # The booking day: omitted = now; a past day = 23:59:59 local of it; never in the future.
+    fulfil_date: DateStr | None = None
+
+
+class FulfilLineOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: int
+    name: str
+    quantity: int
+    from_stock: int
+    to_make: int
+    unit_cost_at_time: Rial
+
+
+class FulfilMaterialOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    material_id: int
+    name: str
+    unit: str
+    quantity: float
+    unit_cost: Rial | None
+    reason: Literal["PRODUCTION_CONSUMPTION", "PACKAGING"]
+
+
+class FulfilOrderPreviewOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: int
+    invoice_number: str | None
+    lines: list[FulfilLineOut]
+    materials: list[FulfilMaterialOut]
+    cogs: Rial
+    packaging_cost: Rial
+    postage_cost: Rial
+    transaction_fee: Rial
+    customer_total: Rial
+    profit: Rial | None
+
+
+class FulfilPreviewOut(BaseModel):
+    """What «ساخت و ارسال» would do; `blockers` ({code, details}) is empty when it may be done, and then `orders` holds
+    each order's figures (oldest first)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fulfil_date: str | None
+    orders: list[FulfilOrderPreviewOut]
+    blockers: list[dict]
+
+
+class FulfilRowOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    invoice_number: str | None
+    status: str
+    order_date: str
+    ordered_at: str | None
+
+
+class FulfilOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    orders: list[FulfilRowOut]

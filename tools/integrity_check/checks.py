@@ -533,7 +533,11 @@ def check_voided_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
         if order["settlement_id"] is not None:
             result.fails.append(Row("orders", order["id"], "settlement_id", order["settlement_id"], None,
                                     note="a voided order is in no settlement"))
-        if order["stock_committed"] != 1:
+        # A voided order that waited for materials (section 25) was never committed and has no movement at all.
+        waited = order["stock_committed"] == 0 and conn.execute(
+            "SELECT 1 FROM stock_movements WHERE reference_order_id = ?", (order["id"],)
+        ).fetchone() is None
+        if order["stock_committed"] != 1 and not waited:
             result.fails.append(Row("orders", order["id"], "stock_committed", order["stock_committed"], 1))
         net = defaultdict(Fraction)
         moved_abs = defaultdict(Fraction)
@@ -554,11 +558,13 @@ def check_voided_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
         replaced = order["replaces_order_id"]
         if replaced is not None and by_id.get(replaced, {}).get("status") != "VOIDED":
             result.fails.append(Row("orders", order["id"], "replaces_order_id", replaced, "a VOIDED order"))
-    eligible = [order for order in every_order if order["status"] in REVENUE_ELIGIBLE_STATUSES]
+    # Booked orders only: one that waits for materials (stock_committed 0, section 25) is in no figure yet.
+    eligible = [order for order in every_order
+                if order["status"] in REVENUE_ELIGIBLE_STATUSES and order["stock_committed"] == 1]
     pnl = get_profit_and_loss(conn)
     if pnl["order_count"] != len(eligible):
         result.fails.append(Row("profit_and_loss", "all time", "order_count", pnl["order_count"], len(eligible),
-                                pnl["order_count"] - len(eligible), "PENDING / PAID / COMPLETED orders"))
+                                pnl["order_count"] - len(eligible), "booked PENDING / PAID / COMPLETED orders"))
     revenue = sum(order["customer_total"] for order in eligible)
     if pnl["total_revenue"] != revenue:
         result.fails.append(_money_row("profit_and_loss", "all time", "total_revenue", pnl["total_revenue"], revenue,
@@ -824,6 +830,45 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
     return result
 
 
+def check_awaiting_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 25 (orders waiting for materials): an order with stock_committed 0 is DRAFT, PENDING, PAID, CANCELLED or
+    VOIDED (never COMPLETED, REFUNDED or a consignment sale), has no stock movement, and froze no packaging or postage;
+    a PENDING / PAID one (waiting) has `ordered_at` empty or equal to its order_date; and on every order `ordered_at`,
+    when set, is not after `order_date` (the booking moment never precedes the sale)."""
+    result = CheckResult("n", "Orders waiting for materials")
+    waiting = uncommitted = 0
+    for order in conn.execute(
+        "SELECT id, status, channel, stock_committed, packaging_cost, postage_cost, order_date, ordered_at FROM orders"
+    ).fetchall():
+        if order["ordered_at"] is not None and order["ordered_at"] > order["order_date"]:
+            result.fails.append(Row("orders", order["id"], "ordered_at", order["ordered_at"], f"<= {order['order_date']}",
+                                    note="a sale moment after its booking moment"))
+        if order["stock_committed"] == 1:
+            continue
+        uncommitted += 1
+        if order["status"] not in ("DRAFT", "PENDING", "PAID", "CANCELLED", "VOIDED") or order["channel"] == "CONSIGNMENT":
+            result.fails.append(Row("orders", order["id"], "stock_committed", 0, 1,
+                                    note=f"a {order['status']} order on channel {order['channel']} that took no stock"))
+            continue
+        moved = conn.execute(
+            "SELECT COUNT(*) FROM stock_movements WHERE reference_order_id = ?", (order["id"],)
+        ).fetchone()[0]
+        if moved:
+            result.fails.append(Row("stock_movements", f"order {order['id']}", "movements", moved, 0,
+                                    note="an order that took no stock has movements"))
+        for column in ("packaging_cost", "postage_cost"):
+            if order[column] != 0:
+                result.fails.append(_money_row("orders", order["id"], column, order[column], 0,
+                                               "an order that took no stock froze no cost"))
+        if order["status"] in ("PENDING", "PAID"):
+            waiting += 1
+            if order["ordered_at"] is not None and order["ordered_at"] != order["order_date"]:
+                result.fails.append(Row("orders", order["id"], "ordered_at", order["ordered_at"], order["order_date"],
+                                        note="a waiting order is booked at the moment of its sale"))
+    result.summary = f"{waiting} orders waiting for materials, {uncommitted} orders that took no stock"
+    return result
+
+
 def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
     """Section 24 (hand-overs and returns): per line, sold (units on active sale orders) + returned never exceed the
     quantity, and a cancelled hand-over has neither; an ACTIVE hand-over's SALE movements add up, per product, to
@@ -1062,6 +1107,7 @@ CHECKS = [
     Check("j", "Supplier payables", 16, check_supplier_payables, "supplier payments are per purchase invoice from migration 016"),
     Check("k", "Cancelled and corrected purchases", 16, check_cancelled_purchases, "purchase invoices exist from migration 016"),
     Check("l", "Order lots and edits", 14, check_order_lots, "frozen costs on order movements and VOIDED exist from migration 014"),    Check("m", "Consignments", 17, check_consignments, "consignments exist from migration 017"),
+    Check("n", "Orders waiting for materials", 18, check_awaiting_orders, "ordered_at exists from migration 018"),
 ]
 
 

@@ -1,6 +1,6 @@
 """Customer-facing Persian RTL A4 invoice for an order (rendered for any status; a VOIDED order is marked «باطل» with its replacement's number). Shows only what the customer pays: item prices, line discounts, shipping charge, total.
 Never postage, packaging, fees, unit cost or COGS. Amounts are integer Rial, converted for display only via `db/currency.py`.
-Pages: the footer band (the logo and the page number) is reserved on every page; the table header repeats on each page; the totals and the thank-you line are only on the last page; «صفحه ۱ از ۲» shows only with two or more pages. A short invoice is one page. `_plan_pages` decides the rows of each page before anything is drawn. Long product names wrap. The date is the local day, Jalali, in Persian digits («۷ آذر ۱۴۰۵»)."""
+Pages: the footer band (the logo and the page number) is reserved on every page; the table header repeats on each page; the totals and the thank-you line are only on the last page; «صفحه ۱ از ۲» shows only with two or more pages. A short invoice is one page. `_plan_pages` decides the rows of each page before anything is drawn. Long product names wrap. The date is the local day, Jalali, in Persian digits («۷ آذر ۱۴۰۵»); an order that waited for materials also shows the day it was made («تاریخ ثبت سفارش») when that differs."""
 
 import sqlite3
 from pathlib import Path
@@ -434,7 +434,13 @@ def generate_invoice_pdf(
 
     order_day = jalali_date_text(local_day(order["order_date"], conn))
     _draw_persian_right(c, right, y, f"تاریخ: {order_day}")
-    y -= LINE_HEIGHT * 1.5
+    y -= LINE_HEIGHT
+    # An order that waited for materials (accounting-rules section 25) was made on an earlier day than it is booked.
+    sale_day = local_day(order["ordered_at"], conn) if order.get("ordered_at") else None
+    if sale_day is not None and sale_day != local_day(order["order_date"], conn):
+        _draw_persian_right(c, right, y, f"تاریخ ثبت سفارش: {jalali_date_text(sale_day)}")
+        y -= LINE_HEIGHT
+    y -= LINE_HEIGHT * 0.5
 
     customer_name = order["customer_name"]
     if customer_name:

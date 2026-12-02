@@ -3,7 +3,8 @@ Payment side: method (explicit, or channel default via `USE_CHANNEL_DEFAULT`); a
 `bulk_update_order_status` moves many PAID orders to COMPLETED in one audited operation by calling `update_order_status` per order; all or nothing (ORDER_BULK_NOT_ELIGIBLE).
 `shipping_charge`/`postage_cost` None = channel default, 0 = real zero.
 `paid_date` freezes `expected_settlement_date` and `paid_jalali_year/month`; `set_paid_date`; closed-month guard; filters `payment_method_id`, `settlement_state`.
-The commit freezes each SALE / PACKAGING / PRODUCTION_CONSUMPTION movement's `unit_cost_at_time` (the item's unit cost at that moment), so a void can return the stock at it (section 20)."""
+The commit freezes each SALE / PACKAGING / PRODUCTION_CONSUMPTION movement's `unit_cost_at_time` (the item's unit cost at that moment), so a void can return the stock at it (section 20).
+`record_order(awaiting_materials=True)` records a PENDING / PAID sale that is short of stock as waiting (`stock_committed` 0, nothing taken, in no report); `db/awaiting.py` fulfils it (section 25). `ordered_at` (migration 018) is the moment of the sale; `order_date` is the booking moment."""
 
 import sqlite3
 from datetime import date
@@ -110,6 +111,17 @@ def compute_order_profit(order: sqlite3.Row, items: list[sqlite3.Row]) -> int:
         - order["postage_cost"]
         - order["transaction_fee"]
     )
+
+
+def refuse_awaiting_order(order, action: str) -> None:
+    """An order that waits for materials (PENDING / PAID, stock_committed 0) cannot be completed, refunded or corrected:
+    nothing has been sent (409 ORDER_AWAITING_MATERIALS, `action` names the refused action)."""
+    if order["status"] in ("PENDING", "PAID") and not order["stock_committed"]:
+        raise ConflictError(
+            f"Order #{order['id']} is waiting for materials; it takes no '{action}' until it is fulfilled.",
+            code=ErrorCode.ORDER_AWAITING_MATERIALS,
+            details={"order_id": order["id"], "action": action},
+        )
 
 
 def refuse_consignment_order(order, action: str) -> None:
@@ -360,6 +372,7 @@ def record_order(
     payment_method_id=USE_CHANNEL_DEFAULT,
     payment_reference: str | None = None,
     paid_date: str | None = None,
+    awaiting_materials: bool = False,
 ) -> int:
     """A payment method is required (explicit, or the channel default): no method is
     PAYMENT_METHOD_REQUIRED, for every status. transaction_fee None means computed from
@@ -367,9 +380,21 @@ def record_order(
     created PAID/COMPLETED and defaults to the local day of order_date.
     order_date may be in the past (a backdated sale, accounting-rules section 7;
     a bare past day is stored at 23:59:59 local, `timeutil.normalize_sale_date`)
-    but its local day may not be after today (DATE_IN_FUTURE, field order_date)."""
+    but its local day may not be after today (DATE_IN_FUTURE, field order_date).
+    awaiting_materials: record the sale as waiting for materials (section 25): only PENDING / PAID, no postage override,
+    and only when something is really short (409 ORDER_NOT_SHORT otherwise); it takes no stock, freezes no cost and is
+    in no report until `awaiting.fulfil_orders` books it."""
     _validate_channel(channel)
     _validate_creation_status(status)
+    if awaiting_materials:
+        if status not in ("PENDING", "PAID"):
+            raise ValidationError(
+                f"An order waiting for materials is PENDING or PAID, not {status}", field="status"
+            )
+        if postage_cost is not None:
+            raise ValidationError(
+                "The postage of an order waiting for materials is taken when it is fulfilled", field="postage_cost"
+            )
     if shipping_charge is not None:
         _validate_non_negative(shipping_charge, "shipping_charge")
     if postage_cost is not None:
@@ -497,6 +522,20 @@ def record_order(
         if paid_fields:
             _check_month_open(conn, method, paid_day)
 
+        if awaiting_materials:
+            from db import awaiting  # db.awaiting imports this module
+
+            needed = {}
+            for item in validated_items:
+                needed[item["product_id"]] = needed.get(item["product_id"], 0) + item["quantity"]
+            if not awaiting.find_shortages(
+                conn, [{"product_id": p, "quantity": q} for p, q in needed.items()], resolved_kit_id
+            )["short"]:
+                raise ConflictError(
+                    "Every product and material this order needs is in stock; record it as a normal sale.",
+                    code=ErrorCode.ORDER_NOT_SHORT,
+                )
+
         customer_total = shipping_charge + sum(
             _line_revenue(item["list_price"], item["discount_amount"])
             for item in validated_items
@@ -519,11 +558,16 @@ def record_order(
         ]
         insert_columns.extend(paid_fields)
         insert_values.extend(paid_fields.values())
+        placeholder_list = ["?"] * len(insert_values)
+        # ordered_at = the sale moment = order_date, written together (one statement: the same `now`).
+        insert_columns.extend(["order_date", "ordered_at"])
         if order_date is not None:
-            insert_columns.append("order_date")
-            insert_values.append(order_date)
+            insert_values.extend([order_date, order_date])
+            placeholder_list.extend(["?", "?"])
+        else:
+            placeholder_list.extend(["datetime('now')", "datetime('now')"])
 
-        placeholders = ", ".join("?" for _ in insert_values)
+        placeholders = ", ".join(placeholder_list)
         cursor = conn.execute(
             f"INSERT INTO orders ({', '.join(insert_columns)}) VALUES ({placeholders})",
             insert_values,
@@ -550,7 +594,7 @@ def record_order(
                 ),
             )
 
-        if status != "DRAFT":
+        if status != "DRAFT" and not awaiting_materials:
             _commit_order(conn, order_id, postage_cost_override=postage_cost)
 
     return order_id
@@ -608,6 +652,8 @@ def get_order(conn: sqlite3.Connection, order_id: int) -> dict:
     items = _fetch_order_items(conn, order_id)
     order_dict = dict(order)
     order_dict.update(_correction_links(conn, order))
+    order_dict["awaiting_materials"] = int(_is_awaiting(order))
+    order_dict["sale_moment"] = order_dict.get("ordered_at") or order_dict["order_date"]
     order_dict["consignment_payment"] = None
     if order["channel"] == CONSIGNMENT_CHANNEL:
         paid = conn.execute(
@@ -618,8 +664,18 @@ def get_order(conn: sqlite3.Connection, order_id: int) -> dict:
         "order": order_dict,
         "items": [{**item, "list_unit_price": list_unit_price(item)} for item in map(dict, items)],
         "customer_total": compute_order_revenue(order, items),
-        "profit": compute_order_profit(order, items),
+        # A waiting order has no frozen costs yet: no profit until it is fulfilled (section 25).
+        "profit": None if _no_frozen_costs(order) else compute_order_profit(order, items),
     }
+
+
+def _no_frozen_costs(order) -> bool:
+    """Waiting for materials, or voided while waiting: no cost was ever frozen, so there is no profit to show."""
+    return order["status"] in ("PENDING", "PAID", "VOIDED") and not order["stock_committed"]
+
+
+def _is_awaiting(order) -> bool:
+    return order["status"] in ("PENDING", "PAID") and not order["stock_committed"]
 
 
 def list_orders(
@@ -631,8 +687,10 @@ def list_orders(
     payment_method_id: int | None = None,
     settlement_state: str | None = None,
     include_voided: bool = False,
+    awaiting: bool | None = None,
 ) -> list[dict]:
-    """settlement_state 'pending': paid, has a method, not yet settled;
+    """awaiting True: only orders waiting for materials; False: none of them (section 25).
+    settlement_state 'pending': paid, has a method, not yet settled;
     'settled': in a settlement. VOIDED orders are left out unless include_voided
     (or status='VOIDED') asks for them (accounting-rules section 20)."""
     if channel is not None and channel != CONSIGNMENT_CHANNEL:  # the list also filters consignment sales (section 24)
@@ -664,6 +722,7 @@ def list_orders(
                 + orders.shipping_charge AS customer_total,
             CASE
                 WHEN orders.status IN ('DRAFT', 'CANCELLED', 'VOIDED') THEN NULL
+                WHEN orders.status IN ('PENDING', 'PAID') AND orders.stock_committed = 0 THEN NULL
                 ELSE
                     COALESCE(SUM(order_items.list_price - order_items.discount_amount), 0)
                     + orders.shipping_charge
@@ -692,6 +751,9 @@ def list_orders(
     elif settlement_state == "settled":
         query += " AND orders.settlement_id IS NOT NULL"
 
+    if awaiting is not None:
+        waiting = "(orders.status IN ('PENDING', 'PAID') AND orders.stock_committed = 0)"
+        query += f" AND {waiting}" if awaiting else f" AND NOT {waiting}"
     if channel is not None:
         query += " AND orders.channel = ?"
         params.append(channel)
@@ -719,6 +781,8 @@ def list_orders(
         order = dict(row)
         paid = order.pop("consignment_paid")
         order["consignment_payment"] = None
+        order["awaiting_materials"] = int(_is_awaiting(order))
+        order["sale_moment"] = order.get("ordered_at") or order["order_date"]
         if order["channel"] == CONSIGNMENT_CHANNEL:
             order["consignment_payment"] = _consignment_payment(order["customer_total"], paid)
         orders.append(order)
@@ -741,7 +805,7 @@ def get_revenue_summary(
     query = f"""
         SELECT orders.*
         FROM orders
-        WHERE orders.status IN ({status_placeholders})
+        WHERE orders.status IN ({status_placeholders}) AND orders.stock_committed = 1
     """
     params: list = list(REVENUE_ELIGIBLE_STATUSES)
 
@@ -794,6 +858,8 @@ def update_order_status(
         )
     if new_status == VOIDED:
         raise ConflictError("Use void_order (db/order_voids.py) to void an order entered by mistake.")
+    if new_status == "COMPLETED":
+        refuse_awaiting_order(order, "status")
 
     current_status = order["status"]
     allowed_targets = _ALLOWED_TRANSITIONS.get(current_status, set())
@@ -862,16 +928,21 @@ def bulk_update_order_status(
         orders = []
         for order_id in order_ids:
             row = conn.execute(
-                "SELECT id, invoice_number, status, channel FROM orders WHERE id = ?", (order_id,)
+                "SELECT id, invoice_number, status, channel, stock_committed FROM orders WHERE id = ?", (order_id,)
             ).fetchone()
             if row is None:
                 raise NotFoundError(f"Order with id {order_id} does not exist")
             refuse_consignment_order(row, "bulk_status")
             orders.append(row)
         ineligible = [
-            {"order_id": row["id"], "invoice_number": row["invoice_number"], "status": row["status"]}
+            {
+                "order_id": row["id"],
+                "invoice_number": row["invoice_number"],
+                "status": row["status"],
+                "awaiting_materials": int(_is_awaiting(row)),
+            }
             for row in orders
-            if row["status"] != from_status
+            if row["status"] != from_status or _is_awaiting(row)
         ]
         if ineligible:
             raise ConflictError(

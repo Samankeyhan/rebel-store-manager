@@ -14,7 +14,15 @@ from db.costing import exact_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.names import stored_form
 from db.order_lots import cost_after_return, open_movements, sale_point
-from db.orders import VOIDED, _fetch_order_items, get_order, record_order, refuse_consignment_order, replaced_by_order_id
+from db.orders import (
+    VOIDED,
+    _fetch_order_items,
+    get_order,
+    record_order,
+    refuse_awaiting_order,
+    refuse_consignment_order,
+    replaced_by_order_id,
+)
 from db.payment_methods import PAID_STATUSES
 from db.period_lock import refuse_closed_day
 from db.stocktake import stocktake_after
@@ -58,7 +66,8 @@ def _refuse_status(conn: sqlite3.Connection, order: sqlite3.Row) -> None:
             code=ErrorCode.ORDER_HAS_RETURN,
             details={"order_id": order["id"], "status": status},
         )
-    if status not in VOIDABLE_STATUSES or not order["stock_committed"]:
+    # A PENDING / PAID order with stock_committed 0 waits for materials (section 25): nothing to give back, voidable.
+    if status not in VOIDABLE_STATUSES:
         raise ConflictError(
             f"Order #{order['id']} is {status} and committed nothing; cancel it instead.",
             code=ErrorCode.ORDER_NOT_COMMITTED,
@@ -133,7 +142,8 @@ def _checks(conn: sqlite3.Connection, order: sqlite3.Row, movements: list[sqlite
         lambda: _refuse_status(conn, order),
         lambda: _refuse_settled(order),
         lambda: _refuse_consignment_payments(conn, order),
-        lambda: refuse_closed_day(conn, local_day(order["order_date"], conn)),
+        # a waiting order is in no figure, so no closed day protects it
+        lambda: refuse_closed_day(conn, local_day(order["order_date"], conn)) if order["stock_committed"] else None,
         lambda: _refuse_stocktake_after(conn, order, movements),
     )
 
@@ -327,6 +337,7 @@ def correct_order(conn: sqlite3.Connection, order_id: int, reason: str, channel:
         )
     clean_reason(reason)
     refuse_consignment_order(_order_row(conn, order_id), "correct")
+    refuse_awaiting_order(_order_row(conn, order_id), "correct")
     with transaction(conn):
         void_order(conn, order_id, reason)
         new_id = record_order(conn, channel, items, **order)

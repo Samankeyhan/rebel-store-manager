@@ -23,8 +23,9 @@ REFUND_INCLUDED_STATUSES = REVENUE_ELIGIBLE_STATUSES + ("REFUNDED",)
 
 
 def _revenue_eligible_status_clause() -> tuple[str, list[str]]:
+    # Booked orders only: an order waiting for materials (stock_committed = 0, section 25) is in no figure yet.
     placeholders = ", ".join("?" for _ in REVENUE_ELIGIBLE_STATUSES)
-    return f"orders.status IN ({placeholders})", list(REVENUE_ELIGIBLE_STATUSES)
+    return f"orders.status IN ({placeholders}) AND orders.stock_committed = 1", list(REVENUE_ELIGIBLE_STATUSES)
 
 
 def _append_order_date_filters(
@@ -81,7 +82,7 @@ def _eligible_order_aggregates(
                 AS cogs
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
-        WHERE orders.status IN ({status_placeholders})
+        WHERE orders.status IN ({status_placeholders}) AND orders.stock_committed = 1
         {date_clause}
         """,
         list(REVENUE_ELIGIBLE_STATUSES) + date_params,
@@ -96,7 +97,7 @@ def _eligible_order_aggregates(
             COALESCE(SUM(transaction_fee), 0) AS transaction_fees,
             COUNT(*) AS order_count
         FROM orders
-        WHERE status IN ({status_placeholders})
+        WHERE status IN ({status_placeholders}) AND stock_committed = 1
         {date_clause}
         """,
         list(REVENUE_ELIGIBLE_STATUSES) + date_params,
@@ -139,7 +140,7 @@ def _postage_committed_on_shipped_orders(
         f"""
         SELECT COALESCE(SUM(postage_cost), 0) AS total
         FROM orders
-        WHERE status IN ({status_placeholders})
+        WHERE status IN ({status_placeholders}) AND stock_committed = 1
         {date_clause}
         """,
         list(REFUND_INCLUDED_STATUSES) + date_params,
@@ -207,7 +208,7 @@ def _refund_losses(
         f"""
         SELECT COALESCE(SUM(transaction_fee), 0) AS total
         FROM orders
-        WHERE status = 'CANCELLED' AND stock_committed = 1
+        WHERE status = 'CANCELLED' AND (stock_committed = 1 OR paid_date IS NOT NULL)
         {date_clause}
         """,
         date_params,
@@ -755,7 +756,7 @@ def get_payment_method_report(
                COALESCE(SUM({_ORDER_CUSTOMER_TOTAL_SQL}), 0) AS customer_total,
                COALESCE(SUM(orders.transaction_fee), 0) AS transaction_fees
         FROM orders
-        WHERE orders.status IN ({eligible_placeholders})
+        WHERE orders.status IN ({eligible_placeholders}) AND orders.stock_committed = 1
         {order_clause}
         GROUP BY orders.payment_method_id
         """,
@@ -769,7 +770,7 @@ def get_payment_method_report(
                COALESCE(SUM(orders.transaction_fee), 0) AS fees_lost_on_returns
         FROM orders
         WHERE (orders.status = 'REFUNDED'
-               OR (orders.status = 'CANCELLED' AND orders.stock_committed = 1))
+               OR (orders.status = 'CANCELLED' AND (orders.stock_committed = 1 OR orders.paid_date IS NOT NULL)))
         {order_clause}
         GROUP BY orders.payment_method_id
         """,

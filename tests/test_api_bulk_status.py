@@ -62,7 +62,8 @@ def test_one_order_that_is_not_paid_is_a_409_for_the_whole_call(client, product)
                                                             "status": "COMPLETED"}), 409)
     assert error["code"] == "ORDER_BULK_NOT_ELIGIBLE"
     assert error["details"] == {"ineligible": [
-        {"order_id": pending["id"], "invoice_number": pending["invoice_number"], "status": "PENDING"}]}
+        {"order_id": pending["id"], "invoice_number": pending["invoice_number"], "status": "PENDING",
+         "awaiting_materials": 0}]}
     assert client.get(f"/orders/{paid['id']}").json()["order"]["status"] == "PAID"
     assert client.get(f"/orders/{pending['id']}").json()["order"]["status"] == "PENDING"
 

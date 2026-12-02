@@ -9,8 +9,14 @@ from db.costing import blend_unit_cost, exact_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.order_lots import open_movements, summarize_returns
 from db.order_voids import refuse_stocktake_after
-from db.orders import _fetch_order_items, refuse_consignment_order, replaced_by_order_id as _replaced_by
+from db.orders import (
+    _fetch_order_items,
+    refuse_awaiting_order,
+    refuse_consignment_order,
+    replaced_by_order_id as _replaced_by,
+)
 from db.products import get_product
+from db.timeutil import now_utc
 
 RETURN_STATUSES = ("CANCELLED", "REFUNDED")
 
@@ -61,6 +67,8 @@ def _refuse_status(conn: sqlite3.Connection, order: sqlite3.Row, new_status: str
             code=ErrorCode.ORDER_RETURN_NOT_ALLOWED,
             details=refused,
         )
+    if new_status == "REFUNDED":
+        refuse_awaiting_order(order, "refund")  # nothing was sent; cancel it instead
 
 
 def plan_return(conn: sqlite3.Connection, order_id: int, new_status: str) -> dict:
@@ -285,7 +293,15 @@ def process_return(
                         ),
                     )
 
-        conn.execute(
-            "UPDATE orders SET status = ? WHERE id = ?",
-            (new_status, order_id),
-        )
+        if new_status == "CANCELLED" and not order["stock_committed"] and order["paid_date"] is not None:
+            # A paid order that waited for materials: its gateway fee is a loss on the cancel day (section 25), so the
+            # order is booked at the cancel moment; ordered_at keeps the sale moment.
+            conn.execute(
+                "UPDATE orders SET status = ?, order_date = ?, ordered_at = COALESCE(ordered_at, order_date) WHERE id = ?",
+                (new_status, now_utc(), order_id),
+            )
+        else:
+            conn.execute(
+                "UPDATE orders SET status = ? WHERE id = ?",
+                (new_status, order_id),
+            )

@@ -1151,11 +1151,12 @@ def record_consignment_sale(
         ctx = _validate_sale(conn, consignee_id, lines, sale_date, None)
         order_id = conn.execute(
             """
-            INSERT INTO orders (invoice_number, order_date, status, channel, customer_name, notes, stock_committed, consignee_id)
-            VALUES (?, ?, 'PENDING', ?, ?, ?, 1, ?)
+            INSERT INTO orders (invoice_number, order_date, ordered_at, status, channel, customer_name, notes, stock_committed,
+                                consignee_id)
+            VALUES (?, ?, ?, 'PENDING', ?, ?, ?, 1, ?)
             """,
-            (f"INV-{next_counter(conn, 'INV'):06d}", ctx["moment"], CONSIGNMENT_CHANNEL, ctx["consignee"]["name"], note_text,
-             consignee_id),
+            (f"INV-{next_counter(conn, 'INV'):06d}", ctx["moment"], ctx["moment"], CONSIGNMENT_CHANNEL,
+             ctx["consignee"]["name"], note_text, consignee_id),
         ).lastrowid
         for line in ctx["lines"]:
             conn.execute(
