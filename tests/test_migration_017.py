@@ -89,7 +89,7 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
     init_db(db_at_016)  # applies 017
     after = _snapshot(db_at_016)
 
-    assert _without(after["orders"], "consignee_id") == before["orders"]
+    assert _without(after["orders"], "consignee_id", "ordered_at") == before["orders"]
     assert all(row["consignee_id"] is None for row in after["orders"])
     assert _without(after["order_items"], "consignment_line_id") == before["order_items"]
     assert _without(after["stock_movements"], "reference_consignment_id") == before["stock_movements"]
@@ -104,7 +104,7 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
 
     conn = get_connection(db_at_016)
     try:
-        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "017_consignment.sql"
+        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "018_awaiting_materials.sql"
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert stale_audit_tables(conn) == []

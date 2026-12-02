@@ -142,7 +142,7 @@ def test_every_integrity_check_passes_after_the_conversion(test_db, shop):
     convert_order_to_consignment(test_db, INVOICE, shop["consignee"])
     results = run(test_db)
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m")}, [
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")}, [
         r.render() for r in sum((x.fails for x in results.values()), [])]
 
 

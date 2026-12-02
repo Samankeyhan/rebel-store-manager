@@ -436,7 +436,7 @@ def test_every_report_agrees_with_consignment_sales_present(test_db, consignee, 
 
     results = run(test_db)
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m")}, [
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")}, [
         r.render() for r in sum((x.fails for x in results.values()), [])]
 
 

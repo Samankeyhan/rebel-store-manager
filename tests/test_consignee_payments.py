@@ -278,4 +278,4 @@ def test_a_voided_sale_leaves_the_summary_and_the_integrity_check_passes_with_pa
     assert results["m"].status == "PASS", [r.render() for r in results["m"].fails]
     assert results["m"].summary.endswith("2 sales, 1 payments")
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m")}
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")}
