@@ -21,9 +21,15 @@ from api.schemas.orders import (
     OrderReturn,
     OrderStatusUpdate,
     OrderVoid,
+    FulfilIn,
+    FulfilOut,
+    FulfilPreviewOut,
     ReturnPreviewOut,
+    StockCheckIn,
+    StockCheckOut,
     VoidPreviewOut,
 )
+from db.awaiting import fulfil_orders, plan_fulfil, stock_check
 from db.orders import (
     USE_CHANNEL_DEFAULT,
     bulk_update_order_status,
@@ -50,11 +56,13 @@ def read_orders(
     payment_method_id: int | None = None,
     settlement_state: str | None = None,
     include_voided: bool = False,
+    awaiting: bool | None = None,
     conn: sqlite3.Connection = Depends(get_db),
 ) -> list[OrderListItemOut]:
     """settlement_state: "pending" (paid, has a payment method, not yet
     settled) or "settled" (in a settlement); anything else is a 422.
-    VOIDED orders are left out unless include_voided=true or status=VOIDED."""
+    VOIDED orders are left out unless include_voided=true or status=VOIDED.
+    awaiting=true: only orders waiting for materials; awaiting=false: none of them (section 25)."""
     orders = list_orders(
         conn,
         channel=channel,
@@ -64,8 +72,38 @@ def read_orders(
         payment_method_id=payment_method_id,
         settlement_state=settlement_state,
         include_voided=include_voided,
+        awaiting=awaiting,
     )
     return [OrderListItemOut.model_validate(o) for o in orders]
+
+
+@router.post("/orders/stock-check", response_model=StockCheckOut)
+def check_order_stock(body: StockCheckIn, conn: sqlite3.Connection = Depends(get_db)) -> StockCheckOut:
+    """Read-only: the lines and kit of a sale form against the stock. `short` false = a normal sale commits; true lists
+    every product and material that is short (`missing`), and the sale may be recorded as waiting for materials
+    (POST /orders with awaiting_materials). Writes nothing."""
+    result = stock_check(
+        conn,
+        body.channel,
+        [item.model_dump() for item in body.items],
+        USE_CHANNEL_DEFAULT if body.packaging_kit_id == "default" else body.packaging_kit_id,
+    )
+    return StockCheckOut.model_validate({**result, "short": int(result["short"])})
+
+
+@router.post("/orders/fulfil-preview", response_model=FulfilPreviewOut)
+def preview_fulfil(body: FulfilIn, conn: sqlite3.Connection = Depends(get_db)) -> FulfilPreviewOut:
+    """What «ساخت و ارسال» would do to these waiting orders (oldest first) and every refusal (`blockers`). The figures
+    are the real commit's, rolled back: nothing is written."""
+    return FulfilPreviewOut.model_validate(plan_fulfil(conn, body.order_ids, body.fulfil_date))
+
+
+@router.post("/orders/fulfil", response_model=FulfilOut)
+def fulfil(body: FulfilIn, conn: sqlite3.Connection = Depends(get_db)) -> FulfilOut:
+    """«ساخت و ارسال»: take the stock of the waiting orders as a normal sale does (today's costs) and book them at the
+    fulfilment moment. All or nothing, one audit operation."""
+    rows = fulfil_orders(conn, body.order_ids, body.fulfil_date)
+    return FulfilOut(count=len(rows), orders=rows)
 
 
 @router.get("/orders/{order_id}", response_model=OrderDetailOut)
@@ -130,6 +168,7 @@ def _record_args(body: OrderCreate) -> dict:
         "payment_method_id": USE_CHANNEL_DEFAULT if body.payment_method_id == "default" else body.payment_method_id,
         "payment_reference": body.payment_reference,
         "paid_date": body.paid_date,
+        "awaiting_materials": body.awaiting_materials,
     }
 
 
