@@ -118,9 +118,10 @@ export function AwaitingPage() {
 
 function Summary({ data, timeZone }: { data: AwaitingList; timeZone: string }) {
   const { summary } = data
+  const count = summary.count
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <Tile label={A.summaryCount} value={formatNumber(summary.count)} />
+      <Tile label={A.summaryCount} value={formatNumber(count)} />
       <Tile
         label={A.summaryOldest}
         value={summary.oldest_order_date ? formatJalaliDateTime(summary.oldest_order_date, timeZone) : "—"}

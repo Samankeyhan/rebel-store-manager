@@ -51,13 +51,14 @@ export function AwaitingCard({
 
   const { summary, orders } = awaiting.data
   const oldest = orders[0]
+  const count = summary.count
   const canSend = orders.filter((o) => o.fifo_fulfillable === 1).length
   return (
     <DashCard id={id} title={A.pageTitle} caption={A.cardNote} aside={mobile ? undefined : link}>
       <dl className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-3 md:px-5">
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-text-3">{A.summaryCount}</dt>
-          <dd className="text-[17px] font-bold tabular-nums">{formatNumber(summary.count)}</dd>
+          <dd className="text-[17px] font-bold tabular-nums">{formatNumber(count)}</dd>
           <dd className="text-xs text-text-3">{A.cardCanSend(canSend)}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
