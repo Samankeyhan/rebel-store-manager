@@ -278,7 +278,7 @@ export function SuccessView({
   )
 }
 
-export function Toast({ invoice, onClose }: { invoice: string; onClose: () => void }) {
+export function Toast({ invoice, onClose, body }: { invoice: string; onClose: () => void; body?: string }) {
   React.useEffect(() => {
     const t = window.setTimeout(onClose, 4000)
     return () => window.clearTimeout(t)
@@ -292,7 +292,7 @@ export function Toast({ invoice, onClose }: { invoice: string; onClose: () => vo
       <CircleCheck className="mt-0.5 size-5 shrink-0 text-profit" aria-hidden />
       <div className="min-w-0 grow">
         <div className="text-[13.5px] font-bold">{T.toastTitle(invoice)}</div>
-        <div className="text-[12.5px] text-text-3">{T.toastBody}</div>
+        <div className="text-[12.5px] text-text-3">{body ?? T.toastBody}</div>
       </div>
       <Btn variant="ghost" size="sm" className="w-8 px-0" aria-label={T.close} onClick={onClose}>
         <X className="size-4" />

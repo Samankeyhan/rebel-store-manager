@@ -60,6 +60,7 @@ export function ShortagePanel({
         <p className="text-xs text-text-2">{T.shortPostage}</p>
         {status === "COMPLETED" && <p className="text-xs text-text-2">{T.shortCompleted}</p>}
         {!canWait && <p className="text-xs text-text-2">{T.shortDraft}</p>}
+        {canWait && disabled && !saving && <p className="text-xs text-warn">{T.shortFormIncomplete}</p>}
         <Btn variant="primary" className="w-full sm:w-fit" disabled={!canWait || disabled || saving} onClick={onRecord}>
           {saving ? T.shortSaving : T.shortAction}
         </Btn>

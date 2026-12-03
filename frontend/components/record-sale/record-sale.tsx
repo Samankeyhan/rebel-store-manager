@@ -441,7 +441,9 @@ function SaleForm({
     ) : null
 
   const closeToast = React.useCallback(() => setToast(null), [])
-  const toastNode = toast ? <Toast invoice={toast} onClose={closeToast} /> : null
+  const toastNode = toast ? (
+    <Toast invoice={toast} onClose={closeToast} body={state.result?.order.awaiting_materials === 1 ? T.toastBodyWaiting : undefined} />
+  ) : null
 
   if (state.result) {
     return (
