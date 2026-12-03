@@ -46,6 +46,8 @@ import {
 import { CorrectionBanner, HeaderCard, InternalCard, ItemsCard, SensitiveActions, type Actions } from "./sections"
 import { useCurrency } from "@/lib/use-currency"
 import { ConsignmentOrderView } from "@/components/consignment/order-view"
+import { AwaitingBanner } from "@/components/awaiting/order-banner"
+import { A as AwaitingCopy } from "@/components/awaiting/copy"
 
 
 type Load =
@@ -311,6 +313,19 @@ export function OrderDetail() {
       setDialog({ kind: "void" })
     },
   }
+  const awaitingBanner =
+    d.order.awaiting_materials === 1 ? (
+      <AwaitingBanner
+        detail={d}
+        timeZone={timeZone}
+        today={today()}
+        mobile={mobile}
+        onFulfilled={(result) => {
+          setToast(AwaitingCopy.doneToast(result.count))
+          setAttempt((a) => a + 1)
+        }}
+      />
+    ) : null
   const pick = {
     value: pickedDay,
     today: today(),
@@ -409,6 +424,7 @@ export function OrderDetail() {
       <div className="flex flex-col gap-3.5 pb-24">
         {bannerNode}
         <CorrectionBanner detail={d} timeZone={timeZone} />
+        {awaitingBanner}
         <HeaderCard detail={d} catalog={catalog} timeZone={timeZone} actions={actions} mobile />
         <ItemsCard detail={d} catalog={catalog} mobile />
         <InternalCard detail={d} catalog={catalog} mobile actions={actions} />
@@ -422,6 +438,7 @@ export function OrderDetail() {
     <div className="flex flex-col gap-5">
       {bannerNode}
       <CorrectionBanner detail={d} timeZone={timeZone} />
+      {awaitingBanner}
       <HeaderCard detail={d} catalog={catalog} timeZone={timeZone} actions={actions} mobile={false} />
       <div className="flex flex-col items-stretch gap-6 xl:flex-row xl:items-start">
         <div className="flex min-w-0 grow flex-col gap-5">

@@ -161,6 +161,7 @@ export const D = {
   crumbParent: "سفارش‌ها",
   customer: "مشتری: ",
   registered: (when: string) => `ثبت: ${when}`,
+  madeOn: (when: string) => `زمان فروش: ${when}`, // NEW: the sale moment of an order that waited for materials
   packaging: (name: string) => `بسته‌بندی: ${name}`,
   noPackaging: "بدون بسته‌بندی", // NEW (design only drew an order with a kit)
   unknownKit: "کیت بسته‌بندی", // NEW (kit no longer in the active catalog)
@@ -323,6 +324,12 @@ export const D = {
     `${names}؛ این سفارش پیش از ثبت بهای زمان فروش روی موجودی ثبت شده، پس بهای این اقلام تغییر نمی‌کند.`, // NEW
   voidReportsBody: (month: string, total: number, profit: number) =>
     `از فروش و سود ${month} حذف می‌شود: مبلغ ${formatMoney(total)}، سود ${formatMoney(profit)}.`, // NEW
+  cancelSubtitleAwaiting: (status: string) => `سفارش «${status}» و در انتظار متریال است؛ چیزی از موجودی کم نشده بود.`, // NEW
+  effAwaitingStockLead: "موجودی:", // NEW
+  effAwaitingStockBody: "چیزی به موجودی برنمی‌گردد، چون هنوز کم نشده بود.", // NEW
+  effAwaitingFee: (fee: number) =>
+    `کارمزد ${formatMoney(fee)} زیان حساب می‌شود (در روز لغو)؛ درگاه پرداخت آن را برنمی‌گرداند.`, // NEW
+  effAwaitingReports: "این سفارش تا حالا در هیچ گزارشی حساب نشده؛ فقط کارمزد پرداخت‌شده در روز لغو، زیان ثبت می‌شود.", // NEW
   voidAwaitingReports: "این سفارش در انتظار متریال است و در هیچ گزارشی حساب نشده؛ با ابطال، گزارش‌ها تغییری نمی‌کنند.", // NEW
   awaitingProfitNote: "سود پس از «ساخت و ارسال» مشخص می‌شود؛ تا آن زمان بهای تمام‌شده ثبت نشده است.", // NEW
   voidFeeLead: "کارمزد زیان حساب نمی‌شود:", // NEW

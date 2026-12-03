@@ -88,9 +88,13 @@ export function HeaderCard({
   mobile: boolean
 }) {
   const { order } = detail
-  const forward = FORWARD[order.status] ?? []
+  const waiting = order.awaiting_materials === 1
+  // A waiting order cannot be completed (nothing has been sent): only PENDING -> PAID moves it (section 25).
+  const forward = waiting ? (order.status === "PENDING" ? ["PAID"] : []) : (FORWARD[order.status] ?? [])
   const kit = kitName(detail, catalog)
   const when = formatJalaliDateTime(order.order_date, timeZone)
+  // An order that waited was made on an earlier moment than it is booked: show both.
+  const madeOn = order.ordered_at && order.ordered_at !== order.order_date ? formatJalaliDateTime(order.ordered_at, timeZone) : null
   const print = (
     <a
       href={invoicePdfUrl(order.id)}
@@ -116,6 +120,7 @@ export function HeaderCard({
             <b className="text-foreground">{order.customer_name || "—"}</b>
           </span>
           <span className="tabular-nums">{D.registered(when)}</span>
+          {madeOn && <span className="tabular-nums">{D.madeOn(madeOn)}</span>}
         </div>
         <div className="flex items-baseline justify-between text-[15px] font-bold">
           <span>{D.total}</span>
@@ -163,6 +168,7 @@ export function HeaderCard({
               <b className="text-foreground">{order.customer_name || "—"}</b>
             </span>
             <span className="tabular-nums">{D.registered(when)}</span>
+            {madeOn && <span className="tabular-nums">{D.madeOn(madeOn)}</span>}
             <span>{kit ? D.packaging(kit) : D.noPackaging}</span>
           </div>
         </div>
@@ -207,7 +213,7 @@ export function HeaderCard({
             {D.cancelOrder}
           </Btn>
         )}
-        {CAN_REFUND.has(order.status) && (
+        {CAN_REFUND.has(order.status) && !waiting && (
           <Btn
             className="border-loss-border text-loss hover:bg-loss-soft"
             disabled={actions.busy}
@@ -324,7 +330,8 @@ export function CorrectionBanner({ detail, timeZone }: { detail: OrderDetail; ti
 /** Mobile «عملیات حساس»: the destructive pair in its own section. */
 export function SensitiveActions({ detail, actions }: { detail: OrderDetail; actions: Actions }) {
   const s = detail.order.status
-  if (!CAN_CANCEL.has(s) && !CAN_REFUND.has(s) && !actions.canVoid) return null
+  const refundable = CAN_REFUND.has(s) && detail.order.awaiting_materials !== 1
+  if (!CAN_CANCEL.has(s) && !refundable && !actions.canVoid) return null
   return (
     <section className="flex flex-col gap-2 border-t border-dashed border-border-strong pt-3.5">
       <h2 className="text-xs font-bold text-text-3">{D.sensitive}</h2>
@@ -339,7 +346,7 @@ export function SensitiveActions({ detail, actions }: { detail: OrderDetail; act
           {D.cancelOrder}
         </Btn>
       )}
-      {CAN_REFUND.has(s) && (
+      {refundable && (
         <Btn
           size="lg"
           className="w-full border-loss-border text-loss hover:bg-loss-soft"

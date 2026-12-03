@@ -196,6 +196,8 @@ export function CancelDialog({
 }: DialogProps & { onConfirm: (reason: string | null) => void }) {
   const { order } = p.detail
   const committed = !!order.stock_committed
+  // Waiting for materials (accounting-rules section 25): paid or pending, nothing taken from stock, in no report.
+  const waiting = order.awaiting_materials === 1
   const [reason, setReason] = React.useState("")
   // A draft took nothing out of stock: nothing to read. Else what the cancel puts back, from the order's open lots.
   const load = useReturnPreview(order.id, "CANCELLED", p.open && committed)
@@ -215,7 +217,13 @@ export function CancelDialog({
       busy={p.busy}
       icon={Ban}
       title={D.cancelTitle(inv)}
-      subtitle={committed ? D.cancelSubtitle(statusName(order.status)) : D.cancelSubtitleDraft(statusName(order.status))}
+      subtitle={
+        committed
+          ? D.cancelSubtitle(statusName(order.status))
+          : waiting
+            ? D.cancelSubtitleAwaiting(statusName(order.status))
+            : D.cancelSubtitleDraft(statusName(order.status))
+      }
       confirmLabel={D.cancelOrder}
       confirmIcon={Ban}
       confirmDisabled={committed && (load.status !== "ready" || refused)}
@@ -242,6 +250,21 @@ export function CancelDialog({
             </Effect>
           )}
         </>
+      ) : waiting ? (
+        <>
+          <Effect tone="flat" icon={Package} lead={D.effAwaitingStockLead}>
+            {D.effAwaitingStockBody}
+          </Effect>
+          {order.paid_date != null && order.transaction_fee > 0 ? (
+            <Effect tone="down" icon={Percent} lead={D.effFeeLead}>
+              <span className="tabular-nums">{D.effAwaitingFee(order.transaction_fee)}</span>
+            </Effect>
+          ) : (
+            <Effect tone="flat" icon={Percent} lead={D.effNoLossLead}>
+              {D.effNoLossBody}
+            </Effect>
+          )}
+        </>
       ) : (
         <Effect tone="flat" icon={Package}>
           {D.effDraftNothing}
@@ -253,7 +276,7 @@ export function CancelDialog({
         </Effect>
       )}
       <Effect tone="flat" icon={ChartColumn} lead={D.effReportsLead}>
-        {committed ? D.effReportsBody(month) : D.effReportsDraft}
+        {committed ? D.effReportsBody(month) : waiting ? D.effAwaitingReports : D.effReportsDraft}
       </Effect>
       {/* The reason is stored only alongside restored stock: a draft has none,
           so the field would silently go nowhere. */}
