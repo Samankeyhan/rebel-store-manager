@@ -163,3 +163,63 @@ def test_after_fulfilment_the_fulfil_day_pnl_rises_by_exactly_the_orders_profit(
     # the sale day (18 Aban) is unchanged by the booking
     assert get_profit_and_loss(conn, "2026-11-18", "2026-11-18")["order_count"] == 0
     assert after_all["total_revenue"] - before_all["total_revenue"] == detail["customer_total"]
+
+
+# ------------------------------------------------------------------------------------------------ Build 2: edited orders
+
+
+def _edited_lines(shop):
+    return [{"product_id": shop["album"], "quantity": 10, "unit_price": 9_000_000, "discount_amount": 300_000,
+             "discount_reason": "friend"}, {"product_id": shop["shirt"], "quantity": 1, "unit_price": 3_000_000}]
+
+
+def test_an_edited_waiting_order_still_changes_no_report_figure(twin_shops):
+    from db.order_edits import edit_order
+
+    (plain_conn, plain_shop), (wait_conn, wait_shop) = twin_shops
+    _busy_shop(plain_conn, plain_shop)
+    _busy_shop(wait_conn, wait_shop)
+    waiting = _record_waiting(wait_conn, wait_shop)
+    edit_order(wait_conn, waiting, items=_edited_lines(wait_shop), shipping_charge=2_000_000, packaging_kit_id=None,
+               payment_method_id=wait_shop["cash"], order_date="2026-11-19", notes="edited")
+    assert get_order(wait_conn, waiting)["order"]["awaiting_materials"] == 1
+    assert _reports(wait_conn) == _reports(plain_conn)
+    results = run_integrity(wait_conn)
+    assert all(r.status == "PASS" for k, r in results.items() if k not in ("d3", "c")), {k: r.status for k, r in results.items()}
+
+
+def test_after_fulfilment_an_edited_waiting_order_books_exactly_like_a_new_sale_with_the_edited_lines(twin_shops):
+    from db.order_edits import edit_order
+
+    (sale_conn, sale_shop), (wait_conn, wait_shop) = twin_shops
+    _busy_shop(sale_conn, sale_shop)
+    _busy_shop(wait_conn, wait_shop)
+    waiting = _record_waiting(wait_conn, wait_shop)  # 40 albums: short
+    edit_order(wait_conn, waiting, items=_edited_lines(wait_shop), shipping_charge=2_000_000)  # now 10 albums + a shirt
+    new_sale = record_order(sale_conn, "WEBSITE", _edited_lines(sale_shop), shipping_charge=2_000_000,
+                            packaging_kit_id=sale_shop["kit"], payment_method_id=sale_shop["zarinpal"], status="PAID")
+    fulfil_orders(wait_conn, [waiting])
+
+    def booked(conn, order_id):
+        detail = get_order(conn, order_id)
+        order = detail["order"]
+        return {
+            "lines": [(i["product_id"], i["quantity"], i["list_price"], i["discount_amount"], i["unit_cost_at_time"])
+                      for i in detail["items"]],
+            "money": {k: order[k] for k in ("shipping_charge", "transaction_fee", "packaging_cost", "postage_cost",
+                                            "payment_method_id", "status", "stock_committed", "packaging_kit_id")},
+            # paid_date and expected_settlement_date are left out: the waiting order was paid on its sale day (18 Aban)
+            "customer_total": detail["customer_total"], "profit": detail["profit"],
+            "movements": [(m["item_type"], m["item_id"], m["quantity_change"], m["reason"], m["unit_cost_at_time"])
+                          for m in conn.execute(
+                              "SELECT item_type, item_id, quantity_change, reason, unit_cost_at_time FROM stock_movements "
+                              "WHERE reference_order_id = ? ORDER BY id", (order_id,))],
+        }
+
+    assert booked(wait_conn, waiting) == booked(sale_conn, new_sale)
+    stock_of = lambda conn: ([tuple(r) for r in conn.execute("SELECT id, current_stock, unit_cost FROM materials ORDER BY id")],  # noqa: E731
+                             [tuple(r) for r in conn.execute("SELECT id, current_stock, unit_cost FROM products ORDER BY id")])
+    assert stock_of(wait_conn) == stock_of(sale_conn)
+    assert _reports(wait_conn) == _reports(sale_conn)
+    today = today_local(wait_conn).isoformat()
+    assert get_profit_and_loss(wait_conn, today, today) == get_profit_and_loss(sale_conn, today, today)

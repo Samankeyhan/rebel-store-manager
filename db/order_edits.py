@@ -43,6 +43,8 @@ from db.audit import audited
 from db.connection import transaction
 from db.costing import check_money, check_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from db.awaiting import is_awaiting
+from db.order_edit_awaiting import plan_lines_awaiting
 from db.order_edit_lines import plan_lines
 from db.order_edit_stock import StockPlan, apply_stock, packaging_cost, register_kit_change, register_kit_takes
 from db.orders import (
@@ -55,6 +57,7 @@ from db.orders import (
     _resolve_packaging_kit_id,
     compute_order_profit,
     compute_order_revenue,
+    refuse_awaiting_order,
     refuse_consignment_order,
     replaced_by_order_id,
 )
@@ -244,7 +247,15 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
     kit_id = clean.get("packaging_kit_id")
     if kit_changed and kit_id is not None:
         _resolve_packaging_kit_id(conn, {}, kit_id)  # PACKAGING_KIT_NOT_FOUND / PACKAGING_KIT_INACTIVE
-    if "items" in clean or kit_changed:
+    waiting = is_awaiting(order)
+    if waiting and ("items" in clean or kit_changed):
+        # An order waiting for materials took nothing and froze no cost (section 25): no stock plan, nothing moves.
+        if kit_changed:
+            columns["packaging_kit_id"] = kit_id
+        if "items" in clean:
+            line_plan = plan_lines_awaiting(conn, [dict(row) for row in items], clean["items"])
+            new_items = line_plan.after
+    elif "items" in clean or kit_changed:
         # One stock plan for the lines and the kit: every give-back first, then the takes at the blended costs.
         stock = StockPlan(conn, order)
         if kit_changed:
@@ -299,6 +310,11 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
         conn, order, money_date, requested, old_day, new_day, method, paid_day, stock_result,
         line_plan.refusals if line_plan else [],
     )
+    shown_cogs = (None, None) if waiting else (_cogs(items), _cogs(new_items))
+    shown_profit = (
+        (None, None) if waiting
+        else (compute_order_profit(order, items), compute_order_profit(after, new_items))
+    )
 
     def _figure(before, value):
         return {"before": before, "after": value}
@@ -320,9 +336,9 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
             "order_day": _figure(old_day.isoformat(), new_day.isoformat()),
             "customer_total": _figure(compute_order_revenue(order, items), customer_total),
             "transaction_fee": _figure(order["transaction_fee"], fee),
-            "cogs": _figure(_cogs(items), _cogs(new_items)),
+            "cogs": _figure(*shown_cogs),
             "packaging_cost": _figure(order["packaging_cost"], after["packaging_cost"]),
-            "profit": _figure(compute_order_profit(order, items), compute_order_profit(after, new_items)),
+            "profit": _figure(*shown_profit),
             "expected_settlement_date": _figure(order["expected_settlement_date"], after["expected_settlement_date"]
             ),
             "paid_date": _figure(order["paid_date"], after["paid_date"]),
@@ -359,13 +375,19 @@ def _checks(conn, order, money_date: list, requested: set, old_day: date, new_da
             )
 
     def status():
-        committed = order["status"] in REVENUE_ELIGIBLE_STATUSES and order["stock_committed"]
+        # a waiting order (section 25) is a real sale that has not taken its stock: its amounts and dates may be edited
+        committed = order["status"] in REVENUE_ELIGIBLE_STATUSES and (order["stock_committed"] or is_awaiting(order))
         if money_date and order["status"] != VOIDED and not committed:
             raise ConflictError(
                 f"Order #{order['id']} is {order['status']}: its amounts and dates cannot be edited.",
                 code=ErrorCode.ORDER_EDIT_NOT_ALLOWED,
                 details={"order_id": order["id"], "status": order["status"], "fields": money_date},
             )
+
+    def postage():
+        # the postage is the estimate of the fulfilment day (section 25)
+        if "postage_cost" in money_date and is_awaiting(order):
+            refuse_awaiting_order(order, "edit_postage")
 
     def not_paid():
         if "paid_date" in requested and order["status"] not in PAID_STATUSES and order["status"] != VOIDED:
@@ -385,7 +407,8 @@ def _checks(conn, order, money_date: list, requested: set, old_day: date, new_da
             )
 
     def closed():
-        if money_date:
+        # a waiting order is in no figure, so no closed day protects it
+        if money_date and not is_awaiting(order):
             refuse_closed_day(conn, old_day)
             refuse_closed_day(conn, new_day)
 
@@ -403,7 +426,7 @@ def _checks(conn, order, money_date: list, requested: set, old_day: date, new_da
         return check
 
     # One check per refused line, so the preview lists them all; the write raises the first.
-    return (voided, status, not_paid, settled, closed, month, *(refusal(e) for e in line_refusals), stock)
+    return (voided, status, postage, not_paid, settled, closed, month, *(refusal(e) for e in line_refusals), stock)
 
 
 def _refuse_consignment_edit(order, changes: dict) -> None:

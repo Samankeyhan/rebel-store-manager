@@ -42,6 +42,7 @@ from db.timeutil import (
     now_utc,
     parse_calendar_date,
     refuse_future_day,
+    today_local,
 )
 
 AWAITING_STATUSES = ("PENDING", "PAID")
@@ -428,3 +429,112 @@ def _order_figures(conn: sqlite3.Connection, order_id: int) -> dict:
         "customer_total": detail["customer_total"],
         "profit": detail["profit"],
     }
+
+
+# ------------------------------------------------------------------------------------------- the lists (section 25)
+
+
+def _exact_diff(a, b) -> float:
+    return float(exact_quantity(a) - exact_quantity(b))
+
+
+def _waiting_orders(conn: sqlite3.Connection) -> list[dict]:
+    """The orders waiting for materials, oldest first by (order_date, id), with their list figures."""
+    from db.orders import list_orders  # list_orders imports nothing from here; kept local for symmetry with record_order
+
+    rows = list_orders(conn, awaiting=True)
+    return sorted(rows, key=lambda o: (o["order_date"], o["id"]))
+
+
+def _order_needs(conn: sqlite3.Connection, order, overlay: _Overlay, take: bool) -> dict:
+    return _needs(conn, _lines_by_product(_fetch_order_items(conn, order["id"])), order["packaging_kit_id"], overlay, take)
+
+
+def list_awaiting(conn: sqlite3.Connection) -> dict:
+    """Read-only: the orders waiting for materials, oldest first, with what each is short of and whether it can be sent.
+    - `summary`: count, oldest_order_date (the oldest sale moment), money_held (customer total − fee of the PAID ones:
+      money received for goods not yet made, cash and not profit).
+    - per order: the list row (`awaiting_materials` 1, `profit` None), `days_waiting` (whole local days since the sale),
+      `items` (product, quantity), `shortages_alone` (what it is short of against the whole stock, nothing taken by
+      others), `fifo_fulfillable` (1 when, going oldest first and giving each order that fits the stock it takes, this
+      one still fits: the screen preselects them) and `problem`: None, or the ErrorCode (PRODUCT_NO_RECIPE,
+      PRODUCT_NO_UNIT_COST) that would refuse «ساخت و ارسال» whatever the stock. An order with a problem never fits."""
+    today = today_local(conn)
+    running = _Overlay(conn)
+    orders = []
+    money_held = 0
+    for order in _waiting_orders(conn):
+        items = [
+            {"product_id": i["product_id"], "name": i["product_name"], "quantity": i["quantity"]}
+            for i in _fetch_order_items(conn, order["id"])
+        ]
+        problem = None
+        shortages_alone: list[dict] = []
+        try:
+            alone = _order_needs(conn, order, _Overlay(conn), take=False)
+            shortages_alone = alone["shortages"]
+            if alone["no_cost"]:
+                problem = str(ErrorCode.PRODUCT_NO_UNIT_COST)
+        except AppError as exc:
+            problem = str(exc.code)
+        fits = 0
+        if problem is None and not _order_needs(conn, order, running, take=False)["shortages"]:
+            _order_needs(conn, order, running, take=True)
+            fits = 1
+        if order["status"] == "PAID":
+            money_held += order["customer_total"] - order["transaction_fee"]
+        orders.append({
+            **order,
+            "days_waiting": (today - local_day(order["sale_moment"], conn)).days,
+            "items": items,
+            "shortages_alone": shortages_alone,
+            "fifo_fulfillable": fits,
+            "problem": problem,
+        })
+    return {
+        "summary": {
+            "count": len(orders),
+            "oldest_order_date": orders[0]["sale_moment"] if orders else None,
+            "money_held": money_held,
+        },
+        "orders": orders,
+    }
+
+
+def shopping_list(conn: sqlite3.Connection) -> list[dict]:
+    """Read-only: every product (taken from finished stock) and STOCK material that the orders waiting for materials need
+    together, oldest order first (finished stock goes to the older orders first, the rest of a made-to-order line is made
+    from the recipe). Per item: needed (all waiting orders), in_stock, `to_buy` = max(0, needed − in_stock),
+    `to_min` = max(0, needed + min_stock − in_stock) (a material's minimum; none = same as to_buy), `no_cost` (a product
+    with no unit cost: it cannot be fulfilled until it has one) and the orders behind it ({order_id, invoice_number,
+    quantity}). Sorted by what to buy, most first, then name. Services have no stock and are left out."""
+    overlay = _Overlay(conn)
+    totals: dict[tuple[str, int], dict] = {}
+    for order in _waiting_orders(conn):
+        try:
+            result = _order_needs(conn, order, overlay, take=True)
+        except AppError:
+            continue  # a made-to-order product that lost its recipe: the waiting list names the problem
+        no_cost = {p["product_id"] for p in result["no_cost"]}
+        for (item_type, item_id), quantity in result["needs"].items():
+            row = totals.setdefault((item_type, item_id), {"needed": 0, "orders": [], "no_cost": False})
+            row["needed"] = float(exact_quantity(row["needed"]) + exact_quantity(quantity))
+            row["orders"].append({"order_id": order["id"], "invoice_number": order["invoice_number"], "quantity": quantity})
+            if item_type == "PRODUCT" and item_id in no_cost:
+                row["no_cost"] = True
+    items = []
+    for (item_type, item_id), row in totals.items():
+        if item_type == "PRODUCT":
+            product = get_product(conn, item_id)
+            name, unit, stock_now, minimum = product["name"], "piece", product["current_stock"], None
+        else:
+            material = get_material(conn, item_id)
+            name, unit, stock_now, minimum = material["name"], material["unit"], material["current_stock"], material["min_stock"]
+        to_buy = max(0.0, _exact_diff(row["needed"], stock_now))
+        to_min = max(0.0, float(exact_quantity(row["needed"]) + exact_quantity(minimum or 0) - exact_quantity(stock_now)))
+        items.append({
+            "item_type": item_type, "item_id": item_id, "item_name": name, "unit": unit,
+            "needed": row["needed"], "in_stock": stock_now, "to_buy": to_buy, "min_stock": minimum, "to_min": to_min,
+            "no_cost": row["no_cost"], "orders": row["orders"],
+        })
+    return sorted(items, key=lambda i: (-i["to_buy"], i["item_name"]))

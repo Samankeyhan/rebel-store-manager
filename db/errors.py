@@ -138,8 +138,9 @@ class ErrorCode(StrEnum):
                                      before the sale it pays
     ORDER_NOT_SHORT                  - : an order was recorded as waiting for materials (awaiting_materials) but every
                                      product and material it needs is in stock
-    ORDER_AWAITING_MATERIALS         order_id, action (status, bulk_status, refund, correct): the order is paid but waits for
-                                     materials (stock_committed 0), so it cannot be marked completed, refunded or corrected
+    ORDER_AWAITING_MATERIALS         order_id, action (status, bulk_status, refund, correct, edit_postage): the order is
+                                     paid but waits for materials (stock_committed 0), so it cannot be marked completed,
+                                     refunded or corrected, and its postage (taken when it is fulfilled) is not edited
     ORDER_NOT_AWAITING               order_id, status, stock_committed: «ساخت و ارسال» takes only orders that wait for
                                      materials (PENDING or PAID, stock_committed 0)
     FULFIL_STOCK_SHORT               orders: [{order_id, invoice_number, shortages: [{item_type, item_id, item_name, unit,

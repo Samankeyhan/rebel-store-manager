@@ -456,11 +456,12 @@ def test_a_waiting_paid_order_is_pending_settlement_and_takes_a_paid_date(test_d
     assert order_row(test_db, waiting)["expected_settlement_date"] == "2026-11-19"
 
 
-def test_money_edits_of_a_waiting_order_are_refused_but_text_edits_are_allowed(test_db, shop):
+def test_the_postage_of_a_waiting_order_is_not_edited_but_text_is(test_db, shop):
     waiting = _wait(test_db, shop)
     with pytest.raises(ConflictError) as raised:
-        edit_order(test_db, waiting, shipping_charge=0)
-    assert _code(raised) == ErrorCode.ORDER_EDIT_NOT_ALLOWED
+        edit_order(test_db, waiting, postage_cost=500)
+    assert _code(raised) == ErrorCode.ORDER_AWAITING_MATERIALS
+    assert raised.value.details == {"order_id": waiting, "action": "edit_postage"}
     edit_order(test_db, waiting, notes="call the customer")
     assert order_row(test_db, waiting)["notes"] == "call the customer"
 
