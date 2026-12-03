@@ -100,9 +100,10 @@ test("listedUnder: «همه» hides VOIDED, its own tab shows only VOIDED", () =
   assert.equal(listedUnder("CANCELLED", "CANCELLED"), true)
 })
 
-test("canVoid: committed PENDING / PAID / COMPLETED orders only", () => {
+test("canVoid: PENDING / PAID / COMPLETED orders, a waiting one (stock_committed 0) included", () => {
   assert.equal(canVoid({ status: "COMPLETED", stock_committed: 1 }), true)
   assert.equal(canVoid({ status: "PENDING", stock_committed: 1 }), true)
   for (const status of ["DRAFT", "CANCELLED", "REFUNDED", "VOIDED"]) assert.equal(canVoid({ status, stock_committed: 1 }), false)
-  assert.equal(canVoid({ status: "PAID", stock_committed: 0 }), false)
+  assert.equal(canVoid({ status: "PAID", stock_committed: 0 }), true) // waiting for materials: nothing to give back
+  assert.equal(canVoid({ status: "DRAFT", stock_committed: 0 }), false)
 })

@@ -23,6 +23,7 @@ function activeCount(filters: Filters, defaultRange: IsoRange): number {
   if (filters.channel) n++
   if (filters.method) n++
   if (filters.settlement) n++
+  if (filters.awaiting) n++
   if (filters.range.from !== defaultRange.from || filters.range.to !== defaultRange.to) n++
   return n
 }
@@ -77,6 +78,11 @@ export function MobileFilterChips({
           {filters.settlement === "pending" ? L.settlePending : L.settleSettled}
         </button>
       )}
+      {filters.awaiting && (
+        <button type="button" onClick={onOpen} className={chipBase}>
+          {L.awaitingFilter}
+        </button>
+      )}
     </div>
   )
 }
@@ -109,6 +115,7 @@ export function MobileFilterSheet({
   const [channel, setChannel] = React.useState(filters.channel)
   const [method, setMethod] = React.useState(filters.method)
   const [settlement, setSettlement] = React.useState<SettlementFilter>(filters.settlement)
+  const [awaiting, setAwaiting] = React.useState(filters.awaiting)
   const [range, setRange] = React.useState<IsoRange>(filters.range)
   const [mode, setMode] = React.useState<DateMode>("last30")
 
@@ -126,6 +133,7 @@ export function MobileFilterSheet({
     setChannel(filters.channel)
     setMethod(filters.method)
     setSettlement(filters.settlement)
+    setAwaiting(filters.awaiting)
     setRange(filters.range)
     setMode(modeOf(filters.range))
   } else if (!open && seededFor) {
@@ -254,6 +262,22 @@ export function MobileFilterSheet({
         )}
 
         <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-[13px] font-semibold">{L.awaitingFilter}</legend>
+          <button
+            type="button"
+            aria-pressed={awaiting}
+            onClick={() => setAwaiting(!awaiting)}
+            className={cn(
+              "inline-flex h-10 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 text-[13px] font-medium text-text-2",
+              awaiting && "border-heading ring-2 ring-heading/40"
+            )}
+          >
+            {L.awaitingFilter}
+            {awaiting && <Check className="size-3.5 shrink-0" aria-hidden />}
+          </button>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-semibold">{L.sheetSettlement}</legend>
           <div className="grid grid-cols-3 gap-0.5 rounded-[10px] border border-border bg-surface-2 p-[3px]">
             {SETTLEMENT_OPTIONS.map(([v, label]) => (
@@ -321,7 +345,7 @@ export function MobileFilterSheet({
           size="lg"
           className="w-full"
           onClick={() => {
-            onApply({ status, channel, method, settlement, range })
+            onApply({ status, channel, method, settlement, awaiting, range })
             onOpenChange(false)
           }}
         >

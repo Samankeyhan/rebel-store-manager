@@ -1,4 +1,4 @@
-import { StatusBadge } from "@/components/common/status"
+import { AwaitingBadge, StatusBadge } from "@/components/common/status"
 import { PaymentBadge } from "./bits"
 
 /**
@@ -10,11 +10,25 @@ export function OrderStatusBadge({
   order,
   className,
 }: {
-  order: { status: string; channel: string; consignment_payment?: { status: "UNPAID" | "PARTIAL" | "PAID" } | null }
+  order: {
+    status: string
+    channel: string
+    consignment_payment?: { status: "UNPAID" | "PARTIAL" | "PAID" } | null
+    /** 1 = waiting for materials (accounting-rules section 25): its own status plus «در انتظار متریال». */
+    awaiting_materials?: number
+  }
   className?: string
 }) {
   if (order.channel === "CONSIGNMENT" && order.status !== "VOIDED" && order.consignment_payment) {
     return <PaymentBadge status={order.consignment_payment.status} className={className} />
+  }
+  if (order.awaiting_materials === 1) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <StatusBadge status={order.status} className={className} />
+        <AwaitingBadge className={className} />
+      </span>
+    )
   }
   return <StatusBadge status={order.status} className={className} />
 }

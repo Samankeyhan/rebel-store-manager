@@ -51,6 +51,8 @@ export type Filters = {
   method: string
   /** "pending" = paid, has a method, not yet settled; "settled" = in a settlement. Filtered by the API. */
   settlement: SettlementFilter
+  /** Only the orders waiting for materials (accounting-rules section 25). Filtered here. */
+  awaiting: boolean
   range: IsoRange
   q: string
   page: number
@@ -70,6 +72,7 @@ function readFilters(params: URLSearchParams, defaultRange: IsoRange): Filters {
     channel: (ORDER_CHANNEL_IDS as readonly string[]).includes(channel) ? channel : "",
     method: /^\d+$/.test(method) ? method : "",
     settlement: (SETTLEMENT_FILTERS as readonly string[]).includes(settlement) ? (settlement as SettlementFilter) : "",
+    awaiting: params.get("awaiting") === "1",
     range: validRange ? { from, to } : defaultRange,
     q: params.get("q") ?? "",
     page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -110,6 +113,7 @@ export function OrdersList() {
       if (next.channel) qs.set("channel", next.channel)
       if (next.method) qs.set("method", next.method)
       if (next.settlement) qs.set("settlement", next.settlement)
+      if (next.awaiting) qs.set("awaiting", "1")
       if (next.range.from !== defaultRange.from || next.range.to !== defaultRange.to) {
         qs.set("from", next.range.from)
         qs.set("to", next.range.to)
@@ -198,7 +202,13 @@ export function OrdersList() {
     for (const r of rows) c[r.status] = (c[r.status] ?? 0) + 1
     return c
   }, [rows])
-  const visible = rows.filter((r) => listedUnder(r.status, filters.status) && matchesSearch(r, filters.q, toLatinDigits))
+  const awaitingCount = rows.filter((r) => r.awaiting_materials === 1).length
+  const visible = rows.filter(
+    (r) =>
+      listedUnder(r.status, filters.status) &&
+      (!filters.awaiting || r.awaiting_materials === 1) &&
+      matchesSearch(r, filters.q, toLatinDigits)
+  )
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
   const page = Math.min(filters.page, pageCount)
 
@@ -217,7 +227,7 @@ export function OrdersList() {
 
   // Bulk «پرداخت‌شده» → «تکمیل‌شده». The ticked ids keep across pages and are dropped when a filter, the tab,
   // the search or the loaded rows change (the key), so a tick never refers to a row that is no longer listed.
-  const selectionKey = `${filters.status}|${filters.q}|${fetchKey}`
+  const selectionKey = `${filters.status}|${filters.awaiting}|${filters.q}|${fetchKey}`
   const [selection, setSelection] = React.useState<{ key: string; ids: Selection }>({ key: "", ids: NO_SELECTION })
   const selected = selection.key === selectionKey ? selection.ids : NO_SELECTION
   const plan = React.useMemo(() => planBulk(rows, selected), [rows, selected])
@@ -302,7 +312,7 @@ export function OrdersList() {
           <OrderCards
             rows={visible}
             timeZone={timeZone}
-            resetKey={`${filters.status}|${filters.q}|${fetchKey}`}
+            resetKey={`${filters.status}|${filters.awaiting}|${filters.q}|${fetchKey}`}
             onClearFilters={clearFilters}
             selected={selected}
             onToggle={onToggle}
@@ -360,6 +370,17 @@ export function OrdersList() {
             label={L.settlementAria}
             className="h-10"
           />
+          <button
+            type="button"
+            aria-pressed={filters.awaiting}
+            onClick={() => setFilters({ awaiting: !filters.awaiting })}
+            className={cn(
+              "flex h-10 cursor-pointer items-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
+              filters.awaiting ? "border-heading ring-2 ring-heading/40" : "border-border-strong"
+            )}
+          >
+            {awaitingCount > 0 ? L.awaitingFilterCount(awaitingCount) : L.awaitingFilter}
+          </button>
           <DateRangePopover value={filters.range} onApply={(range) => setFilters({ range })} />
           <Btn variant="ghost" size="sm" onClick={clearFilters}>
             <X className="size-3.5" />

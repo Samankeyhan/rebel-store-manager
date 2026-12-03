@@ -13,7 +13,8 @@ export const BULK_MAX = 200
 export const BULK_FROM_STATUS = "PAID"
 
 /** The order fields the bulk action reads (OrderListItem fits). */
-export type BulkRow = { id: number; status: string; invoice_number: string | null }
+/** `awaiting_materials` 1 = waiting for materials: paid, but not sent, so it cannot be completed (section 25). */
+export type BulkRow = { id: number; status: string; invoice_number: string | null; awaiting_materials?: number }
 
 export type Selection = ReadonlySet<number>
 
@@ -60,7 +61,7 @@ export type BulkPlan = {
  */
 export function planBulk(rows: readonly BulkRow[], ids: Selection): BulkPlan {
   const chosen = rows.filter((r) => ids.has(r.id))
-  const ineligible = chosen.filter((r) => r.status !== BULK_FROM_STATUS)
+  const ineligible = chosen.filter((r) => r.status !== BULK_FROM_STATUS || r.awaiting_materials === 1)
   const tooMany = chosen.length > BULK_MAX
   return { chosen, ineligible, tooMany, canRun: chosen.length > 0 && ineligible.length === 0 && !tooMany }
 }

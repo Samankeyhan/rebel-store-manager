@@ -118,5 +118,6 @@ export function listedUnder(status: string, filter: string): boolean {
 
 /** The order may be voided or corrected from the detail screen (the server still decides; the preview names a refusal). */
 export function canVoid(order: { status: string; stock_committed: number }): boolean {
-  return CORRECTION_STATUSES.includes(order.status) && order.stock_committed === 1
+  // A waiting order (PENDING / PAID, stock_committed 0, accounting-rules section 25) is voided like any sale.
+  return CORRECTION_STATUSES.includes(order.status)
 }

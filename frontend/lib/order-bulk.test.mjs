@@ -77,3 +77,11 @@ test("ineligibleCount reads the 409 by its code and details, never by message te
   assert.equal(ineligibleCount({ status: 409, code: "CONFLICT", details: refused.details }), null)
   assert.equal(ineligibleCount({ status: 409, message: "3 of 5 orders are not PAID" }), null)
 })
+
+test("planBulk: a PAID order that waits for materials cannot be completed (section 25)", () => {
+  const rows = [{ ...row(1), awaiting_materials: 0 }, { ...row(2), awaiting_materials: 1 }]
+  const plan = planBulk(rows, new Set([1, 2]))
+  assert.deepEqual(plan.ineligible.map((r) => r.id), [2])
+  assert.equal(plan.canRun, false)
+  assert.equal(planBulk(rows, new Set([1])).canRun, true)
+})
