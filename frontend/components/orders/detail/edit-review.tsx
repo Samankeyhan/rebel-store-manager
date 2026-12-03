@@ -73,7 +73,16 @@ export function editBlockerTexts(preview: OrderEditPreview): string[] {
  * What the server's edit preview says: each changed field, each changed line, the stock a kit change moves (with
  * the materials a stocktake already counted) and the figures, before → after, and every refusal.
  */
-export function EditReviewBody({ preview, names }: { preview: OrderEditPreview; names: ReviewNames }) {
+export function EditReviewBody({
+  preview,
+  names,
+  awaiting = false,
+}: {
+  preview: OrderEditPreview
+  names: ReviewNames
+  /** An order waiting for materials (section 25): nothing it holds is in stock terms, so an edit never moves stock. */
+  awaiting?: boolean
+}) {
   const blockers = editBlockerTexts(preview)
   const figures = (Object.entries(preview.figures) as [string, { before: unknown; after: unknown }][]).filter(
     ([, f]) => f.before !== f.after
@@ -109,6 +118,7 @@ export function EditReviewBody({ preview, names }: { preview: OrderEditPreview; 
           ))}
         </>
       )}
+      {awaiting && !nothing && <p className="text-xs text-text-3">{D.editNoStockEffect}</p>}
       {preview.stock.length > 0 && (
         <>
           <p className="text-[13px] font-semibold">{D.editStockLead}</p>
@@ -157,9 +167,12 @@ export function EditReviewDialog({
   mobile,
   busy,
   onSave,
+  awaiting = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** An order waiting for materials: the review says an edit has no effect on stock. */
+  awaiting?: boolean
   orderId: number
   invoice: string
   body: OrderEditBody
@@ -212,7 +225,7 @@ export function EditReviewDialog({
     >
       {load.status === "loading" && <p className="text-[13px] text-text-3">{D.editLoading}</p>}
       {load.status === "error" && <InlineMessage severity="error">{load.reason ?? D.editPreviewFailed}</InlineMessage>}
-      {load.status === "ready" && <EditReviewBody preview={load.preview} names={names} />}
+      {load.status === "ready" && <EditReviewBody preview={load.preview} names={names} awaiting={awaiting} />}
     </ConfirmShell>
   )
 }

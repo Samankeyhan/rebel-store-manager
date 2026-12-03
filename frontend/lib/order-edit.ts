@@ -129,13 +129,20 @@ export type EditLocks = {
 const ELIGIBLE = ["PENDING", "PAID", "COMPLETED"]
 const PAID = ["PAID", "COMPLETED"]
 
+/** PENDING or PAID and nothing taken from stock yet: the order waits for materials. */
+export const isWaiting = (order: { status: string; stock_committed: number }): boolean =>
+  (order.status === "PENDING" || order.status === "PAID") && order.stock_committed === 0
+
 export function editLocks(order: Pick<EditableOrder, "status" | "stock_committed" | "settlement_id">): EditLocks {
   if (order.status === "VOIDED") return { none: true, money: false, postage: false, paidDate: false }
   const committed = ELIGIBLE.includes(order.status) && order.stock_committed === 1
+  // An order waiting for materials (PENDING / PAID, stock_committed 0, accounting-rules section 25) takes every
+  // amount, line and date edit with no stock effect, but not the postage: that is the estimate of the day it is fulfilled.
+  const waiting = isWaiting(order)
   const settled = order.settlement_id != null
   return {
     none: false,
-    money: committed && !settled,
+    money: (committed || waiting) && !settled,
     postage: committed,
     paidDate: PAID.includes(order.status) && !settled,
   }

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { PencilLine, TriangleAlert } from "lucide-react"
 import { D } from "@/components/orders/copy"
 import type { OrderDetail } from "@/lib/api"
+import { isWaiting } from "@/lib/order-edit"
 import { cn } from "@/lib/utils"
 import { T } from "./copy"
 import { Alert, InlineMessage, btnClass, cardClass } from "./primitives"
@@ -17,7 +18,9 @@ import { Alert, InlineMessage, btnClass, cardClass } from "./primitives"
 export function EditCard({ detail, mobile }: { detail: OrderDetail; mobile: boolean }) {
   const order = detail.order
   const lock = order.settlement_id != null ? D.editLockedSettled : D.editLockedStatus
-  const moneyOpen = ["PENDING", "PAID", "COMPLETED"].includes(order.status) && order.stock_committed === 1 && order.settlement_id == null
+  const waiting = isWaiting(order)
+  const moneyOpen =
+    ["PENDING", "PAID", "COMPLETED"].includes(order.status) && (order.stock_committed === 1 || waiting) && order.settlement_id == null
   return (
     <section
       aria-labelledby="edit-title"
@@ -34,6 +37,7 @@ export function EditCard({ detail, mobile }: { detail: OrderDetail; mobile: bool
       </h2>
       <p className="text-[13px] leading-[22px] text-text-2">{T.editBody}</p>
       {!moneyOpen && <InlineMessage severity="warn">{lock}</InlineMessage>}
+      {waiting && <InlineMessage severity="warn">{D.editWaitingNote}</InlineMessage>}
     </section>
   )
 }

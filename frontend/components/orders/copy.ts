@@ -161,6 +161,9 @@ export const D = {
   crumbParent: "سفارش‌ها",
   customer: "مشتری: ",
   registered: (when: string) => `ثبت: ${when}`,
+  editWaitingNote:
+    "این سفارش در انتظار متریال است: ویرایش اقلام، تعداد، قیمت و بسته‌بندی چیزی از موجودی کم یا زیاد نمی‌کند و بهای تمام‌شده هنگام «ساخت و ارسال» ثبت می‌شود. هزینهٔ پست هم همان زمان با برآورد همان روز ثبت می‌شود و اینجا قابل ویرایش نیست.", // NEW
+  editNoStockEffect: "اثر روی موجودی: ندارد (این سفارش در انتظار متریال است؛ موجودی هنگام «ساخت و ارسال» کم می‌شود).", // NEW
   madeOn: (when: string) => `زمان فروش: ${when}`, // NEW: the sale moment of an order that waited for materials
   packaging: (name: string) => `بسته‌بندی: ${name}`,
   noPackaging: "بدون بسته‌بندی", // NEW (design only drew an order with a kit)

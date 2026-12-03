@@ -135,6 +135,8 @@ export type FrozenOrder = {
   methodId: number | null
   /** The stored quantity per product (one line per product): what an added or removed unit is measured against. */
   quantities: Record<number, number>
+  /** Waiting for materials (accounting-rules section 25): no cost is frozen, so the cost and profit are unknown. */
+  waiting?: boolean
 }
 
 export function derive(
@@ -382,7 +384,7 @@ export function derive(
   // An edit keeps the order's frozen cost until a line's product or quantity moves; then the server prices it (review).
   if (frozen) {
     cost = frozen.cogs
-    costKnown = !linesMoved(state.lines, frozen.quantities)
+    costKnown = !frozen.waiting && !linesMoved(state.lines, frozen.quantities)
   }
   const itemsNet = itemsGross - discount
   // The same function the fee preview is asked with (and that the backend's customer_total matches).

@@ -253,6 +253,7 @@ function SaleForm({
         total: edit.customer_total,
         methodId: edit.order.payment_method_id,
         quantities: storedQuantities(edit.items),
+        waiting: edit.order.awaiting_materials === 1,
       }
     : undefined
   const d = derive(state, catalog, products, recipes, { resolved, preview, methods, frozen })
@@ -434,6 +435,7 @@ function SaleForm({
         names={{ methods, kits: catalog.kits.map((k) => ({ id: k.id, name: k.name })) }}
         mobile={mobile}
         busy={state.saving}
+        awaiting={edit.order.awaiting_materials === 1}
         onSave={saveEdit}
       />
     ) : null

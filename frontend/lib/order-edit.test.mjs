@@ -6,6 +6,7 @@ import {
   editBlockerRefusal,
   editInputError,
   editLocks,
+  isWaiting,
   editRefusal,
   fullEditBody,
   linesMoved,
@@ -33,6 +34,14 @@ test("locks follow status, commit and settlement", () => {
     assert.deepEqual(editLocks({ ...order, status }), { none: false, money: false, postage: false, paidDate: false })
   }
   assert.equal(editLocks({ ...order, status: "VOIDED" }).none, true)
+  // waiting for materials (accounting-rules section 25): amounts, lines and dates open, the postage not
+  assert.deepEqual(editLocks({ ...order, stock_committed: 0 }), { none: false, money: true, postage: false, paidDate: true })
+  assert.deepEqual(editLocks({ ...order, status: "PENDING", stock_committed: 0 }), { none: false, money: true, postage: false, paidDate: false })
+  assert.deepEqual(editLocks({ ...order, stock_committed: 0, settlement_id: 4 }), { none: false, money: false, postage: false, paidDate: false })
+  assert.equal(editLocks({ ...order, status: "DRAFT", stock_committed: 0 }).money, false)
+  assert.equal(isWaiting({ status: "PAID", stock_committed: 0 }), true)
+  assert.equal(isWaiting({ status: "PAID", stock_committed: 1 }), false)
+  assert.equal(isWaiting({ status: "DRAFT", stock_committed: 0 }), false)
   assert.equal(canEdit({ status: "VOIDED" }), false)
   assert.equal(canEdit({ status: "CANCELLED" }), true)
 })
