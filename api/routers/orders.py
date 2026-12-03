@@ -21,15 +21,17 @@ from api.schemas.orders import (
     OrderReturn,
     OrderStatusUpdate,
     OrderVoid,
+    AwaitingOut,
     FulfilIn,
     FulfilOut,
     FulfilPreviewOut,
     ReturnPreviewOut,
+    ShoppingListOut,
     StockCheckIn,
     StockCheckOut,
     VoidPreviewOut,
 )
-from db.awaiting import fulfil_orders, plan_fulfil, stock_check
+from db.awaiting import fulfil_orders, list_awaiting, plan_fulfil, shopping_list, stock_check
 from db.orders import (
     USE_CHANNEL_DEFAULT,
     bulk_update_order_status,
@@ -75,6 +77,20 @@ def read_orders(
         awaiting=awaiting,
     )
     return [OrderListItemOut.model_validate(o) for o in orders]
+
+
+@router.get("/orders/awaiting", response_model=AwaitingOut)
+def read_awaiting_orders(conn: sqlite3.Connection = Depends(get_db)) -> AwaitingOut:
+    """The orders waiting for materials, oldest first: what each is short of, `fifo_fulfillable` (can be sent, going
+    oldest first), days waiting, and the summary (count, oldest, money held). Read-only (section 25)."""
+    return AwaitingOut.model_validate(list_awaiting(conn))
+
+
+@router.get("/orders/awaiting/shopping-list", response_model=ShoppingListOut)
+def read_awaiting_shopping_list(conn: sqlite3.Connection = Depends(get_db)) -> ShoppingListOut:
+    """What the waiting orders need together minus the stock: per product and material `to_buy` and `to_min`, with the
+    orders behind each item. Read-only (section 25)."""
+    return ShoppingListOut(items=shopping_list(conn))
 
 
 @router.post("/orders/stock-check", response_model=StockCheckOut)

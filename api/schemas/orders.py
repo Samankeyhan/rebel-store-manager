@@ -420,9 +420,10 @@ class OrderEditFiguresOut(BaseModel):
     order_day: FigureDayOut
     customer_total: FigureRialOut
     transaction_fee: FigureRialOut
-    cogs: FigureRialOut
+    # None while the order waits for materials: no cost is frozen yet (section 25)
+    cogs: FigureRialOrNoneOut
     packaging_cost: FigureRialOut
-    profit: FigureRialOut
+    profit: FigureRialOrNoneOut
     expected_settlement_date: FigureDayOut
     paid_date: FigureDayOut
     # customer_total − fee while the order is pending settlement (None when it is not).
@@ -435,7 +436,8 @@ class OrderEditLineValueOut(BaseModel):
     quantity: int
     list_unit_price: Rial
     discount_amount: Rial
-    unit_cost_at_time: Rial
+    # None on a line of an order waiting for materials (section 25)
+    unit_cost_at_time: Rial | None
 
 
 class OrderEditLineOut(BaseModel):
@@ -617,3 +619,87 @@ class FulfilOut(BaseModel):
 
     count: int
     orders: list[FulfilRowOut]
+
+
+class AwaitingItemOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: int
+    name: str
+    quantity: int
+
+
+class AwaitingShortageOut(BaseModel):
+    """What a waiting order is short of against the whole stock (the others take nothing)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_type: Literal["PRODUCT", "MATERIAL"]
+    item_id: int
+    item_name: str
+    unit: str
+    needed: float
+    available: float
+    missing: float
+    sources: list[Literal["LINE", "RECIPE", "KIT"]]
+
+
+class AwaitingOrderOut(OrderListItemOut):
+    """A waiting order's list row plus what the waiting screen needs (section 25)."""
+
+    days_waiting: int
+    items: list[AwaitingItemOut]
+    shortages_alone: list[AwaitingShortageOut]
+    # 1 = going oldest first, giving each fitting order the stock it takes, this one still fits
+    fifo_fulfillable: int
+    # None, or the ErrorCode (PRODUCT_NO_RECIPE, PRODUCT_NO_UNIT_COST) that would refuse «ساخت و ارسال» whatever the stock
+    problem: str | None
+
+
+class AwaitingSummaryOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    oldest_order_date: str | None
+    # customer total − fee of the PAID waiting orders: money received for goods not yet made (cash, not profit)
+    money_held: Rial
+
+
+class AwaitingOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    summary: AwaitingSummaryOut
+    orders: list[AwaitingOrderOut]
+
+
+class ShoppingOrderOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: int
+    invoice_number: str | None
+    quantity: float
+
+
+class ShoppingItemOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_type: Literal["PRODUCT", "MATERIAL"]
+    item_id: int
+    item_name: str
+    unit: str
+    needed: float
+    in_stock: float
+    # max(0, needed - in_stock)
+    to_buy: float
+    min_stock: float | None
+    # max(0, needed + min_stock - in_stock); with no minimum it equals to_buy
+    to_min: float
+    # a product with no unit cost cannot be fulfilled until it has one
+    no_cost: bool
+    orders: list[ShoppingOrderOut]
+
+
+class ShoppingListOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[ShoppingItemOut]

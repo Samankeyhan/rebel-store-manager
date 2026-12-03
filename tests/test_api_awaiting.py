@@ -165,3 +165,54 @@ def test_a_waiting_order_can_be_voided_and_the_preview_has_no_profit(client, sho
     voided = client.post(f"/orders/{waiting['id']}/void", json={"reason": "customer cancelled"})
     assert voided.status_code == 200, voided.text
     assert voided.json()["order"]["status"] == "VOIDED" and voided.json()["profit"] is None
+
+
+# ------------------------------------------------------------------------------------------------ Build 2
+
+
+def test_the_waiting_list_and_the_shopping_list(client, shop):
+    assert client.get("/orders/awaiting").json() == {
+        "summary": {"count": 0, "oldest_order_date": None, "money_held": 0}, "orders": []}
+    assert client.get("/orders/awaiting/shopping-list").json() == {"items": []}
+    older = _waiting(client, shop, 2)["order"]
+    younger = _waiting(client, shop, 2)["order"]
+    body = client.get("/orders/awaiting").json()
+    assert body["summary"]["count"] == 2 and body["summary"]["oldest_order_date"] == older["sale_moment"]
+    assert body["summary"]["money_held"] > 0
+    assert [o["id"] for o in body["orders"]] == [older["id"], younger["id"]]
+    first = body["orders"][0]
+    assert first["awaiting_materials"] == 1 and first["profit"] is None and first["problem"] is None
+    assert first["fifo_fulfillable"] == 0 and first["days_waiting"] == 0
+    assert first["items"] == [{"product_id": shop["album"], "name": "Fictional Album", "quantity": 2}]
+    assert [(s["item_name"], s["missing"], s["sources"]) for s in first["shortages_alone"]] == [("CD case", 1, ["RECIPE"])]
+
+    items = client.get("/orders/awaiting/shopping-list").json()["items"]
+    case = next(i for i in items if i["item_id"] == shop["case"])
+    assert (case["needed"], case["in_stock"], case["to_buy"], case["to_min"], case["min_stock"]) == (4, 1, 3, 3, None)
+    assert [o["order_id"] for o in case["orders"]] == [older["id"], younger["id"]]
+
+    _restock(client, shop)  # 21 cases: both fit
+    flags = {o["id"]: o["fifo_fulfillable"] for o in client.get("/orders/awaiting").json()["orders"]}
+    assert flags == {older["id"]: 1, younger["id"]: 1}
+    assert client.post("/orders/fulfil", json={"order_ids": [older["id"]]}).status_code == 200
+    assert [o["id"] for o in client.get("/orders/awaiting").json()["orders"]] == [younger["id"]]
+
+
+def test_a_waiting_order_is_edited_over_http(client, shop):
+    waiting = _waiting(client, shop, 3)["order"]
+    body = {"items": [{"product_id": shop["album"], "quantity": 1, "unit_price": 9_000_000}], "shipping_charge": 0,
+            "notes": "less"}
+    preview = client.post(f"/orders/{waiting['id']}/edit-preview", json=body)
+    assert preview.status_code == 200, preview.text
+    shown = preview.json()
+    assert shown["blockers"] == [] and shown["stock"] == [] and shown["figures"]["profit"] == {"before": None, "after": None}
+    assert shown["lines"][0]["after"]["unit_cost_at_time"] is None
+    done = client.patch(f"/orders/{waiting['id']}", json=body)
+    assert done.status_code == 200, done.text
+    detail = done.json()
+    assert detail["order"]["awaiting_materials"] == 1 and detail["order"]["stock_committed"] == 0
+    assert detail["customer_total"] == 9_000_000 and detail["profit"] is None
+    postage = _error(client.patch(f"/orders/{waiting['id']}", json={"postage_cost": 500}), 409)
+    assert postage["code"] == "ORDER_AWAITING_MATERIALS" and postage["details"]["action"] == "edit_postage"
+    blockers = client.post(f"/orders/{waiting['id']}/edit-preview", json={"postage_cost": 500}).json()["blockers"]
+    assert [b["code"] for b in blockers] == ["ORDER_AWAITING_MATERIALS"]
