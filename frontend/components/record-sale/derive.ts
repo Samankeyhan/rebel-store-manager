@@ -68,6 +68,8 @@ export type Derived = {
   /** A made-to-order recipe check is still in flight. */
   pending: boolean
   saveDisabled: boolean
+  /** Saving as «در انتظار متریال» is blocked: everything but a stock shortage (which is what waiting is for). */
+  waitDisabled: boolean
   summary: Summary
 }
 
@@ -157,6 +159,7 @@ export function derive(
   let qtyTotal = 0
   let cost = 0
   let costKnown = true
+  let stockErrors = 0
 
   const lines: LineView[] = state.lines.map((line, i) => {
     const index = i + 1
@@ -254,6 +257,7 @@ export function derive(
                   }
             )
             errors.push(T.v2Summary(product.name))
+            stockErrors += 1
           } else {
             messages.push({ severity: "warn", text: T.v2Draft(product.name, stock), icon: "info" })
           }
@@ -410,6 +414,7 @@ export function derive(
     banners,
     pending,
     saveDisabled: errors.length > 0 || pending,
+    waitDisabled: errors.length - stockErrors > 0 || pending,
     summary: {
       qtyTotal,
       itemsGross,

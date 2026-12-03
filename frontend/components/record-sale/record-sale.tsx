@@ -15,6 +15,7 @@ import {
   type OrderDetail,
   type PaymentMethod,
 } from "@/lib/api"
+import { waitingBody, saleNeeds, waitingOverlap, waitingStatus } from "@/lib/awaiting"
 import { refusedProductId } from "@/lib/error-codes"
 import { formatJalali, utcToLocal } from "@/lib/jalali"
 import { correctionPrefill } from "@/lib/order-correction"
@@ -26,7 +27,7 @@ import { classifyPaymentError } from "@/lib/payment-methods"
 import { DEFAULT_TZ, storeToday } from "@/lib/store-day"
 import { paymentErrorText } from "@/components/payment-methods/copy"
 import { T, type Channel } from "./copy"
-import { derive, orderTotal, type FrozenOrder } from "./derive"
+import { derive, orderTotal, resolveKit, type FrozenOrder } from "./derive"
 import type { PaymentUi } from "./payment-fields"
 import { useFeePreview } from "./use-fee-preview"
 import { Btn } from "./primitives"
@@ -49,6 +50,8 @@ import {
   type ServerIssue,
 } from "./state"
 import { useRecipes } from "./use-recipes"
+import { ShortagePanel, WaitingWarning } from "./shortage-panel"
+import { useStockCheck, useWaitingNeeds } from "./use-stock-check"
 import { Banners, EmptyView, LoadErrorView, LoadingView, ServerAlert, SuccessView, Toast } from "./views"
 import { useCurrency } from "@/lib/use-currency"
 
@@ -254,6 +257,27 @@ function SaleForm({
     : undefined
   const d = derive(state, catalog, products, recipes, { resolved, preview, methods, frozen })
 
+  // Orders waiting for materials (accounting-rules section 25): the stock check asks the backend, a short sale can be
+  // recorded as waiting, and a sale that takes stock the waiting orders need only gets a warning.
+  const stockState = useStockCheck(state.channel, state.lines, state.kit, !edit)
+  const shortCheck = stockState.status === "ready" && stockState.check.short === 1 ? stockState.check : null
+  const shortBlocks = shortCheck != null && state.status !== "DRAFT"
+  const waitingNeeds = useWaitingNeeds(!edit)
+  const overlaps = React.useMemo(() => {
+    if (edit || shortCheck != null || waitingNeeds.length === 0) return []
+    const sale = state.lines.flatMap((l) => {
+      const p = l.productId == null ? undefined : products.get(l.productId)
+      return p ? [{ id: p.id, stock: p.current_stock, madeToOrder: !!p.made_to_order, qty: l.qty }] : []
+    })
+    const recipeLines: Record<number, { material_id: number; quantity_needed: number; cost_basis: string; material_type: string }[]> = {}
+    for (const [id, r] of Object.entries(recipes)) if (r.status === "ok") recipeLines[Number(id)] = r.lines
+    const kit = resolveKit(state, catalog)
+    return waitingOverlap(
+      saleNeeds(sale, recipeLines, (kit?.items ?? []).map((k) => ({ material_id: k.material_id, quantity: k.quantity }))),
+      waitingNeeds
+    )
+  }, [edit, shortCheck, waitingNeeds, state, products, recipes, catalog])
+  const canWait = !d.waitDisabled && waitingStatus(state.status) != null && shortCheck != null
   // The form as the order was loaded (its own method id, even before the methods list is read), and what differs now.
   const [editInitial] = React.useState<FullEditForm | null>(() =>
     edit ? { ...fullEditForm(state, catalog, resolved, today), methodId: edit.order.payment_method_id } : null
@@ -278,9 +302,24 @@ function SaleForm({
   }
 
   // Never once saved: the success screen keeps this component mounted.
-  const canSave = !d.saveDisabled && !state.saving && !state.result
+  const canSave = !d.saveDisabled && !shortBlocks && !state.saving && !state.result
+  const canRecordWaiting = canWait && !state.saving && !state.result
+  // The summary names why saving is off: a sale that is short can only be recorded as waiting.
+  const summaryErrors = shortBlocks ? [...d.errors, T.shortTitle] : d.errors
   // A sale dated more than 31 days back asks once before it is saved (the day, shown in Jalali).
   const [staleDay, setStaleDay] = React.useState<string | null>(null)
+  const [staleWaiting, setStaleWaiting] = React.useState(false)
+  const recordWaiting = async () => {
+    if (!canRecordWaiting) return
+    const now = currentStoreDay(timeZone)
+    const day = orderDay(state, now)
+    if (isStaleSaleDay(day, now)) {
+      setStaleWaiting(true)
+      setStaleDay(day)
+      return
+    }
+    await submit(true)
+  }
   const save = async () => {
     if (!canSave) return
     // An edit asks the server what it would do first (the review), then saves from there.
@@ -291,6 +330,7 @@ function SaleForm({
     const now = currentStoreDay(timeZone)
     const day = orderDay(state, now)
     if (isStaleSaleDay(day, now)) {
+      setStaleWaiting(false)
       setStaleDay(day)
       return
     }
@@ -318,13 +358,13 @@ function SaleForm({
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     }
   }
-  const submit = async () => {
-    if (!canSave) return
+  const submit = async (waiting = false) => {
+    if (waiting ? !canRecordWaiting : !canSave) return
     dispatch({ type: "submitStart" })
     try {
       // Read the store's day now: a session can cross midnight.
       const body = buildOrderBody(state, resolved, currentStoreDay(timeZone))
-      const result = await createOrder(body)
+      const result = await createOrder(waiting ? waitingBody(body) : body)
       dispatch({ type: "submitSuccess", result })
       setToast(result.order.invoice_number ?? "")
       window.scrollTo({ top: 0 })
@@ -372,7 +412,7 @@ function SaleForm({
             variant="primary"
             onClick={() => {
               setStaleDay(null)
-              void submit()
+              void submit(staleWaiting)
             }}
           >
             {T.staleConfirm}
@@ -414,7 +454,7 @@ function SaleForm({
   const draft = edit ? undefined : toDraft
   const saveProps = {
     status: state.status,
-    disabled: d.saveDisabled,
+    disabled: d.saveDisabled || shortBlocks,
     saving: state.saving,
     onSave: save,
     label: edit ? T.editReview : undefined,
@@ -441,6 +481,16 @@ function SaleForm({
         editing={!!edit}
         pricesLocked={!!edit && fieldLocked(state, "money")}
       />
+      {shortCheck && (
+        <ShortagePanel
+          check={shortCheck}
+          status={state.status}
+          disabled={d.waitDisabled}
+          saving={state.saving}
+          onRecord={() => void recordWaiting()}
+        />
+      )}
+      {overlaps.length > 0 && <WaitingWarning overlaps={overlaps} />}
       <ShippingCard {...cardProps} />
       {mobile ? (
         <>
@@ -463,7 +513,7 @@ function SaleForm({
         <MobileSummarySheet
           summary={d.summary}
           catalog={catalog}
-          errors={d.errors}
+          errors={summaryErrors}
           serverAlert={<ServerAlert issue={state.serverIssue} onDraft={draft} compact />}
           {...saveProps}
         />
@@ -483,7 +533,7 @@ function SaleForm({
         summary={d.summary}
         channel={state.channel}
         catalog={catalog}
-        errors={d.errors}
+        errors={summaryErrors}
         serverAlert={serverAlert}
         onCancel={cancel}
         {...saveProps}

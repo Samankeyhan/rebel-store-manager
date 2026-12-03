@@ -44,6 +44,13 @@ export function StatusBadge({ status, className }: { status: string; className?:
   return <span className={cn(badgeBase, meta.badge, className)}>{meta.name}</span>
 }
 
+/** An order waiting for materials (accounting-rules section 25): paid or pending, nothing taken from stock yet. */
+export const AWAITING_NAME = "در انتظار متریال" // NEW
+
+export function AwaitingBadge({ className }: { className?: string }) {
+  return <span className={cn(badgeBase, "bg-warn-soft text-warn", className)}>{AWAITING_NAME}</span>
+}
+
 export function ChannelBadge({ channel, className }: { channel: string; className?: string }) {
   const meta = channelMeta(channel)
   if (!meta) return null

@@ -362,6 +362,26 @@ export const T = {
   vNoMethods: "روش پرداختی تعریف نشده؛ ابتدا در تنظیمات یک روش پرداخت بسازید.", // NEW
   vMethodUnavailable: "فهرست روش‌های پرداخت بارگذاری نشد و این کانال روش پیش‌فرض دارد؛ دوباره تلاش کنید.", // NEW
   v6: "تعداد باید حداقل ۱ باشد.",
+
+  // orders waiting for materials (accounting-rules section 25)
+  shortTitle: "کمبود موجودی", // NEW
+  shortLead:
+    "برای این فروش موجودی کافی نیست. می‌توانید آن را «در انتظار متریال» ثبت کنید: فروش و پرداخت ثبت می‌شود، اما موجودی همین حالا کم نمی‌شود و تا «ساخت و ارسال» در هیچ گزارشی حساب نمی‌شود.", // NEW
+  shortRow: (name: string, needed: string, available: string, missing: string, unit: string) =>
+    `«${name}»: لازم ${needed} ${unit}، موجود ${available}، کمبود ${missing}`, // NEW
+  shortSource: { LINE: "کالا", RECIPE: "دستور ساخت", KIT: "بسته‌بندی" } as Record<string, string>, // NEW
+  shortSpoken: (qty: string, unit: string) => `سفارش‌های در انتظار متریال هم ${qty} ${unit} از آن لازم دارند.`, // NEW
+  shortNoCost: (name: string) => `بهای «${name}» ثبت نشده؛ تا بها وارد نشود «ساخت و ارسال» انجام نمی‌شود.`, // NEW
+  shortPostage: "هزینهٔ پست هنگام «ساخت و ارسال» با برآورد همان روز ثبت می‌شود.", // NEW
+  shortCompleted: "وضعیت «تکمیل‌شده» به‌صورت «پرداخت‌شده» ثبت می‌شود، چون کالا هنوز ارسال نشده.", // NEW
+  shortDraft: "پیش‌نویس چیزی از موجودی کم نمی‌کند؛ برای ثبت در انتظار متریال، وضعیت را «در انتظار» یا «پرداخت‌شده» بگذارید.", // NEW
+  shortAction: "ثبت در انتظار متریال", // NEW
+  shortSaving: "در حال ثبت…", // NEW
+  shortChecking: "در حال بررسی موجودی…", // NEW
+  warnTitle: "این فروش موجودی مورد نیاز سفارش‌های در انتظار را می‌گیرد", // NEW
+  warnRow: (name: string, after: string, waiting: string, unit: string) =>
+    `«${name}»: بعد از این فروش ${after} ${unit} می‌ماند و سفارش‌های در انتظار متریال ${waiting} ${unit} لازم دارند.`, // NEW
+  warnNote: "موجودی رزرو نمی‌شود؛ این فقط یک هشدار است و فروش ثبت می‌شود.", // NEW
   saveFailedTitle: "ثبت سفارش انجام نشد",
   errorCode: "کد خطا:",
 
@@ -376,6 +396,9 @@ export const T = {
       ? `موجودی ${formatNumber(qty)} کالا و ۱ «${kitName}» کسر شد.`
       : `موجودی ${formatNumber(qty)} کالا کسر شد.`,
   stockNoteDraft: "پیش‌نویس ذخیره شد؛ موجودی تغییری نکرد.",
+  stockNoteWaiting:
+    "سفارش در انتظار متریال ثبت شد؛ موجودی کم نشد و تا «ساخت و ارسال» در هیچ گزارشی حساب نمی‌شود.", // NEW
+  waitingPageLink: "رفتن به سفارش‌های در انتظار متریال", // NEW
   printInvoice: "چاپ فاکتور (PDF)",
   viewOrder: "مشاهده سفارش",
   newSale: "ثبت فروش جدید",

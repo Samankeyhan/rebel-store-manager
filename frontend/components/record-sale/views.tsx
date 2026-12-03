@@ -10,6 +10,7 @@ import { formatQuantity } from "@/lib/persian-numbers"
 import { formatMoney } from "@/lib/money"
 import { T } from "./copy"
 import type { Banner } from "./derive"
+import { AwaitingBadge } from "@/components/common/status"
 import { Alert, Btn, ChannelBadge, StatusBadge, btnClass, cardClass } from "./primitives"
 import type { ServerIssue } from "./state"
 
@@ -147,7 +148,8 @@ export function SuccessView({
   const qty = items.reduce((n, i) => n + i.quantity, 0)
   const draft = order.status === "DRAFT"
   const kit = order.packaging_kit_id == null ? null : catalog.kits.find((k) => k.id === order.packaging_kit_id)
-  const note = draft ? T.stockNoteDraft : T.stockNote(qty, kit?.name ?? null)
+  const waiting = order.awaiting_materials === 1
+  const note = draft ? T.stockNoteDraft : waiting ? T.stockNoteWaiting : T.stockNote(qty, kit?.name ?? null)
   // A draft's profit isn't real yet (no costs frozen): «—», as in the design.
   const profit = draft ? null : result.profit
   const profitCls = profit == null ? "text-text-3" : profit < 0 ? "text-loss" : "text-profit"
@@ -185,6 +187,13 @@ export function SuccessView({
     </Link>
   )
 
+  const waitingLink = (cls: string) => (
+    <Link href="/orders/awaiting/" className={cls}>
+      <ExternalLink className="size-4" />
+      {T.waitingPageLink}
+    </Link>
+  )
+
   if (mobile) {
     return (
       <section aria-live="polite" className="flex flex-col items-center gap-3 px-1 py-6 text-center">
@@ -193,6 +202,7 @@ export function SuccessView({
         {inv}
         <div className="flex gap-2">
           <StatusBadge status={order.status} />
+          {waiting && <AwaitingBadge />}
           <ChannelBadge channel={order.channel} />
         </div>
         <div className={cn(cardClass, "mt-2 flex w-full flex-col gap-1.5 px-3.5 py-3")}>
@@ -216,6 +226,7 @@ export function SuccessView({
           </Btn>
           {print(btnClass("outline", "lg", "w-full"))}
           {view(btnClass("ghost", "lg", "w-full"))}
+          {waiting && waitingLink(btnClass("outline", "lg", "w-full"))}
         </div>
       </section>
     )
@@ -232,6 +243,7 @@ export function SuccessView({
         <div className="flex items-center gap-2.5">
           {inv}
           <StatusBadge status={order.status} />
+          {waiting && <AwaitingBadge />}
           <ChannelBadge channel={order.channel} />
         </div>
         <div className="my-2 grid w-full grid-cols-3 gap-2.5">
@@ -255,6 +267,7 @@ export function SuccessView({
         <div className="mt-1.5 flex flex-wrap justify-center gap-2">
           {print(btnClass("outline"))}
           {view(btnClass("outline"))}
+          {waiting && waitingLink(btnClass("outline"))}
           <Btn variant="primary" onClick={onNewSale}>
             <Plus className="size-4" />
             {T.newSale}
