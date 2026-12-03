@@ -50,6 +50,12 @@ export const A = {
   shopMin: (n: number) => `حداقل ${formatQuantity(n)}`, // NEW
   shopKindProduct: "کالا", // NEW
   shopKindMaterial: "متریال", // NEW
+  // dashboard card
+  cardLink: "فهرست سفارش‌ها", // NEW
+  cardNote: "الان؛ نه دورهٔ انتخاب‌شده. این سفارش‌ها هنوز در گزارش‌ها نیستند.", // NEW
+  cardCanSend: (n: number) => `${formatNumber(n)} سفارش با موجودی فعلی قابل ارسال`, // NEW
+  cardDays: (n: number) => `${A.days(n)} در انتظار`, // NEW
+  cardHeldNote: "پول است، سود نیست", // NEW
   // banner on the order page
   bannerTitle: "این سفارش در انتظار متریال است", // NEW
   bannerBody:

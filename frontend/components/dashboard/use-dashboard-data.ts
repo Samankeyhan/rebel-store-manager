@@ -32,6 +32,8 @@ import {
   type ProfitAndLoss,
   type PurchasesSummary,
   type ShippingSummary,
+  getAwaiting,
+  type AwaitingList,
 } from "@/lib/api"
 import type { IsoRange } from "@/lib/jalali"
 import { DEFAULT_TZ } from "./period"
@@ -124,8 +126,11 @@ export function useDashboardData(range: IsoRange | null) {
   // Consignment now (goods out, what is owed): not the period, and not P&L (accounting-rules section 24).
   const consignment = useLoad<ConsignmentSummary>("CONSIGNMENT", "all", () => getConsignmentSummary())
 
+  // Orders waiting for materials now (not the period, and in no P&L figure: accounting-rules section 25).
+  const awaiting = useLoad<AwaitingList>("ORDERS", "all", () => getAwaiting())
+
   // What the shop owes its suppliers now: cash and debt, never P&L (accounting-rules section 21).
   const payables = useLoad<Payables>("PAYABLES", "all", () => getPayables())
 
-  return { pnl, channels, purchases, shipping, orders, catalog, lowStock, settlements, consignment, payables }
+  return { pnl, channels, purchases, shipping, orders, catalog, lowStock, settlements, consignment, payables, awaiting }
 }

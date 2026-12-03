@@ -11,6 +11,7 @@ import { btnClass } from "@/components/record-sale/primitives"
 import { formatJalali, wholeMonthLabel, type IsoRange } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 import { D } from "./copy"
+import { AwaitingCard } from "./awaiting-card"
 import { ConsignmentCard } from "./consignment-card"
 import { KpiCards } from "./kpi-cards"
 import { PayablesCard } from "./payables-card"
@@ -102,6 +103,8 @@ export function Dashboard() {
           <RecentOrders orders={data.orders} timeZone={timeZone ?? "Asia/Tehran"} mobile={mobile} />
         </div>
       </div>
+
+      <AwaitingCard awaiting={data.awaiting} timeZone={timeZone ?? "Asia/Tehran"} mobile={mobile} />
 
       <SettlementsCard pending={data.settlements} mobile={mobile} />
 
