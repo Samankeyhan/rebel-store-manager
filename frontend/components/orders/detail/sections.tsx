@@ -643,8 +643,8 @@ export function InternalCard({
         <div className="flex flex-col">
           <Row
             label={D.refundOriginal}
-            value={<Money value={detail.profit} unitClassName="text-current" />}
-            className={cn("font-bold", detail.profit < 0 ? "text-loss" : "text-profit")}
+            value={<Money value={detail.profit ?? 0} unitClassName="text-current" />}
+            className={cn("font-bold", (detail.profit ?? 0) < 0 ? "text-loss" : "text-profit")}
           />
           <span className="text-[11px] text-text-3">{D.refundOriginalNote}</span>
         </div>
@@ -654,6 +654,9 @@ export function InternalCard({
         </span>
       </>
     )
+  } else if (detail.profit == null) {
+    // An order waiting for materials has no frozen cost yet, so no profit (accounting-rules section 25).
+    bottom = <span className="text-xs text-text-2">{D.awaitingProfitNote}</span> // NEW
   } else {
     const profit = detail.profit
     const margin = marginPct(profit, detail.customer_total)

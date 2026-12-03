@@ -320,6 +320,8 @@ export const D = {
     `${names}؛ این سفارش پیش از ثبت بهای زمان فروش روی موجودی ثبت شده، پس بهای این اقلام تغییر نمی‌کند.`, // NEW
   voidReportsBody: (month: string, total: number, profit: number) =>
     `از فروش و سود ${month} حذف می‌شود: مبلغ ${formatMoney(total)}، سود ${formatMoney(profit)}.`, // NEW
+  voidAwaitingReports: "این سفارش در انتظار متریال است و در هیچ گزارشی حساب نشده؛ با ابطال، گزارش‌ها تغییری نمی‌کنند.", // NEW
+  awaitingProfitNote: "سود پس از «ساخت و ارسال» مشخص می‌شود؛ تا آن زمان بهای تمام‌شده ثبت نشده است.", // NEW
   voidFeeLead: "کارمزد زیان حساب نمی‌شود:", // NEW
   voidFeeBody: (fee: number) => `${formatMoney(fee)}؛ این فروش انجام نشده بوده است.`, // NEW
   voidPendingLead: "تسویه:", // NEW

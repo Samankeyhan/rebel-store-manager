@@ -329,10 +329,10 @@ export function RefundDialog({
           <span
             className={cn(
               "font-bold tabular-nums",
-              p.detail.profit < 0 ? "text-loss" : "text-profit"
+              (p.detail.profit ?? 0) < 0 ? "text-loss" : "text-profit"
             )}
           >
-            {formatMoney(p.detail.profit)}
+            {formatMoney(p.detail.profit ?? 0)}
           </span>
         </div>
         <div className="flex flex-col">
@@ -389,7 +389,9 @@ export function VoidEffects({ preview }: { preview: VoidPreview }) {
         </Effect>
       )}
       <Effect tone="flat" icon={ChartColumn} lead={D.effReportsLead}>
-        <span className="tabular-nums">{D.voidReportsBody(month, preview.customer_total, preview.profit)}</span>
+        <span className="tabular-nums">
+          {preview.profit == null ? D.voidAwaitingReports : D.voidReportsBody(month, preview.customer_total, preview.profit)}
+        </span>
       </Effect>
       {preview.transaction_fee > 0 && (
         <Effect tone="flat" icon={Percent} lead={D.voidFeeLead}>

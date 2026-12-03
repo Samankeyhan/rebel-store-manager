@@ -402,6 +402,7 @@ export interface paths {
          * @description settlement_state: "pending" (paid, has a payment method, not yet
          *     settled) or "settled" (in a settlement); anything else is a 422.
          *     VOIDED orders are left out unless include_voided=true or status=VOIDED.
+         *     awaiting=true: only orders waiting for materials; awaiting=false: none of them (section 25).
          */
         get: operations["read_orders_orders_get"];
         put?: never;
@@ -440,6 +441,112 @@ export interface paths {
          *     DRAFT orders commit no stock and freeze no costs until they leave DRAFT.
          */
         post: operations["create_order_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/awaiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Awaiting Orders
+         * @description The orders waiting for materials, oldest first: what each is short of, `fifo_fulfillable` (can be sent, going
+         *     oldest first), days waiting, and the summary (count, oldest, money held). Read-only (section 25).
+         */
+        get: operations["read_awaiting_orders_orders_awaiting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/awaiting/shopping-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Awaiting Shopping List
+         * @description What the waiting orders need together minus the stock: per product and material `to_buy` and `to_min`, with the
+         *     orders behind each item. Read-only (section 25).
+         */
+        get: operations["read_awaiting_shopping_list_orders_awaiting_shopping_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/stock-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Order Stock
+         * @description Read-only: the lines and kit of a sale form against the stock. `short` false = a normal sale commits; true lists
+         *     every product and material that is short (`missing`), and the sale may be recorded as waiting for materials
+         *     (POST /orders with awaiting_materials). Writes nothing.
+         */
+        post: operations["check_order_stock_orders_stock_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/fulfil-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Fulfil
+         * @description What «ساخت و ارسال» would do to these waiting orders (oldest first) and every refusal (`blockers`). The figures
+         *     are the real commit's, rolled back: nothing is written.
+         */
+        post: operations["preview_fulfil_orders_fulfil_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/fulfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fulfil
+         * @description «ساخت و ارسال»: take the stock of the waiting orders as a normal sale does (today's costs) and book them at the
+         *     fulfilment moment. All or nothing, one audit operation.
+         */
+        post: operations["fulfil_orders_fulfil_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2479,6 +2586,150 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** AwaitingItemOut */
+        AwaitingItemOut: {
+            /** Product Id */
+            product_id: number;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+        };
+        /**
+         * AwaitingOrderOut
+         * @description A waiting order's list row plus what the waiting screen needs (section 25).
+         */
+        AwaitingOrderOut: {
+            /** Id */
+            id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Order Date */
+            order_date: string;
+            /** Status */
+            status: string;
+            /** Channel */
+            channel: string;
+            /** Customer Name */
+            customer_name: string | null;
+            /**
+             * Shipping Charge
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            shipping_charge: number;
+            /**
+             * Postage Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            postage_cost: number;
+            /**
+             * Transaction Fee
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            transaction_fee: number;
+            /** Notes */
+            notes: string | null;
+            /** Packaging Kit Id */
+            packaging_kit_id: number | null;
+            /**
+             * Packaging Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            packaging_cost: number;
+            /** Stock Committed */
+            stock_committed: number;
+            /** Payment Method Id */
+            payment_method_id: number | null;
+            /** Payment Reference */
+            payment_reference: string | null;
+            /** Paid Date */
+            paid_date: string | null;
+            /** Expected Settlement Date */
+            expected_settlement_date: string | null;
+            /** Paid Jalali Year */
+            paid_jalali_year: number | null;
+            /** Paid Jalali Month */
+            paid_jalali_month: number | null;
+            /** Settlement Id */
+            settlement_id: number | null;
+            /** Payment Method Name */
+            payment_method_name: string | null;
+            /** Void Reason */
+            void_reason: string | null;
+            /** Voided At */
+            voided_at: string | null;
+            /** Replaces Order Id */
+            replaces_order_id: number | null;
+            /** Consignee Id */
+            consignee_id: number | null;
+            consignment_payment?: components["schemas"]["ConsignmentPaymentOut"] | null;
+            /** Ordered At */
+            ordered_at: string | null;
+            /** Sale Moment */
+            sale_moment: string;
+            /** Awaiting Materials */
+            awaiting_materials: number;
+            /**
+             * Customer Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            customer_total: number;
+            /** Profit */
+            profit: number | null;
+            /** Days Waiting */
+            days_waiting: number;
+            /** Items */
+            items: components["schemas"]["AwaitingItemOut"][];
+            /** Shortages Alone */
+            shortages_alone: components["schemas"]["AwaitingShortageOut"][];
+            /** Fifo Fulfillable */
+            fifo_fulfillable: number;
+            /** Problem */
+            problem: string | null;
+        };
+        /** AwaitingOut */
+        AwaitingOut: {
+            summary: components["schemas"]["AwaitingSummaryOut"];
+            /** Orders */
+            orders: components["schemas"]["AwaitingOrderOut"][];
+        };
+        /**
+         * AwaitingShortageOut
+         * @description What a waiting order is short of against the whole stock (the others take nothing).
+         */
+        AwaitingShortageOut: {
+            /**
+             * Item Type
+             * @enum {string}
+             */
+            item_type: "PRODUCT" | "MATERIAL";
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Unit */
+            unit: string;
+            /** Needed */
+            needed: number;
+            /** Available */
+            available: number;
+            /** Missing */
+            missing: number;
+            /** Sources */
+            sources: ("LINE" | "RECIPE" | "KIT")[];
+        };
+        /** AwaitingSummaryOut */
+        AwaitingSummaryOut: {
+            /** Count */
+            count: number;
+            /** Oldest Order Date */
+            oldest_order_date: string | null;
+            /**
+             * Money Held
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            money_held: number;
+        };
         /** BackupCreated */
         BackupCreated: {
             /** Name */
@@ -2554,6 +2805,8 @@ export interface components {
             invoice_number: string | null;
             /** Status */
             status: string;
+            /** Awaiting Materials */
+            awaiting_materials: number;
         };
         /** CancelItemOut */
         CancelItemOut: {
@@ -3665,8 +3918,38 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_PERIOD_ORDER" | "NOT_FOUND" | "PAID_DATE_NOT_ALLOWED" | "PAYMENT_METHOD_REQUIRED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "VOID_REASON_REQUIRED";
+            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_PERIOD_ORDER" | "NOT_FOUND" | "ORDER_NOT_SHORT" | "PAID_DATE_NOT_ALLOWED" | "PAYMENT_METHOD_REQUIRED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "VOID_REASON_REQUIRED";
             details: components["schemas"]["NoDetails"];
+        };
+        /** ErrorBodyFulfilDateBeforeOrder */
+        ErrorBodyFulfilDateBeforeOrder: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "FULFIL_DATE_BEFORE_ORDER";
+            details: components["schemas"]["FulfilDateBeforeOrderDetails"];
+        };
+        /** ErrorBodyFulfilStockShort */
+        ErrorBodyFulfilStockShort: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "FULFIL_STOCK_SHORT";
+            details: components["schemas"]["FulfilStockShortDetails"];
         };
         /** ErrorBodyInsufficientStock */
         ErrorBodyInsufficientStock: {
@@ -3788,6 +4071,21 @@ export interface components {
             code: "CATEGORY_DUPLICATE_NAME" | "NAME_DUPLICATE" | "PAYMENT_METHOD_DUPLICATE_NAME";
             details: components["schemas"]["NameDuplicateDetails"];
         };
+        /** ErrorBodyOrderAwaitingMaterials */
+        ErrorBodyOrderAwaitingMaterials: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "ORDER_AWAITING_MATERIALS";
+            details: components["schemas"]["OrderAwaitingMaterialsDetails"];
+        };
         /** ErrorBodyOrderBulkNotEligible */
         ErrorBodyOrderBulkNotEligible: {
             /** Type */
@@ -3832,6 +4130,21 @@ export interface components {
              */
             code: "ORDER_EDIT_NOT_ALLOWED";
             details: components["schemas"]["OrderEditNotAllowedDetails"];
+        };
+        /** ErrorBodyOrderNotAwaiting */
+        ErrorBodyOrderNotAwaiting: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "ORDER_NOT_AWAITING";
+            details: components["schemas"]["OrderNotAwaitingDetails"];
         };
         /** ErrorBodyOrderNotPaid */
         ErrorBodyOrderNotPaid: {
@@ -4331,7 +4644,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyDistributionOverlap"] | components["schemas"]["ErrorBodyPeriodDistributed"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyDistributionOverlap"] | components["schemas"]["ErrorBodyPeriodDistributed"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyBackupFailed"];
         };
         /**
          * ErrorItem
@@ -4471,6 +4784,143 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             after: number;
+        };
+        /** FulfilDateBeforeOrderDetails */
+        FulfilDateBeforeOrderDetails: {
+            /** Order Id */
+            order_id: number;
+            /** Order Day */
+            order_day: string;
+        };
+        /** FulfilIn */
+        FulfilIn: {
+            /** Order Ids */
+            order_ids: number[];
+            /** Fulfil Date */
+            fulfil_date?: string | null;
+        };
+        /** FulfilLineOut */
+        FulfilLineOut: {
+            /** Product Id */
+            product_id: number;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /** From Stock */
+            from_stock: number;
+            /** To Make */
+            to_make: number;
+            /**
+             * Unit Cost At Time
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_cost_at_time: number;
+        };
+        /** FulfilMaterialOut */
+        FulfilMaterialOut: {
+            /** Material Id */
+            material_id: number;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Cost */
+            unit_cost: number | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "PRODUCTION_CONSUMPTION" | "PACKAGING";
+        };
+        /** FulfilOrderPreviewOut */
+        FulfilOrderPreviewOut: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Lines */
+            lines: components["schemas"]["FulfilLineOut"][];
+            /** Materials */
+            materials: components["schemas"]["FulfilMaterialOut"][];
+            /**
+             * Cogs
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            cogs: number;
+            /**
+             * Packaging Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            packaging_cost: number;
+            /**
+             * Postage Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            postage_cost: number;
+            /**
+             * Transaction Fee
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            transaction_fee: number;
+            /**
+             * Customer Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            customer_total: number;
+            /** Profit */
+            profit: number | null;
+        };
+        /** FulfilOut */
+        FulfilOut: {
+            /** Count */
+            count: number;
+            /** Orders */
+            orders: components["schemas"]["FulfilRowOut"][];
+        };
+        /**
+         * FulfilPreviewOut
+         * @description What «ساخت و ارسال» would do; `blockers` ({code, details}) is empty when it may be done, and then `orders` holds
+         *     each order's figures (oldest first).
+         */
+        FulfilPreviewOut: {
+            /** Fulfil Date */
+            fulfil_date: string | null;
+            /** Orders */
+            orders: components["schemas"]["FulfilOrderPreviewOut"][];
+            /** Blockers */
+            blockers: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** FulfilRowOut */
+        FulfilRowOut: {
+            /** Id */
+            id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Status */
+            status: string;
+            /** Order Date */
+            order_date: string;
+            /** Ordered At */
+            ordered_at: string | null;
+        };
+        /** FulfilShortOrder */
+        FulfilShortOrder: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Shortages */
+            shortages: components["schemas"]["ShortageOut"][];
+        };
+        /** FulfilStockShortDetails */
+        FulfilStockShortDetails: {
+            /** Orders */
+            orders: components["schemas"]["FulfilShortOrder"][];
         };
         /** HandoverCancel */
         HandoverCancel: {
@@ -5146,6 +5596,13 @@ export interface components {
              */
             payment_status: "UNPAID" | "PARTIAL" | "PAID";
         };
+        /** OrderAwaitingMaterialsDetails */
+        OrderAwaitingMaterialsDetails: {
+            /** Order Id */
+            order_id: number;
+            /** Action */
+            action: string;
+        };
         /** OrderBulkNotEligibleDetails */
         OrderBulkNotEligibleDetails: {
             /** Ineligible */
@@ -5220,6 +5677,11 @@ export interface components {
             payment_reference?: string | null;
             /** Paid Date */
             paid_date?: string | null;
+            /**
+             * Awaiting Materials
+             * @default false
+             */
+            awaiting_materials?: boolean;
         };
         /** OrderDetailOut */
         OrderDetailOut: {
@@ -5231,11 +5693,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             customer_total: number;
-            /**
-             * Profit
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            profit: number;
+            /** Profit */
+            profit: number | null;
         };
         /** OrderDuplicateItemDetails */
         OrderDuplicateItemDetails: {
@@ -5306,9 +5765,9 @@ export interface components {
             order_day: components["schemas"]["FigureDayOut"];
             customer_total: components["schemas"]["FigureRialOut"];
             transaction_fee: components["schemas"]["FigureRialOut"];
-            cogs: components["schemas"]["FigureRialOut"];
+            cogs: components["schemas"]["FigureRialOrNoneOut"];
             packaging_cost: components["schemas"]["FigureRialOut"];
-            profit: components["schemas"]["FigureRialOut"];
+            profit: components["schemas"]["FigureRialOrNoneOut"];
             expected_settlement_date: components["schemas"]["FigureDayOut"];
             paid_date: components["schemas"]["FigureDayOut"];
             settlement_amount: components["schemas"]["FigureRialOrNoneOut"];
@@ -5368,11 +5827,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             discount_amount: number;
-            /**
-             * Unit Cost At Time
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            unit_cost_at_time: number;
+            /** Unit Cost At Time */
+            unit_cost_at_time: number | null;
         };
         /** OrderEditNotAllowedDetails */
         OrderEditNotAllowedDetails: {
@@ -5568,6 +6024,12 @@ export interface components {
             /** Consignee Id */
             consignee_id: number | null;
             consignment_payment?: components["schemas"]["ConsignmentPaymentOut"] | null;
+            /** Ordered At */
+            ordered_at: string | null;
+            /** Sale Moment */
+            sale_moment: string;
+            /** Awaiting Materials */
+            awaiting_materials: number;
             /**
              * Customer Total
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -5575,6 +6037,15 @@ export interface components {
             customer_total: number;
             /** Profit */
             profit: number | null;
+        };
+        /** OrderNotAwaitingDetails */
+        OrderNotAwaitingDetails: {
+            /** Order Id */
+            order_id: number;
+            /** Status */
+            status: string;
+            /** Stock Committed */
+            stock_committed: number;
         };
         /** OrderNotPaidDetails */
         OrderNotPaidDetails: {
@@ -5648,6 +6119,12 @@ export interface components {
             /** Consignee Id */
             consignee_id: number | null;
             consignment_payment?: components["schemas"]["ConsignmentPaymentOut"] | null;
+            /** Ordered At */
+            ordered_at: string | null;
+            /** Sale Moment */
+            sale_moment: string;
+            /** Awaiting Materials */
+            awaiting_materials: number;
             /** Replaces Invoice Number */
             replaces_invoice_number: string | null;
             /** Replaced By Order Id */
@@ -7602,6 +8079,67 @@ export interface components {
              */
             postage_gap: number;
         };
+        /** ShoppingItemOut */
+        ShoppingItemOut: {
+            /**
+             * Item Type
+             * @enum {string}
+             */
+            item_type: "PRODUCT" | "MATERIAL";
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Unit */
+            unit: string;
+            /** Needed */
+            needed: number;
+            /** In Stock */
+            in_stock: number;
+            /** To Buy */
+            to_buy: number;
+            /** Min Stock */
+            min_stock: number | null;
+            /** To Min */
+            to_min: number;
+            /** No Cost */
+            no_cost: boolean;
+            /** Orders */
+            orders: components["schemas"]["ShoppingOrderOut"][];
+        };
+        /** ShoppingListOut */
+        ShoppingListOut: {
+            /** Items */
+            items: components["schemas"]["ShoppingItemOut"][];
+        };
+        /** ShoppingOrderOut */
+        ShoppingOrderOut: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Quantity */
+            quantity: number;
+        };
+        /** ShortageOut */
+        ShortageOut: {
+            /** Item Type */
+            item_type: string;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Unit */
+            unit: string;
+            /** Needed */
+            needed: number;
+            /** Available */
+            available: number;
+            /** Missing */
+            missing: number;
+            /** Sources */
+            sources: string[];
+        };
         /**
          * StaleItem
          * @description An item whose live stock differs from the quantity the count was made against.
@@ -7617,6 +8155,68 @@ export interface components {
             expected: number;
             /** Actual */
             actual: number;
+        };
+        /**
+         * StockCheckIn
+         * @description The lines of a sale form and its kit, checked against the stock without writing anything.
+         */
+        StockCheckIn: {
+            /** Channel */
+            channel: string;
+            /** Items */
+            items: components["schemas"]["StockCheckItem"][];
+            /**
+             * Packaging Kit Id
+             * @default default
+             */
+            packaging_kit_id?: number | "default" | null;
+        };
+        /** StockCheckItem */
+        StockCheckItem: {
+            /** Product Id */
+            product_id: number;
+            /** Quantity */
+            quantity: number;
+        };
+        /** StockCheckOut */
+        StockCheckOut: {
+            /** Short */
+            short: number;
+            /** Shortages */
+            shortages: components["schemas"]["StockShortageOut"][];
+            /** No Cost */
+            no_cost: components["schemas"]["StockNoCostOut"][];
+        };
+        /** StockNoCostOut */
+        StockNoCostOut: {
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+        };
+        /** StockShortageOut */
+        StockShortageOut: {
+            /**
+             * Item Type
+             * @enum {string}
+             */
+            item_type: "PRODUCT" | "MATERIAL";
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Unit */
+            unit: string;
+            /** Needed */
+            needed: number;
+            /** Available */
+            available: number;
+            /** Missing */
+            missing: number;
+            /** Sources */
+            sources: ("LINE" | "RECIPE" | "KIT")[];
+            /** Waiting Demand */
+            waiting_demand: number;
         };
         /** StocktakeAfterHandoverDetails */
         StocktakeAfterHandoverDetails: {
@@ -7943,11 +8543,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             customer_total: number;
-            /**
-             * Profit
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            profit: number;
+            /** Profit */
+            profit: number | null;
             /**
              * Transaction Fee
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -8124,13 +8721,25 @@ export interface components {
          *     CONSIGNEE_PAYMENT_ORDER_MISMATCH index, order_id: not an open consignment sale of that consignee
          *     CONSIGNEE_PAYMENT_BEFORE_SALE    index, order_id, sale_date (local day), payment_date (local day): a payment dated
          *                                      before the sale it pays
+         *     ORDER_NOT_SHORT                  - : an order was recorded as waiting for materials (awaiting_materials) but every
+         *                                      product and material it needs is in stock
+         *     ORDER_AWAITING_MATERIALS         order_id, action (status, bulk_status, refund, correct, edit_postage): the order is
+         *                                      paid but waits for materials (stock_committed 0), so it cannot be marked completed,
+         *                                      refunded or corrected, and its postage (taken when it is fulfilled) is not edited
+         *     ORDER_NOT_AWAITING               order_id, status, stock_committed: «ساخت و ارسال» takes only orders that wait for
+         *                                      materials (PENDING or PAID, stock_committed 0)
+         *     FULFIL_STOCK_SHORT               orders: [{order_id, invoice_number, shortages: [{item_type, item_id, item_name, unit,
+         *                                      needed, available, missing, sources}]}]: the stock still does not cover the listed
+         *                                      orders (oldest first, each order after the stock the older ones take)
+         *     FULFIL_DATE_BEFORE_ORDER         order_id, order_day (local day) (field fulfil_date): the booking day is before the
+         *                                      day the order was made
          *
          *     The five class defaults (APP_ERROR, NOT_FOUND, VALIDATION_FAILED,
          *     CONFLICT, INSUFFICIENT_STOCK) carry no details, except INSUFFICIENT_STOCK:
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "DISTRIBUTION_PERIOD_OVERLAP" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_PERIOD_ORDER" | "PERIOD_ALREADY_DISTRIBUTED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "DISTRIBUTION_PERIOD_OVERLAP" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_PERIOD_ORDER" | "PERIOD_ALREADY_DISTRIBUTED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;
@@ -9704,6 +10313,7 @@ export interface operations {
                 payment_method_id?: number | null;
                 settlement_state?: string | null;
                 include_voided?: boolean;
+                awaiting?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -9778,6 +10388,298 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderDetailOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_awaiting_orders_orders_awaiting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaitingOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_awaiting_shopping_list_orders_awaiting_shopping_list_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingListOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    check_order_stock_orders_stock_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCheckOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_fulfil_orders_fulfil_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FulfilIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FulfilPreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    fulfil_orders_fulfil_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FulfilIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FulfilOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

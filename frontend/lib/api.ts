@@ -132,6 +132,8 @@ export type OrderListParams = {
   settlement_state?: "pending" | "settled" | null
   /** VOIDED orders are left out unless asked (or status is "VOIDED"). */
   include_voided?: boolean
+  /** Only the orders waiting for materials (accounting-rules section 25). */
+  awaiting?: boolean
 }
 
 export function listOrders(params: OrderListParams = {}): Promise<OrderListItem[]> {
@@ -226,6 +228,47 @@ export type OrderBulkStatusResult = Schemas["OrderBulkStatusOut"]
  */
 export function bulkUpdateOrderStatus(body: Schemas["OrderBulkStatus"]): Promise<OrderBulkStatusResult> {
   return apiFetch<OrderBulkStatusResult>("/orders/bulk-status", { method: "POST", body: JSON.stringify(body) })
+}
+
+// --- Orders waiting for materials («در انتظار متریال», accounting-rules section 25) ---
+
+export type StockCheckBody = Schemas["StockCheckIn"]
+export type StockCheck = Schemas["StockCheckOut"]
+export type StockShortage = Schemas["StockShortageOut"]
+
+/** Read-only: the sale form's lines and kit against the stock (`short` 1 = something is short). Writes nothing. */
+export function stockCheck(body: StockCheckBody): Promise<StockCheck> {
+  return apiFetch<StockCheck>("/orders/stock-check", { method: "POST", body: JSON.stringify(body) })
+}
+
+export type AwaitingList = Schemas["AwaitingOut"]
+export type AwaitingOrder = Schemas["AwaitingOrderOut"]
+
+/** The orders waiting for materials, oldest first, with `fifo_fulfillable` (can be sent, going oldest first). */
+export function getAwaiting(): Promise<AwaitingList> {
+  return apiFetch<AwaitingList>("/orders/awaiting")
+}
+
+export type ShoppingList = Schemas["ShoppingListOut"]
+export type ShoppingItem = Schemas["ShoppingItemOut"]
+
+/** What the waiting orders need together minus the stock: `to_buy` and `to_min` per item. */
+export function getShoppingList(): Promise<ShoppingList> {
+  return apiFetch<ShoppingList>("/orders/awaiting/shopping-list")
+}
+
+export type FulfilBody = Schemas["FulfilIn"]
+export type FulfilPreview = Schemas["FulfilPreviewOut"]
+export type FulfilResult = Schemas["FulfilOut"]
+
+/** What «ساخت و ارسال» would do (the real commit rolled back) and every refusal (`blockers`). Writes nothing. */
+export function previewFulfil(body: FulfilBody): Promise<FulfilPreview> {
+  return apiFetch<FulfilPreview>("/orders/fulfil-preview", { method: "POST", body: JSON.stringify(body) })
+}
+
+/** «ساخت و ارسال»: takes the stock of the waiting orders as a normal sale does; all or nothing. */
+export function fulfilOrders(body: FulfilBody): Promise<FulfilResult> {
+  return apiFetch<FulfilResult>("/orders/fulfil", { method: "POST", body: JSON.stringify(body) })
 }
 
 export type Settings = Schemas["SettingsOut"]

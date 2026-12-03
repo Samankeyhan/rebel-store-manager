@@ -155,7 +155,7 @@ export function ConsignmentOrderView({
               </dd>
             </>
           )}
-          {!voided && (
+          {!voided && detail.profit != null && (
             <>
               <dt className="text-text-3">{C.itemProfit}</dt>
               <dd className="text-end">
