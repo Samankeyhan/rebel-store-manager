@@ -66,7 +66,7 @@ export function AwaitingPage() {
     }
   }, [attempt])
 
-  const rows = orders.status === "ready" ? orders.data.orders : []
+  const rows = React.useMemo(() => (orders.status === "ready" ? orders.data.orders : []), [orders])
   const plan = React.useMemo(() => planFulfil(rows, selected), [rows, selected])
   const today = storeToday(new Date(), timeZone)
 

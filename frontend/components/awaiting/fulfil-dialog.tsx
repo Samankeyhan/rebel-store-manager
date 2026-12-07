@@ -46,10 +46,26 @@ export function FulfilDialog({
   // The day is sent only when it differs from today: the server's default is now (what the dialog showed).
   const dayParam = day === today ? null : day
 
-  React.useEffect(() => {
-    if (!open) return
-    let cancelled = false
+  // A new set of orders or a new day asks again (state reset while rendering, not in an effect).
+  const askKey = open ? `${idsKey}|${dayParam ?? ""}` : null
+  const [askedKey, setAskedKey] = React.useState<string | null>(null)
+  if (askKey !== null && askedKey !== askKey) {
+    setAskedKey(askKey)
     setLoad({ status: "loading" })
+  }
+  // Each time the dialog opens it starts on today with no old message.
+  const [wasOpen, setWasOpen] = React.useState(false)
+  if (open && !wasOpen) {
+    setWasOpen(true)
+    setDay(today)
+    setError(null)
+  } else if (!open && wasOpen) {
+    setWasOpen(false)
+  }
+
+  React.useEffect(() => {
+    if (askKey === null) return
+    let cancelled = false
     previewFulfil(fulfilBody(orders, dayParam)).then(
       (preview) => !cancelled && setLoad({ status: "ready", preview }),
       () => !cancelled && setLoad({ status: "failed" })
@@ -57,16 +73,9 @@ export function FulfilDialog({
     return () => {
       cancelled = true
     }
-    // `orders` is read through idsKey; a new list of the same ids does not ask again.
+    // `orders` and the day are read through askKey; a new list of the same ids does not ask again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, idsKey, dayParam])
-
-  React.useEffect(() => {
-    if (open) {
-      setDay(today)
-      setError(null)
-    }
-  }, [open, today])
+  }, [askKey])
 
   const blockers = load.status === "ready" ? load.preview.blockers : []
   const blockerTexts = blockers.map((b) =>
