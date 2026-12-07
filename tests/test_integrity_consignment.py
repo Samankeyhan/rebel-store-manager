@@ -4,8 +4,17 @@ hand-over, a return and a cancelled hand-over passes every check, and each corru
 import pytest
 
 from db.consignees import add_consignee
-from db.consignments import cancel_handover, get_handover, record_consignment_return, record_handover
+from db.consignments import (
+    cancel_handover,
+    get_handover,
+    record_consignment_return,
+    record_consignment_sale,
+    record_handover,
+    update_handover,
+)
 from db.adjustments import record_stock_adjustment
+from db.errors import ConflictError, ErrorCode
+from db.order_voids import void_order
 from db.products import add_product
 from tests.helpers import cat
 from tests.test_integrity_check import fails, run, writable
@@ -192,7 +201,6 @@ def test_hand_over_numbers_are_checked_with_the_invoice_numbers(shop, test_db):
 def sold(shop, test_db):
     """The shop plus a sale of 2 units on hand-over A (price 2,100, cost 500) paid in part."""
     from db.consignee_payments import record_consignee_payment
-    from db.consignments import record_consignment_sale
 
     order = record_consignment_sale(test_db, shop["consignee"], [{"consignment_line_id": shop["line"], "quantity": 2}],
                                     sale_date="2026-11-20")
@@ -277,3 +285,75 @@ def test_an_allocation_to_a_voided_or_foreign_sale_or_before_the_sale_is_named(s
     raw.execute("UPDATE consignee_payment_allocations SET order_id = 999999 WHERE payment_id = ?", (sold["payment"],))
     raw.close()
     assert any("pays no consignment sale" in row for row in fails(run(test_db), "m"))
+
+
+# ------------------------------------------------------------------ voided sales keep their own frozen values
+
+
+@pytest.fixture
+def repriced(test_db):
+    """A line handed over at 840,000 with two sales on it, the shape of the live shop's case."""
+    consignee = add_consignee(test_db, "Fictional Consignee")
+    product = stocked_product(test_db, stock=20, unit_cost=500)
+    handover = record_handover(test_db, consignee, [{"product_id": product, "quantity": 5, "unit_price": 840_000}],
+                               handover_date="2026-10-10")
+    line = get_handover(test_db, handover)["lines"][0]["id"]
+    sales = [record_consignment_sale(test_db, consignee, [{"consignment_line_id": line, "quantity": 1}], sale_date="2026-11-20")
+             for _ in range(2)]
+    test_db.commit()
+    return {"consignee": consignee, "product": product, "handover": handover, "line": line, "sales": sales}
+
+
+def _reprice(conn, repriced, price=700_000):
+    update_handover(conn, repriced["handover"], lines=[{"line_id": repriced["line"], "unit_price": price}])
+
+
+def _void_all(conn, repriced):
+    for order_id in repriced["sales"]:
+        void_order(conn, order_id, "entered by mistake")
+    conn.commit()
+
+
+def test_the_price_of_a_line_with_an_active_sale_cannot_change(repriced, test_db):
+    void_order(test_db, repriced["sales"][0], "entered by mistake")  # the other sale is still active
+    with pytest.raises(ConflictError) as info:
+        _reprice(test_db, repriced)
+    assert info.value.code == ErrorCode.CONSIGNMENT_HAS_ACTIVITY
+    assert get_handover(test_db, repriced["handover"])["lines"][0]["unit_price"] == 840_000
+
+
+def test_voided_sales_keep_their_price_after_the_line_is_repriced(repriced, test_db):
+    _void_all(test_db, repriced)
+    _reprice(test_db, repriced)
+    test_db.commit()
+    assert get_handover(test_db, repriced["handover"])["lines"][0]["unit_price"] == 700_000
+    result = run(test_db)["m"]
+    assert result.status == "PASS", [r.render() for r in result.fails]
+
+
+def test_a_voided_sale_is_not_compared_with_the_line_cost_or_day(repriced, test_db):
+    _void_all(test_db, repriced)
+    update_handover(test_db, repriced["handover"], handover_date="2026-11-25")  # after the voided sales' day
+    test_db.commit()
+    raw = writable(test_db)
+    raw.execute("UPDATE consignment_lines SET unit_cost = 499 WHERE id = ?", (repriced["line"],))
+    raw.execute("UPDATE stock_movements SET unit_cost_at_time = 499 WHERE reference_consignment_id = ?", (repriced["handover"],))
+    raw.close()
+    result = run(test_db)["m"]
+    assert result.status == "PASS", [r.render() for r in result.fails]
+
+
+def test_a_voided_sale_must_still_name_a_line_of_its_own_consignee_and_product(repriced, test_db):
+    _void_all(test_db, repriced)
+    other = add_consignee(test_db, "Other Consignee")
+    other_product = stocked_product(test_db, name="Other LP", stock=5)
+    order_id = repriced["sales"][0]
+    raw = writable(test_db)
+    raw.execute("UPDATE orders SET consignee_id = ? WHERE id = ?", (other, order_id))
+    raw.execute("UPDATE order_items SET product_id = ? WHERE order_id = ?", (other_product, order_id))
+    raw.close()
+    assert any("differs in consignee, product" in row for row in fails(run(test_db), "m"))
+    raw = writable(test_db)
+    raw.execute("UPDATE order_items SET consignment_line_id = NULL WHERE order_id = ?", (order_id,))
+    raw.close()
+    assert any("a hand-over line" in row for row in fails(run(test_db), "m"))

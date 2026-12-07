@@ -877,8 +877,9 @@ def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
     hand-over are exactly its returns (each with its item, quantity, hand-over and the line's frozen cost); a CANCELLED
     hand-over's movements net to zero per item; no movement names both an order and a hand-over, and no CONSIGNMENT order
     has a stock movement (what it sells left the shelf at the hand-over). Sales and payments: every CONSIGNMENT order has
-    items, each naming a line of a hand-over of the order's own consignee, for the same product, at the line's frozen cost,
-    with list price − discount = quantity × the line's price, on or after the hand-over day; each consignee payment equals
+    items, each naming a line of a hand-over of the order's own consignee, for the same product; one that is not VOIDED is
+    also at the line's frozen cost, with list price − discount = quantity × the line's price, on or after the hand-over day
+    (a VOIDED one keeps its own frozen values, and the line may be edited after the void); each consignee payment equals
     the sum of its allocations; every allocation pays an open (PENDING) CONSIGNMENT sale of the payment's own consignee, on
     or after that sale's day; no sale is paid more than its total; and `get_consignment_summary` (owed, sales and payments
     totals) equals the stored rows. Reads stored rows only."""
@@ -1023,6 +1024,8 @@ def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
             if problems:
                 result.fails.append(Row("order_items", item["id"], "consignment_line_id", item["consignment_line_id"],
                                         "a line of the sale's own consignee and product", note="differs in " + ", ".join(problems)))
+            if order["status"] == "VOIDED":
+                continue  # keeps its own frozen values: the line's price and day may have been edited since the void
             if item["unit_cost_at_time"] != line["unit_cost"]:
                 result.fails.append(_money_row("order_items", item["id"], "unit_cost_at_time", item["unit_cost_at_time"],
                                                line["unit_cost"], "the hand-over line's frozen cost"))
