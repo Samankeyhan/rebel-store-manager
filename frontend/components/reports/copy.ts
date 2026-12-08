@@ -32,6 +32,7 @@ export const R = {
   tabProducts: "عملکرد محصولات",
   tabProductsShort: "محصولات",
   tabChannels: "کانال‌ها",
+  tabCategories: "دسته‌ها", // NEW
   periodAria: "بازه گزارش", // NEW
   presetThisMonth: "این ماه",
   presetLastMonth: "ماه گذشته",
@@ -40,6 +41,8 @@ export const R = {
   presetAll: "از ابتدا", // NEW
   presetCustom: "بازه دلخواه", // NEW
   allTime: "از ابتدا", // NEW
+  monthPickerAria: "انتخاب یک ماه", // NEW
+  monthPickerPlaceholder: "یک ماه…", // NEW
   rangeText: (from: string, to: string) => `${from} تا ${to}`,
 
   // ── states ──
@@ -88,6 +91,20 @@ export const R = {
     `سفارش‌های ${st("DRAFT")} در گزارش نمی‌آیند. سفارش‌های ${st("CANCELLED")} و ${st("REFUNDED")} در درآمد نمی‌آیند؛ ` +
     `هزینه‌ای که با آن‌ها از دست رفته در «زیان مرجوعی و لغو» آمده است. ` +
     `سفارش‌های ${st("VOIDED")} (فروشی که اشتباه ثبت شده) در هیچ عددی نمی‌آیند، حتی در زیان.`, // NEW
+  // ── comparison with the previous period ──
+  compareToggle: "مقایسه با دوره قبل", // NEW
+  colThisPeriod: "این دوره", // NEW
+  colPreviousPeriod: "دوره قبل", // NEW
+  colChange: "تغییر", // NEW
+  colChangePct: "٪ تغییر", // NEW
+  colRevenueShare: "٪ درآمد", // NEW
+  compareCaption: (previous: string) => `دوره قبل: ${previous}`, // NEW
+  comparePartial: (current: string, previous: string) =>
+    `این دوره هنوز تمام نشده: ${current} با همین تعداد روز از دوره قبل (${previous}) مقایسه می‌شود.`, // NEW (rules §9)
+  compareUnavailable: "برای این بازه دوره قبلی برای مقایسه وجود ندارد.", // NEW
+  compareNote: "تغییر = این دوره − دوره قبل. سبز یعنی به سود کمک کرده و قرمز یعنی از آن کم کرده است.", // NEW
+  expenseCategoriesTitle: "به تفکیک دسته", // NEW
+  checkPrevExpenses: "جمع دسته‌های دوره قبل = «هزینه‌های عملیاتی» دوره قبل", // NEW
   signAdd: "به سود اضافه می‌شود", // NEW (screen-reader text for «+»)
   signSub: "از سود کم می‌شود", // NEW (screen-reader text for «−»)
 
@@ -149,6 +166,28 @@ export const R = {
   channelsAria: "کانال‌ها", // NEW
   colAvgOrder: "میانگین سفارش", // NEW
   avgOrderNote: "میانگین سفارش = جمع درآمد کانال ÷ تعداد سفارش آن، گردشده.", // NEW (rules §9)
+
+  // ── categories ──
+  categoriesAria: "فروش به تفکیک دسته", // NEW
+  colCategoryName: "دسته / محصول", // NEW
+  colConsignment: "از این: امانی", // NEW
+  consignmentUnits: (n: number) => `${fa(n)} عدد`, // NEW
+  sortCategoriesBy: "مرتب‌سازی بر اساس", // NEW
+  expandRow: (name: string) => `باز کردن «${name}»`, // NEW
+  collapseRow: (name: string) => `بستن «${name}»`, // NEW
+  inactiveCategory: "غیرفعال", // NEW
+  categoriesEmptyTitle: "در این بازه محصولی فروخته نشده", // NEW
+  categoriesEmptyBody: "فقط فروش محصولات (و فروش امانی) در دسته‌ها می‌آید.", // NEW
+  categoriesNotes: [
+    "تعداد و درآمد: اقلام سفارش‌های این بازه پس از تخفیف هر ردیف، بدون هزینه ارسال؛ فروش امانی هم حساب شده است.", // NEW
+    "بهای تمام‌شده: بهای واحدی که هنگام فروش روی سفارش ثبت شده × تعداد. سود = درآمد − بهای تمام‌شده؛ حاشیه سود = سود ÷ درآمد.", // NEW
+    "«از این: امانی»: سهم فروش امانی از همان تعداد و درآمد؛ جدا به آن‌ها اضافه نمی‌شود.", // NEW
+    "هر محصول در دسته‌ای که امروز دارد می‌آید؛ اگر دسته‌اش را عوض کنید، فروش‌های گذشته‌اش هم به دسته جدید می‌روند.", // NEW
+    "بسته‌بندی، پست، کارمزد و هزینه ارسال در سطح سفارش است و به دسته‌ها نسبت داده نمی‌شود.", // NEW
+  ],
+  checkCategoriesRevenue: "جمع درآمد دسته‌ها = «درآمد فروش اقلام» سود و زیان", // NEW
+  checkCategoriesCost: "جمع بهای تمام‌شده دسته‌ها = «بهای تمام‌شده کالای فروخته‌شده» سود و زیان", // NEW
+  checkCategoriesConsignment: "جمع امانی دسته‌ها = «فروش امانی» سود و زیان", // NEW
 
   // ── part 2: shell ──
   tabShipping: "ارسال و پست", // NEW
@@ -369,6 +408,21 @@ function sum(first: number, terms: [sign: 1 | -1, value: number][], result: numb
 const DAYS = "بازه روزهای کامل به وقت فروشگاه است و هر دو سر آن حساب می‌شود."
 
 export const PNL_EXPLAIN: Record<PnlKey, Explain> = {
+  product_sales_revenue: {
+    label: "فروش محصولات", // NEW
+    meaning: "مبلغ اقلام فروخته‌شده پس از تخفیف، بدون فروش امانی و بدون هزینه ارسال.", // NEW
+    how: `برای هر ردیف سفارش: تعداد × قیمت واحد − تخفیف ردیف، روی سفارش‌های ${ELIGIBLE} همه کانال‌ها به‌جز امانی که تاریخ سفارششان در این بازه است. سفارشی که منتظر متریال است تا وقتی «ساخت و ارسال» نشود نمی‌آید. ${DAYS}`, // NEW (rules §9, §25)
+  },
+  consignment_revenue: {
+    label: "فروش امانی", // NEW
+    meaning: "کالاهایی که امانت‌دارها اعلام کرده‌اند فروخته‌اند، به قیمتی که هنگام تحویل ثبت شد.", // NEW (rules §24)
+    how: "تعداد فروخته‌شده × قیمت امانت‌دار، در روز فروش. تا وقتی امانت‌دار فروش را اعلام نکرده، کالای تحویلی درآمد نیست. این درآمد است، نه پول دریافت‌شده: امانت‌دار ممکن است بعداً پرداخت کند.", // NEW (rules §24)
+  },
+  consignment_cogs: {
+    label: "بهای تمام‌شده فروش امانی", // NEW
+    meaning: "بخشی از «بهای تمام‌شده کالای فروخته‌شده» که مربوط به فروش امانی است.", // NEW
+    how: "تعداد فروخته‌شده × بهای واحدی که هنگام تحویل امانی ثبت شد. فقط برای توضیح آمده و دوباره از سود کم نمی‌شود.", // NEW
+  },
   items_revenue: {
     label: "درآمد فروش اقلام",
     meaning: "مبلغ اقلام فروخته‌شده پس از کسر تخفیف هر ردیف، بدون هزینه ارسال.", // NEW
@@ -382,8 +436,16 @@ export const PNL_EXPLAIN: Record<PnlKey, Explain> = {
   total_revenue: {
     label: "جمع درآمد",
     meaning: "کل مبلغی که مشتری‌ها بابت سفارش‌های این بازه پرداخت می‌کنند؛ همان مبلغ فاکتور مشتری.", // NEW
-    how: "درآمد فروش اقلام + درآمد هزینه ارسال. درصدهای ستون آخر نسبت به همین عدد است.", // NEW
-    formula: (p) => sum(p.items_revenue, [[1, p.shipping_revenue]], p.total_revenue),
+    how: "فروش محصولات + فروش امانی + درآمد هزینه ارسال. «٪ درآمد» هر سطر نسبت به همین عدد است.", // NEW
+    formula: (p) =>
+      sum(
+        p.product_sales_revenue,
+        [
+          [1, p.consignment_revenue],
+          [1, p.shipping_revenue],
+        ],
+        p.total_revenue
+      ),
   },
   cogs: {
     label: "بهای تمام‌شده کالای فروخته‌شده",

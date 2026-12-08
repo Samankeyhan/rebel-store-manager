@@ -4,15 +4,27 @@ import * as React from "react"
 import { ChevronDown, Info } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { cardClass } from "@/components/record-sale/primitives"
-import type { ProfitAndLoss } from "@/lib/api"
+import { useLoad, type Loader } from "@/components/dashboard/use-dashboard-data"
+import {
+  getExpenseBreakdown,
+  getProfitAndLossComparison,
+  type ExpenseBreakdown,
+  type ProfitAndLoss,
+  type ProfitAndLossComparison,
+} from "@/lib/api"
+import { formatJalali, wholeMonthLabel } from "@/lib/jalali"
 import { formatNumber } from "@/lib/persian-numbers"
+import { apiRange, periodKey, type ReportPeriod } from "@/lib/report-period"
 import {
   STATEMENT,
   STATEMENT_INFO,
+  changeTenths,
+  changeTone,
   lineAmount,
   lineSign,
   percentText,
   ratioTenths,
+  reconcile,
   statementChecks,
   type LineRole,
   type PnlKey,
@@ -31,14 +43,67 @@ const ALL_KEYS: PnlKey[] = [...STATEMENT.flatMap((g) => g.lines.map((l) => l.key
 
 const toneText = { profit: "text-profit", loss: "text-loss", plain: "" } as const
 
+const PLUS = "‎+"
+
+/** One grid for every statement line, so the columns stay aligned. */
+const GRID = "grid-cols-[14px_minmax(0,1fr)_180px_90px]"
+const GRID_COMPARE = "grid-cols-[14px_minmax(0,1fr)_150px_62px_150px_140px_62px]"
+
+const short = (iso: string) => formatJalali(iso, "yyyy/MM/dd")
+const rangeLabel = (from: string, to: string) => wholeMonthLabel({ from, to }) ?? R.rangeText(short(from), short(to))
+
+type ExpenseLine = { id: number; name: string; current: number; previous: number | null; change: number | null }
+
 /**
  * «سود و زیان»: every figure GET /reports/profit-and-loss returns, in the
  * order of accounting-rules §9, each row expandable to what it means and how
  * db/ computes it. Amounts are the API's; the screen only picks the sign
  * glyph from each figure's real sign and shows display ratios of revenue.
+ * «مقایسه با دوره قبل» adds the previous period and the change, both computed
+ * by GET /reports/profit-and-loss/comparison; the operating-expense line opens
+ * to its categories.
  */
-export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; periodTitle: string; mobile: boolean }) {
+export function PnlTab({
+  pnl,
+  period,
+  periodTitle,
+  mobile,
+}: {
+  pnl: ProfitAndLoss
+  period: ReportPeriod
+  periodTitle: string
+  mobile: boolean
+}) {
   const [open, setOpen] = React.useState<Set<PnlKey>>(new Set())
+  const [compare, setCompare] = React.useState(false)
+  const canCompare = period.range !== null
+  const comparing = compare && canCompare
+  const comparison: Loader<ProfitAndLossComparison> = useLoad<ProfitAndLossComparison>(
+    "REPORTS",
+    comparing ? `compare|${periodKey(period)}` : null,
+    () => getProfitAndLossComparison(apiRange(period))
+  )
+  const expenses = useLoad<ExpenseBreakdown[]>("REPORTS", periodKey(period), () => getExpenseBreakdown(apiRange(period)))
+  const compared = comparing && comparison.status === "ready" ? comparison.data : null
+  const previous = compared?.previous && compared.change ? { pnl: compared.previous, change: compared.change } : null
+
+  const expenseLines: ExpenseLine[] | null = previous
+    ? compared!.expense_categories.map((c) => ({
+        id: c.category_id,
+        name: c.category_name,
+        current: c.current,
+        previous: c.previous,
+        change: c.change,
+      }))
+    : expenses.status === "ready"
+      ? expenses.data.map((c) => ({
+          id: c.category_id,
+          name: c.category_name,
+          current: c.total_amount,
+          previous: null,
+          change: null,
+        }))
+      : null
   const allOpen = open.size === ALL_KEYS.length
   const toggle = (k: PnlKey) =>
     setOpen((s) => {
@@ -52,6 +117,28 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
   const net = pnl.net_profit
   const netPct = ratioTenths(net, pnl.total_revenue)
 
+  let compareLine: React.ReactNode = null
+  if (comparing) {
+    if (comparison.status === "loading") compareLine = R.loadingAria
+    else if (comparison.status === "error")
+      compareLine = (
+        <>
+          {R.errorTitle}{" "}
+          <button type="button" onClick={comparison.retry} className="cursor-pointer font-semibold text-primary">
+            {R.retry}
+          </button>
+        </>
+      )
+    else if (!previous || !compared?.previous_start || !compared.previous_end) compareLine = R.compareUnavailable
+    else {
+      const before = rangeLabel(compared.previous_start, compared.previous_end)
+      compareLine =
+        compared.partial && compared.compared_end && period.range
+          ? R.comparePartial(R.rangeText(short(period.range.from), short(compared.compared_end)), before)
+          : R.compareCaption(before)
+    }
+  }
+
   const statement = (
     <section aria-labelledby="pnl-title" className={cn(cardClass, "min-w-0 grow overflow-hidden")}>
       <div className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-border", mobile ? "px-3.5 py-3" : "px-5 py-4")}>
@@ -61,8 +148,19 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
           </h2>
           <span className="text-xs text-text-3">{R.statementCaption(pnl.order_count)}</span>
         </div>
-        <div className="flex items-center gap-3">
-          {!mobile && <span className="text-xs text-text-3">{R.pctLegend}</span>}
+        <div className="flex flex-wrap items-center gap-3">
+          {canCompare && (
+            <label className="flex h-8 cursor-pointer items-center gap-1.5 text-xs font-semibold text-text-2">
+              <input
+                type="checkbox"
+                checked={compare}
+                onChange={(e) => setCompare(e.target.checked)}
+                className="size-4 cursor-pointer accent-primary"
+              />
+              {R.compareToggle}
+            </label>
+          )}
+          {!mobile && !previous && <span className="text-xs text-text-3">{R.pctLegend}</span>}
           <button
             type="button"
             onClick={() => setOpen(allOpen ? new Set() : new Set(ALL_KEYS))}
@@ -73,6 +171,28 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
         </div>
       </div>
 
+      {compareLine && (
+        <p
+          role="status"
+          className={cn("border-b border-border bg-info-soft text-xs leading-5 text-text-2", mobile ? "px-3.5 py-2" : "px-5 py-2")}
+        >
+          {compareLine}
+        </p>
+      )}
+
+      <div className={cn(previous && !mobile && "overflow-x-auto")}>
+      <div className={cn(previous && !mobile && "min-w-[860px]")}>
+      {previous && !mobile && (
+        <div className={cn("grid items-center gap-x-3 border-b border-border px-5 py-1.5 text-[11.5px] font-semibold text-text-3", GRID_COMPARE)}>
+          <span />
+          <span />
+          <span className="text-end">{R.colThisPeriod}</span>
+          <span className="text-end">{R.colRevenueShare}</span>
+          <span className="text-end">{R.colPreviousPeriod}</span>
+          <span className="text-end">{R.colChange}</span>
+          <span className="text-end">{R.colChangePct}</span>
+        </div>
+      )}
       {STATEMENT.map((group) => (
         <div key={group.id} role="group" aria-label={GROUP_TITLES[group.id]}>
           <div className={cn("bg-surface-2/60 text-[11.5px] font-semibold text-text-3", mobile ? "px-3.5 py-1.5" : "px-5 py-1.5")}>
@@ -84,6 +204,8 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
               k={line.key}
               role={line.role}
               pnl={pnl}
+              previous={previous}
+              expenseLines={line.key === "operating_expenses" ? expenseLines : null}
               open={open.has(line.key)}
               onToggle={() => toggle(line.key)}
               mobile={mobile}
@@ -97,8 +219,20 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
           {R.infoTitle}
         </div>
         {STATEMENT_INFO.map((k) => (
-          <StatementRow key={k} k={k} role={null} pnl={pnl} open={open.has(k)} onToggle={() => toggle(k)} mobile={mobile} />
+          <StatementRow
+            key={k}
+            k={k}
+            role={null}
+            pnl={pnl}
+            previous={previous}
+            expenseLines={null}
+            open={open.has(k)}
+            onToggle={() => toggle(k)}
+            mobile={mobile}
+          />
         ))}
+      </div>
+      </div>
       </div>
 
       <CheckLines
@@ -108,6 +242,20 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
           { label: R.checkStatement(PNL_EXPLAIN.gross_profit.label), check: checks[1] },
           { label: R.checkStatement(PNL_EXPLAIN.net_profit.label), check: checks[2] },
           { label: R.checkPostageVariance, check: checks[3] },
+          ...(expenseLines
+            ? [{ label: R.checkExpenses, check: reconcile(pnl.operating_expenses, expenseLines.map((l) => l.current)) }]
+            : []),
+          ...(expenseLines && previous
+            ? [
+                {
+                  label: R.checkPrevExpenses,
+                  check: reconcile(
+                    previous.pnl.operating_expenses,
+                    expenseLines.map((l) => l.previous ?? 0)
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
     </section>
@@ -116,9 +264,14 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
   const note = (
     <div role="note" className="flex items-start gap-2.5 rounded-xl bg-info-soft px-3.5 py-3 text-[12.5px] leading-[21px] text-text-2">
       <Info className="mt-0.5 size-[18px] shrink-0 text-info" aria-hidden />
-      <span>{R.scopeNote}</span>
+      <span>
+        {R.scopeNote}
+        {previous && ` ${R.compareNote}`}
+      </span>
     </div>
   )
+
+  const grossPct = ratioTenths(pnl.gross_profit, pnl.total_revenue)
 
   if (mobile)
     return (
@@ -128,17 +281,23 @@ export function PnlTab({ pnl, periodTitle, mobile }: { pnl: ProfitAndLoss; perio
       </div>
     )
 
+  // Comparing needs the width: the cards move under the statement.
   return (
-    <div className="flex items-start gap-6">
+    <div className={cn("flex gap-6", previous ? "flex-col" : "items-start")}>
       {statement}
-      <aside className="flex w-[320px] shrink-0 flex-col gap-4">
+      <aside className={cn("gap-4", previous ? "grid grid-cols-2 xl:grid-cols-3" : "flex w-[320px] shrink-0 flex-col")}>
         <Kpi
           label={R.kpiNet}
           value={net}
           tone={lineSign("total", net).tone}
           caption={netPct == null ? R.nil : R.kpiNetCaption(percentText(netPct))}
         />
-        <Kpi label={R.kpiGross} value={pnl.gross_profit} tone="plain" caption={R.kpiGrossCaption} />
+        <Kpi
+          label={R.kpiGross}
+          value={pnl.gross_profit}
+          tone="plain"
+          caption={grossPct == null ? R.kpiGrossCaption : `${R.kpiNetCaption(percentText(grossPct))} · ${R.kpiGrossCaption}`}
+        />
         {note}
       </aside>
     </div>
@@ -169,11 +328,48 @@ function Kpi({
   )
 }
 
+/** A previous period's figures and the API's change (current − previous). */
+type Previous = { pnl: ProfitAndLoss; change: ProfitAndLoss }
+
+/** «+» for a rise; a negative number prints its own minus. */
+function Rise({ value }: { value: number }) {
+  return value > 0 ? (
+    <span dir="ltr" className="tabular-nums">
+      {PLUS}
+    </span>
+  ) : null
+}
+
+function changePct(change: number, before: number): React.ReactNode {
+  const tenths = changeTenths(change, before)
+  if (tenths == null) return R.nil
+  // One left-to-right run, so «+» sits on the same side as the minus.
+  return (
+    <span dir="ltr" className="inline-block">
+      {tenths > 0 ? "+" : ""}
+      {percentText(tenths)}
+    </span>
+  )
+}
+
+/** The previous amount as the statement prints it: a deducted line carries its own sign glyph. */
+function PreviousAmount({ role, value }: { role: LineRole | null; value: number }) {
+  if (role !== "subtract") return <Money value={value} />
+  return (
+    <>
+      {value !== 0 && <span aria-hidden>{lineSign(role, value).glyph} </span>}
+      <Money value={lineAmount(role, value)} />
+    </>
+  )
+}
+
 /** One statement line; `role` null = an information row outside the sums. */
 function StatementRow({
   k,
   role,
   pnl,
+  previous,
+  expenseLines,
   open,
   onToggle,
   mobile,
@@ -181,6 +377,8 @@ function StatementRow({
   k: PnlKey
   role: LineRole | null
   pnl: ProfitAndLoss
+  previous: Previous | null
+  expenseLines: ExpenseLine[] | null
   open: boolean
   onToggle: () => void
   mobile: boolean
@@ -194,6 +392,14 @@ function StatementRow({
   const panelId = `pnl-explain-${k}`
   const isTotal = role === "total"
   const isNet = k === "net_profit"
+  const isCount = k === "order_count"
+  const share = tenths == null ? (role ? R.nil : "") : percentText(tenths)
+
+  const before = previous ? previous.pnl[k] : null
+  const change = previous ? previous.change[k] : null
+  const tone = change != null && role ? toneText[changeTone(role, change)] : ""
+
+  const amount = (n: number) => (isCount ? <span className="tabular-nums">{formatNumber(n)}</span> : <Money value={n} />)
 
   return (
     <div className={cn("border-b border-border last:border-b-0", isTotal && !isNet && "bg-surface-2", isNet && "bg-profit-soft")}>
@@ -207,7 +413,7 @@ function StatementRow({
           "grid w-full cursor-pointer items-center gap-x-3 text-start outline-none hover:bg-surface-2/70 focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset",
           mobile
             ? "min-h-11 grid-cols-[14px_minmax(0,1fr)_auto] px-3.5 py-2 text-[13px]"
-            : "min-h-11 grid-cols-[14px_minmax(0,1fr)_180px_90px] px-5 py-2 text-[13.5px]",
+            : cn("min-h-11 px-5 py-2 text-[13.5px]", previous ? GRID_COMPARE : GRID),
           isTotal && "font-bold",
           isNet && !mobile && "min-h-14 text-base font-extrabold"
         )}
@@ -215,20 +421,46 @@ function StatementRow({
         <span className={cn("text-center font-bold", toneText[sign.tone])} aria-hidden>
           {sign.glyph}
         </span>
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0">{label}</span>
-          <ChevronDown className={cn("size-3.5 shrink-0 text-text-3 transition-transform", open && "rotate-180")} aria-hidden />
+        <span className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0">{label}</span>
+            <ChevronDown className={cn("size-3.5 shrink-0 text-text-3 transition-transform", open && "rotate-180")} aria-hidden />
+          </span>
+          {mobile && isTotal && tenths != null && (
+            <span className="text-[11.5px] font-normal text-text-3">{R.kpiNetCaption(percentText(tenths))}</span>
+          )}
+          {mobile && before != null && change != null && (
+            <span className="flex flex-wrap gap-x-2 text-[11.5px] font-normal text-text-3">
+              <span>
+                {R.colPreviousPeriod}: {isCount ? formatNumber(before) : <PreviousAmount role={role} value={before} />}
+              </span>
+              <span className={tone}>
+                {R.colChange}: <Rise value={change} />
+                {amount(change)} ({changePct(change, before)})
+              </span>
+            </span>
+          )}
         </span>
         <span className={cn("text-end whitespace-nowrap", toneText[sign.tone])}>
           {(sign.glyph === "−" || sign.glyph === "+") && (
             <span className="sr-only">{sign.glyph === "+" ? R.signAdd : R.signSub}: </span>
           )}
-          {k === "order_count" ? <span className="tabular-nums">{formatNumber(pnl.order_count)}</span> : <Money value={shown} />}
+          {amount(shown)}
         </span>
-        {!mobile && (
-          <span className="text-end text-[12.5px] font-normal text-text-3 tabular-nums">
-            {tenths == null ? (role ? R.nil : "") : percentText(tenths)}
-          </span>
+        {!mobile && <span className="text-end text-[12.5px] font-normal text-text-3 tabular-nums">{share}</span>}
+        {!mobile && before != null && change != null && (
+          <>
+            <span className="text-end font-normal whitespace-nowrap text-text-2">
+              {isCount ? formatNumber(before) : <PreviousAmount role={role} value={before} />}
+            </span>
+            <span className={cn("text-end whitespace-nowrap", tone)}>
+              <Rise value={change} />
+              {amount(change)}
+            </span>
+            <span className={cn("text-end text-[12.5px] font-normal tabular-nums", tone || "text-text-3")}>
+              {changePct(change, before)}
+            </span>
+          </>
         )}
       </button>
       <div
@@ -236,6 +468,7 @@ function StatementRow({
         hidden={!open}
         className={cn("flex flex-col gap-1.5 text-[12.5px] leading-[21px] text-text-2", mobile ? "px-3.5 pb-3 ps-[38px]" : "px-5 pb-3.5 ps-[46px]")}
       >
+        {expenseLines && expenseLines.length > 0 && <ExpenseLines lines={expenseLines} mobile={mobile} />}
         <p className="text-heading">{ex.meaning}</p>
         <p>
           <b className="font-semibold text-text-3">{R.howTitle}: </b>
@@ -251,5 +484,32 @@ function StatementRow({
         )}
       </div>
     </div>
+  )
+}
+
+/** The operating expenses by category (they add up to the line above; not deducted again). */
+function ExpenseLines({ lines, mobile }: { lines: ExpenseLine[]; mobile: boolean }) {
+  return (
+    <ul aria-label={R.expenseCategoriesTitle} className="mb-1 flex flex-col rounded-lg border border-border bg-card">
+      {lines.map((l) => (
+        <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border px-3 py-1.5 last:border-b-0">
+          <span className="min-w-0 text-heading">{l.name}</span>
+          <span className="flex flex-wrap items-baseline justify-end gap-x-4">
+            <Money value={l.current} className="font-semibold" />
+            {l.previous != null && l.change != null && (
+              <>
+                <span className={cn("text-text-3", !mobile && "min-w-[150px] text-end")}>
+                  {R.colPreviousPeriod}: <Money value={l.previous} />
+                </span>
+                <span className={cn(toneText[changeTone("subtract", l.change)], !mobile && "min-w-[130px] text-end")}>
+                  {R.colChange}: <Rise value={l.change} />
+                  <Money value={l.change} />
+                </span>
+              </>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

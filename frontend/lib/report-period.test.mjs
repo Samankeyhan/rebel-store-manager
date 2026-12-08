@@ -11,6 +11,7 @@ import {
   readReportTab,
   writeReportPeriod,
   writeReportTab,
+  monthRanges,
 } from "./report-period.ts"
 
 const TODAY = "2026-10-09" // 17 Mehr 1405
@@ -96,4 +97,16 @@ test("tab: default pnl, unknown values fall back, default writes nothing", () =>
   }
   assert.equal(writeReportTab(qs("tab=products&from=2026-09-01&to=2026-09-02"), "pnl").toString(), "from=2026-09-01&to=2026-09-02")
   assert.equal(writeReportTab(qs(""), "products").toString(), "tab=products")
+})
+
+test("month picker: whole Jalali months back from today, joined without gaps", () => {
+  const months = monthRanges("2026-12-08", 12)
+  assert.equal(months.length, 12)
+  assert.deepEqual(months[0], { from: "2026-11-22", to: "2026-12-21" })
+  assert.deepEqual(months[1], { from: "2026-10-23", to: "2026-11-21" })
+  for (let i = 1; i < months.length; i++) {
+    const next = new Date(`${months[i].to}T12:00:00Z`)
+    next.setUTCDate(next.getUTCDate() + 1)
+    assert.equal(next.toISOString().slice(0, 10), months[i - 1].from)
+  }
 })

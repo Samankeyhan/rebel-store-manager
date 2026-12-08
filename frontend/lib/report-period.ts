@@ -5,18 +5,18 @@
  *                                    both ends inclusive, accounting-rules §1)
  *   ?period=all                      all time (no date bounds)
  *   (none)                           the current Jalali month
- *   ?tab=products|channels|shipping|payments|waste|expenses
+ *   ?tab=products|categories|channels|shipping|payments|waste|expenses
  *                                    the report; none = the P&L
  * A preset is "selected" when the URL range equals it; any other range is
  * custom. "Today" is the store's day (lib/store-day's storeToday), passed in
  * as "YYYY-MM-DD". Dependency-light so `npm test` can run it.
  */
 
-import { isoToDate, presetRange, type IsoRange } from "./jalali.ts"
+import { isoToDate, jalaliMonthRange, presetRange, type IsoRange } from "./jalali.ts"
 import { readUrlRange, writeUrlRange } from "./url-range.ts"
 
 /** The reports, in tab order; the first one is the default. */
-export const REPORT_TAB_IDS = ["pnl", "products", "channels", "shipping", "payments", "waste", "expenses"] as const
+export const REPORT_TAB_IDS = ["pnl", "products", "categories", "channels", "shipping", "payments", "waste", "expenses"] as const
 export type ReportTab = (typeof REPORT_TAB_IDS)[number]
 
 export const PERIOD_PRESETS = ["thisMonth", "lastMonth", "thisYear", "last30", "all"] as const
@@ -105,4 +105,21 @@ export function apiRange(period: ReportPeriod): { from?: string; to?: string } {
 /** A stable key for "the same request": changes whenever the bounds do. */
 export function periodKey(period: ReportPeriod): string {
   return period.range ? `${period.range.from}|${period.range.to}` : "all"
+}
+
+/**
+ * Whole Jalali months for the month picker, the current one first, going back
+ * `count` months from the store's today.
+ */
+export function monthRanges(todayIso: string, count = 36): IsoRange[] {
+  const months: IsoRange[] = []
+  let day = isoToDate(todayIso)
+  for (let i = 0; i < count; i++) {
+    const month = jalaliMonthRange(day)
+    months.push(month)
+    // The day before this month's first day is in the month before it.
+    day = isoToDate(month.from)
+    day.setDate(day.getDate() - 1)
+  }
+  return months
 }

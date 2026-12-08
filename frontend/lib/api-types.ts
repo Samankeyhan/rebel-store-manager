@@ -1903,6 +1903,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/profit-and-loss/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Profit And Loss Comparison */
+        get: operations["read_profit_and_loss_comparison_reports_profit_and_loss_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Category Report */
+        get: operations["read_category_report_reports_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/products": {
         parameters: {
             query?: never;
@@ -2858,10 +2892,74 @@ export interface components {
             /** Parent Id */
             parent_id?: number | null;
         };
+        /** CategoryFiguresOut */
+        CategoryFiguresOut: {
+            /** Units Sold */
+            units_sold: number;
+            /**
+             * Total Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_revenue: number;
+            /**
+             * Total Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_cost: number;
+            /**
+             * Total Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_profit: number;
+            /** Consignment Units */
+            consignment_units: number;
+            /**
+             * Consignment Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            consignment_revenue: number;
+        };
         /** CategoryInUseDetails */
         CategoryInUseDetails: {
             /** Item Count */
             item_count: number;
+        };
+        /** CategoryNodeOut */
+        CategoryNodeOut: {
+            /** Units Sold */
+            units_sold: number;
+            /**
+             * Total Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_revenue: number;
+            /**
+             * Total Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_cost: number;
+            /**
+             * Total Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_profit: number;
+            /** Consignment Units */
+            consignment_units: number;
+            /**
+             * Consignment Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            consignment_revenue: number;
+            /** Category Id */
+            category_id: number;
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: number;
+            /** Subcategories */
+            subcategories: components["schemas"]["CategoryNodeOut"][];
+            /** Products */
+            products: components["schemas"]["CategoryProductOut"][];
         };
         /** CategoryOut */
         CategoryOut: {
@@ -2881,6 +2979,43 @@ export interface components {
             created_at: string;
             /** Updated At */
             updated_at: string | null;
+        };
+        /** CategoryProductOut */
+        CategoryProductOut: {
+            /** Units Sold */
+            units_sold: number;
+            /**
+             * Total Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_revenue: number;
+            /**
+             * Total Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_cost: number;
+            /**
+             * Total Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_profit: number;
+            /** Consignment Units */
+            consignment_units: number;
+            /**
+             * Consignment Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            consignment_revenue: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+        };
+        /** CategoryReportOut */
+        CategoryReportOut: {
+            /** Categories */
+            categories: components["schemas"]["CategoryNodeOut"][];
+            total: components["schemas"]["CategoryFiguresOut"];
         };
         /** CategoryTreeOut */
         CategoryTreeOut: {
@@ -4671,6 +4806,28 @@ export interface components {
             total_amount: number;
             /** Expense Count */
             expense_count: number;
+        };
+        /** ExpenseCategoryChangeOut */
+        ExpenseCategoryChangeOut: {
+            /** Category Id */
+            category_id: number;
+            /** Category Name */
+            category_name: string;
+            /**
+             * Current
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            current: number;
+            /**
+             * Previous
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            previous: number;
+            /**
+             * Change
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            change: number;
         };
         /** ExpenseCategoryCreate */
         ExpenseCategoryCreate: {
@@ -6767,6 +6924,13 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             total_profit: number;
+            /** Consignment Units */
+            consignment_units: number;
+            /**
+             * Consignment Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            consignment_revenue: number;
             /** Unit Cost */
             unit_cost: number | null;
             /** Recipe Cost */
@@ -6876,6 +7040,22 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** ProfitAndLossComparisonOut */
+        ProfitAndLossComparisonOut: {
+            current: components["schemas"]["ProfitAndLossOut"];
+            previous: components["schemas"]["ProfitAndLossOut"] | null;
+            change: components["schemas"]["ProfitAndLossOut"] | null;
+            /** Previous Start */
+            previous_start: string | null;
+            /** Previous End */
+            previous_end: string | null;
+            /** Compared End */
+            compared_end: string | null;
+            /** Partial */
+            partial: boolean;
+            /** Expense Categories */
+            expense_categories: components["schemas"]["ExpenseCategoryChangeOut"][];
+        };
         /** ProfitAndLossOut */
         ProfitAndLossOut: {
             /**
@@ -6883,6 +7063,21 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             items_revenue: number;
+            /**
+             * Product Sales Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            product_sales_revenue: number;
+            /**
+             * Consignment Revenue
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            consignment_revenue: number;
+            /**
+             * Consignment Cogs
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            consignment_cogs: number;
             /**
              * Shipping Revenue
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -16109,6 +16304,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfitAndLossOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_profit_and_loss_comparison_reports_profit_and_loss_comparison_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitAndLossComparisonOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_category_report_reports_categories_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryReportOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

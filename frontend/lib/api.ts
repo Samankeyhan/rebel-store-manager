@@ -917,6 +917,22 @@ export function getProductPerformance(r: DateRangeParams): Promise<ProductPerfor
   return apiFetch<ProductPerformance[]>(reportUrl("/reports/products", r))
 }
 
+export type ProfitAndLossComparison = Schemas["ProfitAndLossComparisonOut"]
+
+/** The period's P&L next to the previous period's; `previous` null (all time) = no comparison. */
+export function getProfitAndLossComparison(r: DateRangeParams): Promise<ProfitAndLossComparison> {
+  return apiFetch<ProfitAndLossComparison>(reportUrl("/reports/profit-and-loss/comparison", r))
+}
+
+export type CategoryReport = Schemas["CategoryReportOut"]
+export type CategoryNode = Schemas["CategoryNodeOut"]
+export type CategoryProduct = Schemas["CategoryProductOut"]
+
+/** Products sold, grouped by today's category tree; the totals equal the P&L's items_revenue and cogs. */
+export function getCategoryReport(r: DateRangeParams): Promise<CategoryReport> {
+  return apiFetch<CategoryReport>(reportUrl("/reports/categories", r))
+}
+
 export function getShippingSummary(r: DateRangeParams): Promise<ShippingSummary> {
   return apiFetch<ShippingSummary>(reportUrl("/reports/shipping", r))
 }

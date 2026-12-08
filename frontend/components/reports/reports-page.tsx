@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChartColumn, CreditCard, Package, Scale, Store, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
+import { ChartColumn, CreditCard, FolderTree, Package, Scale, Store, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { Segment } from "@/components/common/segment"
@@ -23,6 +23,7 @@ import { pnlIsEmpty } from "@/lib/reports"
 import { storeToday } from "@/lib/store-day"
 import { useCurrency } from "@/lib/use-currency"
 import { cn } from "@/lib/utils"
+import { CategoriesTab } from "./categories-tab"
 import { ChannelsTab } from "./channels-tab"
 import { R } from "./copy"
 import { ExpensesTab } from "./expenses-tab"
@@ -65,6 +66,12 @@ const TABS: Record<ReportTab, TabDef> = {
     icon: Package,
     Body: ProductsTab,
   },
+  categories: {
+    label: R.tabCategories,
+    short: R.tabCategories,
+    icon: FolderTree,
+    Body: CategoriesTab,
+  },
   channels: {
     label: R.tabChannels,
     short: R.tabChannels,
@@ -100,11 +107,11 @@ const TABS: Record<ReportTab, TabDef> = {
   },
 }
 
-function PnlBody({ pnl, periodTitle, mobile }: TabProps) {
+function PnlBody({ pnl, period, periodTitle, mobile }: TabProps) {
   if (pnl.status === "loading") return <LoadingBlock mobile={mobile} label={R.loadingAria} />
   if (pnl.status === "error")
     return <ErrorBlock title={R.errorTitle} body={R.errorBody} retry={R.retry} onRetry={pnl.retry} mobile={mobile} />
-  return <PnlTab pnl={pnl.data} periodTitle={periodTitle} mobile={mobile} />
+  return <PnlTab pnl={pnl.data} period={period} periodTitle={periodTitle} mobile={mobile} />
 }
 
 const short = (iso: string) => formatJalali(iso, "yyyy/MM/dd")

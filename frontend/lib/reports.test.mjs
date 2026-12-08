@@ -23,6 +23,9 @@ import {
   signedTone,
   sortProducts,
   statementChecks,
+  changeTenths,
+  changeTone,
+  sortCategories,
   STATEMENT,
   STATEMENT_INFO,
   wasteChecks,
@@ -32,6 +35,9 @@ import {
 // A consistent fictional P&L (Rial), built the way db/reports.py does.
 const PNL = {
   items_revenue: 1_749_000_000,
+  product_sales_revenue: 1_700_000_000,
+  consignment_revenue: 49_000_000,
+  consignment_cogs: 20_000_000,
   shipping_revenue: 115_200_000,
   total_revenue: 1_864_200_000,
   cogs: 913_360_000,
@@ -272,4 +278,37 @@ test("links carry the period; all time gives no link", () => {
   assert.equal(reportLink("/expenses", { category: "4" }, r), "/expenses?category=4&from=2026-09-23&to=2026-10-22")
   assert.equal(reportLink("/adjustments", { kind: "waste", item: "MATERIAL:7" }, r), "/adjustments?kind=waste&item=MATERIAL%3A7&from=2026-09-23&to=2026-10-22")
   assert.equal(reportLink("/expenses", { category: "4" }, null), null)
+})
+
+test("comparison: a cost that grew is a loss, and nothing before gives no ratio", () => {
+  assert.equal(changeTone("add", 5), "profit")
+  assert.equal(changeTone("total", -5), "loss")
+  assert.equal(changeTone("subtract", 5), "loss")
+  assert.equal(changeTone("subtract", -5), "profit")
+  assert.equal(changeTone("subtract", 0), "plain")
+  assert.equal(changeTenths(-201, 1000), -201)
+  assert.equal(changeTenths(50, -100), 500)
+  assert.equal(changeTenths(50, 0), null)
+})
+
+test("categories sort by revenue or profit at every level without touching the input", () => {
+  const leaf = (id, total_revenue, total_profit) => ({ id, total_revenue, total_profit })
+  const node = (id, total_revenue, total_profit, subcategories = [], products = []) => ({
+    id,
+    total_revenue,
+    total_profit,
+    subcategories,
+    products,
+  })
+  const tree = [
+    node("a", 10, 9, [], [leaf("a1", 1, 8), leaf("a2", 9, 1)]),
+    node("b", 20, 5, [node("b1", 3, 4), node("b2", 17, 1)]),
+  ]
+  const byRevenue = sortCategories(tree, "revenue")
+  assert.deepEqual(byRevenue.map((n) => n.id), ["b", "a"])
+  assert.deepEqual(byRevenue[0].subcategories.map((n) => n.id), ["b2", "b1"])
+  const byProfit = sortCategories(tree, "profit")
+  assert.deepEqual(byProfit.map((n) => n.id), ["a", "b"])
+  assert.deepEqual(byProfit[0].products.map((p) => p.id), ["a1", "a2"])
+  assert.deepEqual(tree[0].products.map((p) => p.id), ["a1", "a2"])
 })

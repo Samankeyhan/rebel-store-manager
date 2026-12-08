@@ -38,6 +38,9 @@ export function reconcile(expected: number, parts: readonly number[]): Check {
 /** The keys of GET /reports/profit-and-loss (api/schemas/reports.py ProfitAndLossOut). */
 export type PnlFigures = {
   items_revenue: number
+  product_sales_revenue: number
+  consignment_revenue: number
+  consignment_cogs: number
   shipping_revenue: number
   total_revenue: number
   cogs: number
@@ -67,7 +70,8 @@ export const STATEMENT: readonly StatementGroup[] = [
   {
     id: "revenue",
     lines: [
-      { key: "items_revenue", role: "add" },
+      { key: "product_sales_revenue", role: "add" },
+      { key: "consignment_revenue", role: "add" },
       { key: "shipping_revenue", role: "add" },
       { key: "total_revenue", role: "total" },
     ],
@@ -96,10 +100,18 @@ export const STATEMENT: readonly StatementGroup[] = [
 
 /**
  * Returned figures that are not part of the sum: shown under the statement.
- * postage_committed and refund_fee_losses are parts of postage_variance and
- * refund_losses, shown for explanation only (§9), never deducted again.
+ * items_revenue is the two product lines together; consignment_cogs,
+ * postage_committed and refund_fee_losses are parts of cogs, postage_variance
+ * and refund_losses, shown for explanation only (§9), never deducted again.
  */
-export const STATEMENT_INFO: readonly PnlKey[] = ["postage_actual", "postage_committed", "refund_fee_losses", "order_count"]
+export const STATEMENT_INFO: readonly PnlKey[] = [
+  "items_revenue",
+  "consignment_cogs",
+  "postage_actual",
+  "postage_committed",
+  "refund_fee_losses",
+  "order_count",
+]
 
 export type LineSign = { glyph: "+" | "−" | "=" | ""; tone: "profit" | "loss" | "plain" }
 
@@ -130,7 +142,7 @@ export function lineAmount(role: LineRole, value: number): number {
  */
 export function statementChecks(p: PnlFigures): Check[] {
   return [
-    reconcile(p.total_revenue, [p.items_revenue, p.shipping_revenue]),
+    reconcile(p.total_revenue, [p.product_sales_revenue, p.consignment_revenue, p.shipping_revenue]),
     reconcile(p.gross_profit, [p.total_revenue, -p.cogs, -p.packaging_cost, -p.postage_estimated, -p.transaction_fees]),
     reconcile(p.net_profit, [
       p.gross_profit,
@@ -424,4 +436,38 @@ export function sortProducts<T extends ProductRow>(rows: readonly T[], key: Prod
       return c !== 0 ? sign * c : a.i - b.i
     })
     .map((x) => x.row)
+}
+
+// ── comparison with the previous period ────────────────────────────────────
+
+/**
+ * What a change means for profit, from the line's role: a cost that grew is a
+ * loss. `change` is the API's current − previous.
+ */
+export function changeTone(role: LineRole, change: number): "profit" | "loss" | "plain" {
+  const effect = role === "subtract" ? -change : change
+  return effect > 0 ? "profit" : effect < 0 ? "loss" : "plain"
+}
+
+/** The change as a share of the previous figure's size (display ratio); null when there was nothing before. */
+export function changeTenths(change: number, previous: number): number | null {
+  return ratioTenths(change, Math.abs(previous))
+}
+
+// ── category report ────────────────────────────────────────────────────────
+
+export type CategorySort = "revenue" | "profit"
+
+type Figures = { total_revenue: number; total_profit: number }
+type Tree<P extends Figures> = Figures & { subcategories: Tree<P>[]; products: P[] }
+
+/** Largest first at every level; ties keep the backend's order. */
+export function sortCategories<P extends Figures, N extends Tree<P>>(nodes: readonly N[], by: CategorySort): N[] {
+  const value = (r: Figures) => (by === "revenue" ? r.total_revenue : r.total_profit)
+  const largest = (a: Figures, b: Figures) => value(b) - value(a)
+  return [...nodes].sort(largest).map((n) => ({
+    ...n,
+    subcategories: sortCategories(n.subcategories as N[], by),
+    products: [...n.products].sort(largest),
+  }))
 }
