@@ -428,6 +428,9 @@ def test_get_profit_and_loss_date_filter(report_setup, test_db):
     empty = get_profit_and_loss(test_db, start_date="2099-01-01")
     assert empty == {
         "items_revenue": 0,
+        "product_sales_revenue": 0,
+        "consignment_revenue": 0,
+        "consignment_cogs": 0,
         "shipping_revenue": 0,
         "total_revenue": 0,
         "cogs": 0,

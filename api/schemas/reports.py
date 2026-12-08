@@ -10,6 +10,10 @@ class ProfitAndLossOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items_revenue: Rial
+    # The two parts of items_revenue, and the consignment part of cogs: breakdowns, never added again.
+    product_sales_revenue: Rial
+    consignment_revenue: Rial
+    consignment_cogs: Rial
     shipping_revenue: Rial
     total_revenue: Rial
     cogs: Rial
@@ -28,6 +32,61 @@ class ProfitAndLossOut(BaseModel):
     order_count: int
 
 
+class ExpenseCategoryChangeOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category_id: int
+    category_name: str
+    current: Rial
+    previous: Rial
+    change: Rial
+
+
+class ProfitAndLossComparisonOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current: ProfitAndLossOut
+    # None (all time, an open range, or a range that starts after today): no comparison.
+    previous: ProfitAndLossOut | None
+    change: ProfitAndLossOut | None
+    previous_start: str | None
+    previous_end: str | None
+    compared_end: str | None
+    partial: bool
+    expense_categories: list[ExpenseCategoryChangeOut]
+
+
+class CategoryFiguresOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    units_sold: int
+    total_revenue: Rial
+    total_cost: Rial
+    total_profit: Rial
+    consignment_units: int
+    consignment_revenue: Rial
+
+
+class CategoryProductOut(CategoryFiguresOut):
+    product_id: int
+    product_name: str
+
+
+class CategoryNodeOut(CategoryFiguresOut):
+    category_id: int
+    name: str
+    is_active: int
+    subcategories: list["CategoryNodeOut"]
+    products: list[CategoryProductOut]
+
+
+class CategoryReportOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    categories: list[CategoryNodeOut]
+    total: CategoryFiguresOut
+
+
 class ProductPerformanceOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -37,6 +96,9 @@ class ProductPerformanceOut(BaseModel):
     total_revenue: Rial
     total_cost: Rial
     total_profit: Rial
+    # The consignment part of units_sold and total_revenue.
+    consignment_units: int
+    consignment_revenue: Rial
     # Display only, next to the frozen total_cost: today's stored cost and recipe estimate (not in any total).
     unit_cost: Rial | None
     recipe_cost: Rial | None

@@ -130,6 +130,7 @@ Revenue-eligible statuses: PENDING, PAID, COMPLETED, and only orders that took t
 
 Profit & loss for a date range:
 - items_revenue = sum(items_net), eligible orders
+  - product_sales_revenue = its part from every channel but CONSIGNMENT; consignment_revenue = its part from consignment sales (section 24). The two add up to items_revenue exactly. consignment_cogs = the part of cogs from consignment sales. All three are breakdowns, never added again.
 - shipping_revenue = sum(shipping_charge), eligible orders
 - total_revenue = items_revenue + shipping_revenue
 - cogs, packaging_cost, postage_estimated, transaction_fees = sums over eligible orders
@@ -163,6 +164,15 @@ Shipping summary for a date range: shipping_revenue, packaging_cost, postage_est
 
 Purchases summary for a date range: sum of the line totals (total_paid) and the count of purchase lines of the ACTIVE purchase invoices dated in range (section 1 date rules; section 22; a cancelled invoice, section 23, is in no figure), kept apart as material_purchases_total / _count (STOCK materials), service_purchases_total / _count (services) and product_purchases_total / _count, plus purchase_invoices_count (the invoices dated in range). Purchases are not expenses: stock raises its weighted-average cost (section 2) and reaches the P&L only as COGS (or production / packaging cost) when it is sold or consumed; a service has no stock and reaches the P&L only as it is consumed (production, made-to-order, kits) or wasted (section 8), each at the price frozen then. No section 9 P&L figure includes a purchase, and the totals are reported separately, never added to operating_expenses.
 The same summary carries the supplier cash and debt of section 21, which are not P&L either: supplier_payments_total / supplier_payments_count = sum(amount) and count of supplier payments with payment_date in range, and payables_outstanding = what is owed to suppliers now (the same whatever the range).
+
+**P&L comparison with the previous period** (`get_profit_and_loss_comparison`, read-only). `current` is the P&L of the range itself, `previous` the P&L of the previous period, and `change` = current − previous for every figure (order_count included). Operating expenses are also listed per category with current, previous and change; each column adds up to its operating_expenses. Both bounds are needed: with one or none (all time) there is no comparison. A range that starts after today has none either.
+- Today is today_local(). A period is **not finished** when its last day is today or later; it is then compared over the days it has had so far: N = the days from its first day through today. Otherwise N is its whole length.
+- A whole Jalali month (day 1 to the last day of one month) is compared with the month before it: finished, the whole previous month; not finished, its days 1..N, never past its end (1–16 Azar against 1–16 Aban).
+- A whole Jalali year (1 Farvardin to the last day of Esfand) works the same way with the year before.
+- Any other range of L days: the previous period starts L days before it. Finished, it ends the day before the range starts; not finished, it has N days.
+- The response names the previous period's first and last day, the last day of the current period that was compared, and whether it is not finished (`partial`).
+
+**Category report** (`get_category_performance`, read-only): product performance grouped by each product's category **as it is today** (no history is kept), as a tree: top-level category, its subcategories, their products (a product may sit directly on a top-level category). Every node has units_sold, total_revenue, total_cost, total_profit (gross: revenue − cost) and, of those, consignment_units and consignment_revenue. Consignment sales are included in every figure and shown again in their own column. Every product has a category (products.category_id is required), so there is no uncategorised group; an inactive category appears when its products sold in the range. A parent's figures are the sum of its subcategories and its own products. The total row equals the P&L's items_revenue and cogs for the same range, and its consignment_revenue equals the P&L's.
 
 ## 10. Invoice numbers
 Order invoices INV-000001..., purchase invoices PUR-000001... (one sequence for all purchases: one number per purchase invoice, however many lines it has, section 22), consignment hand-overs CON-000001... (one per hand-over, section 24; its counter row is created with the first hand-over). Numbers come from a counters table incremented inside the same transaction as the insert. invoice_number columns are UNIQUE.

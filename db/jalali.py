@@ -1,5 +1,5 @@
 """Jalali calendar arithmetic, a port of jalaali-js (matches the frontend's date-fns-jalali). Pure functions on `date`:
-`to_jalali`, `to_gregorian`, `month_length`, `month_range`, `next_month`, `is_leap`."""
+`to_jalali`, `to_gregorian`, `month_length`, `month_range`, `next_month`, `is_leap`, and `previous_period` (what the P&L comparison measures a range against)."""
 
 from datetime import date, timedelta
 
@@ -114,3 +114,24 @@ def next_month(jy: int, jm: int) -> tuple[int, int]:
     if not 1 <= jm <= 12:
         raise ValueError(f"Jalali month must be 1-12, got {jm}")
     return (jy + 1, 1) if jm == 12 else (jy, jm + 1)
+
+
+def previous_period(start: date, end: date, today: date) -> tuple[date, date, date, bool] | None:
+    """(previous first day, previous last day, last day of start..end that is compared, partial) for the P&L comparison
+    (accounting-rules section 9). A period whose last day is today or later is not finished: only as many days of the
+    previous period are taken as it has had so far. A whole Jalali month or year is compared with the one before it, any
+    other range with the same number of days before it. None when the range is empty or starts after today."""
+    if end < start or start > today:
+        return None
+    partial = end >= today
+    compared_end = today if partial else end
+    jy, jm, jd = to_jalali(start)
+    if jd == 1 and end == month_range(jy, jm)[1]:
+        first, last = month_range(*((jy - 1, 12) if jm == 1 else (jy, jm - 1)))
+    elif (jm, jd) == (1, 1) and end == month_range(jy, 12)[1]:
+        first, last = month_range(jy - 1, 1)[0], month_range(jy - 1, 12)[1]
+    else:
+        first, last = start - timedelta(days=(end - start).days + 1), start - timedelta(days=1)
+    if partial:
+        last = min(last, first + (compared_end - start))
+    return first, last, compared_end, partial

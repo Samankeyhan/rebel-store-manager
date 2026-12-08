@@ -2,6 +2,7 @@
 Channel breakdown rows are the per-order profit of section 7, so they sum to the P&L's order_count, total_revenue and gross_profit (never net_profit); avg_order_value = total_revenue ÷ order_count, half-even.
 Waste rows carry item_id and unit (products: "piece"); expense rows are grouped by category_id.
 P&L also reports postage_committed (the baseline of postage_variance) and refund_fee_losses (the fee part of refund_losses); both are breakdowns, not new deductions.
+The P&L comparison (previous period: `jalali.previous_period`) and the category tree are compositions of these figures, never a second formula.
 Never query `partners`, `profit_distributions` or `distribution_shares`: distributions are owner payouts, not expenses."""
 
 import sqlite3
@@ -9,7 +10,9 @@ from fractions import Fraction
 
 from db.costing import exact_quantity, round_half_even
 from db.expenses import get_total_expenses, list_expenses
+from db.jalali import previous_period
 from db.orders import (
+    CONSIGNMENT_CHANNEL,
     REVENUE_ELIGIBLE_STATUSES,
     _fetch_order_items,
     compute_order_profit,
@@ -17,7 +20,7 @@ from db.orders import (
 )
 from db.payment_methods import PAID_STATUSES, list_payment_methods
 from db.supplier_payments import payables_outstanding
-from db.timeutil import to_utc_range, validate_calendar_date
+from db.timeutil import parse_calendar_date, to_utc_range, today_local, validate_calendar_date
 
 REFUND_INCLUDED_STATUSES = REVENUE_ELIGIBLE_STATUSES + ("REFUNDED",)
 
@@ -79,13 +82,19 @@ def _eligible_order_aggregates(
             COALESCE(SUM(order_items.list_price - order_items.discount_amount), 0)
                 AS items_revenue,
             COALESCE(SUM(order_items.quantity * order_items.unit_cost_at_time), 0)
-                AS cogs
+                AS cogs,
+            COALESCE(SUM(CASE WHEN orders.channel = ?
+                THEN order_items.list_price - order_items.discount_amount ELSE 0 END), 0)
+                AS consignment_revenue,
+            COALESCE(SUM(CASE WHEN orders.channel = ?
+                THEN order_items.quantity * order_items.unit_cost_at_time ELSE 0 END), 0)
+                AS consignment_cogs
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
         WHERE orders.status IN ({status_placeholders}) AND orders.stock_committed = 1
         {date_clause}
         """,
-        list(REVENUE_ELIGIBLE_STATUSES) + date_params,
+        [CONSIGNMENT_CHANNEL, CONSIGNMENT_CHANNEL, *REVENUE_ELIGIBLE_STATUSES, *date_params],
     ).fetchone()
 
     orders_row = conn.execute(
@@ -106,6 +115,8 @@ def _eligible_order_aggregates(
     return {
         "items_revenue": items_row["items_revenue"],
         "cogs": items_row["cogs"],
+        "consignment_revenue": items_row["consignment_revenue"],
+        "consignment_cogs": items_row["consignment_cogs"],
         "shipping_revenue": orders_row["shipping_revenue"],
         "packaging_cost": orders_row["packaging_cost"],
         "postage_estimated": orders_row["postage_estimated"],
@@ -268,13 +279,16 @@ def get_product_performance(
             products.name AS product_name,
             SUM(order_items.quantity) AS units_sold,
             SUM(order_items.list_price - order_items.discount_amount) AS total_revenue,
-            SUM(order_items.quantity * order_items.unit_cost_at_time) AS total_cost
+            SUM(order_items.quantity * order_items.unit_cost_at_time) AS total_cost,
+            SUM(CASE WHEN orders.channel = ? THEN order_items.quantity ELSE 0 END) AS consignment_units,
+            SUM(CASE WHEN orders.channel = ?
+                THEN order_items.list_price - order_items.discount_amount ELSE 0 END) AS consignment_revenue
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
         JOIN products ON products.id = order_items.product_id
         WHERE {status_clause}
     """
-    params: list = list(status_params)
+    params: list = [CONSIGNMENT_CHANNEL, CONSIGNMENT_CHANNEL, *status_params]
     query, params = _append_order_date_filters(conn, query, params, start_date, end_date)
     query += """
         GROUP BY order_items.product_id, products.name
@@ -298,6 +312,8 @@ def get_product_performance(
             "total_revenue": row["total_revenue"],
             "total_cost": row["total_cost"],
             "total_profit": row["total_revenue"] - row["total_cost"],
+            "consignment_units": row["consignment_units"],
+            "consignment_revenue": row["consignment_revenue"],
             "unit_cost": stored.get(row["product_id"]),
             **current[row["product_id"]],
         }
@@ -573,6 +589,9 @@ def get_profit_and_loss(
 
     return {
         "items_revenue": items_revenue,
+        "product_sales_revenue": items_revenue - agg["consignment_revenue"],
+        "consignment_revenue": agg["consignment_revenue"],
+        "consignment_cogs": agg["consignment_cogs"],
         "shipping_revenue": shipping_revenue,
         "total_revenue": total_revenue,
         "cogs": cogs,
@@ -589,6 +608,146 @@ def get_profit_and_loss(
         "operating_expenses": operating_expenses,
         "net_profit": net_profit,
         "order_count": order_count,
+    }
+
+
+def get_profit_and_loss_comparison(
+    conn: sqlite3.Connection,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> dict:
+    """The P&L of the range next to the previous period's (section 9, P&L comparison).
+
+    `previous` and `change` (current − previous, every figure) are None, and
+    `expense_categories` empty, when either bound is missing or the range starts
+    after today. `compared_end` is the last day of the range the previous period
+    is measured against (today while the range is not finished, `partial`).
+    """
+    current = get_profit_and_loss(conn, start_date, end_date)
+    result = {
+        "current": current,
+        "previous": None,
+        "change": None,
+        "previous_start": None,
+        "previous_end": None,
+        "compared_end": None,
+        "partial": False,
+        "expense_categories": [],
+    }
+    if start_date is None or end_date is None:
+        return result
+    period = previous_period(
+        parse_calendar_date(start_date), parse_calendar_date(end_date), today_local(conn)
+    )
+    if period is None:
+        return result
+    first, last, compared_end, partial = period
+    previous = get_profit_and_loss(conn, first.isoformat(), last.isoformat())
+
+    categories: dict[int, dict] = {}
+    for column, bounds in (
+        ("current", (start_date, end_date)),
+        ("previous", (first.isoformat(), last.isoformat())),
+    ):
+        for row in get_expense_breakdown(conn, *bounds):
+            entry = categories.setdefault(
+                row["category_id"],
+                {
+                    "category_id": row["category_id"],
+                    "category_name": row["category_name"],
+                    "current": 0,
+                    "previous": 0,
+                },
+            )
+            entry[column] = row["total_amount"]
+    for entry in categories.values():
+        entry["change"] = entry["current"] - entry["previous"]
+
+    result.update(
+        previous=previous,
+        change={key: current[key] - previous[key] for key in current},
+        previous_start=first.isoformat(),
+        previous_end=last.isoformat(),
+        compared_end=compared_end.isoformat(),
+        partial=partial,
+        expense_categories=sorted(
+            categories.values(),
+            key=lambda row: (-row["current"], -row["previous"], row["category_name"]),
+        ),
+    )
+    return result
+
+
+_CATEGORY_FIGURES = (
+    "units_sold",
+    "total_revenue",
+    "total_cost",
+    "total_profit",
+    "consignment_units",
+    "consignment_revenue",
+)
+
+
+def get_category_performance(
+    conn: sqlite3.Connection,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> dict:
+    """Product performance as a category tree (section 9, Category report).
+
+    {"categories": [node], "total": figures}. A node is a top-level category
+    with its figures, its `subcategories` (nodes) and the `products` that sit on
+    it directly. Grouped by each product's category today (every product has one). Largest revenue first at every level.
+    """
+    products = get_product_performance(conn, start_date, end_date)
+    category_of = {
+        row["id"]: row["category_id"] for row in conn.execute("SELECT id, category_id FROM products")
+    }
+    categories = {
+        row["id"]: row
+        for row in conn.execute("SELECT id, name, parent_id, is_active FROM categories")
+    }
+
+    def node(category_id: int) -> dict:
+        row = categories[category_id]
+        return {
+            "category_id": category_id,
+            "name": row["name"],
+            "is_active": row["is_active"],
+            **{key: 0 for key in _CATEGORY_FIGURES},
+            "subcategories": {},
+            "products": [],
+        }
+
+    tree: dict[int, dict] = {}
+    for product in products:
+        category_id = category_of[product["product_id"]]
+        parent_id = categories[category_id]["parent_id"]
+        root_id = parent_id if parent_id is not None else category_id
+        path = [tree.setdefault(root_id, node(root_id))]
+        if parent_id is not None:
+            path.append(path[0]["subcategories"].setdefault(category_id, node(category_id)))
+        for level in path:
+            for key in _CATEGORY_FIGURES:
+                level[key] += product[key]
+        path[-1]["products"].append(
+            {
+                "product_id": product["product_id"],
+                "product_name": product["product_name"],
+                **{key: product[key] for key in _CATEGORY_FIGURES},
+            }
+        )
+
+    def ordered(nodes) -> list[dict]:
+        result = sorted(nodes, key=lambda n: (-n["total_revenue"], n["name"]))
+        for entry in result:
+            entry["subcategories"] = ordered(entry["subcategories"].values())
+            entry["products"].sort(key=lambda p: (-p["total_revenue"], p["product_name"]))
+        return result
+
+    return {
+        "categories": ordered(tree.values()),
+        "total": {key: sum(p[key] for p in products) for key in _CATEGORY_FIGURES},
     }
 
 

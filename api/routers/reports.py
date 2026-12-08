@@ -5,10 +5,12 @@ from fastapi import APIRouter, Depends
 from api.deps import get_db
 from api.schemas.common import DateStr
 from api.schemas.reports import (
+    CategoryReportOut,
     ChannelBreakdownOut,
     ExpenseBreakdownOut,
     PaymentMethodReportRowOut,
     ProductPerformanceOut,
+    ProfitAndLossComparisonOut,
     ProfitAndLossOut,
     PurchasesSummaryOut,
     RevenueSummaryOut,
@@ -18,11 +20,13 @@ from api.schemas.reports import (
 )
 from db.orders import get_revenue_summary
 from db.reports import (
+    get_category_performance,
     get_channel_breakdown,
     get_expense_breakdown,
     get_payment_method_report,
     get_product_performance,
     get_profit_and_loss,
+    get_profit_and_loss_comparison,
     get_purchases_summary,
     get_shipping_by_channel,
     get_shipping_summary,
@@ -40,6 +44,28 @@ def read_profit_and_loss(
 ) -> ProfitAndLossOut:
     return ProfitAndLossOut.model_validate(
         get_profit_and_loss(conn, start_date=start_date, end_date=end_date)
+    )
+
+
+@router.get("/profit-and-loss/comparison", response_model=ProfitAndLossComparisonOut)
+def read_profit_and_loss_comparison(
+    start_date: DateStr | None = None,
+    end_date: DateStr | None = None,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> ProfitAndLossComparisonOut:
+    return ProfitAndLossComparisonOut.model_validate(
+        get_profit_and_loss_comparison(conn, start_date=start_date, end_date=end_date)
+    )
+
+
+@router.get("/categories", response_model=CategoryReportOut)
+def read_category_report(
+    start_date: DateStr | None = None,
+    end_date: DateStr | None = None,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> CategoryReportOut:
+    return CategoryReportOut.model_validate(
+        get_category_performance(conn, start_date=start_date, end_date=end_date)
     )
 
 
