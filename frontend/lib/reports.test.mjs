@@ -20,6 +20,7 @@ import {
   shippingChecks,
   shippingIsEmpty,
   shippingPnlChecks,
+  shownChange,
   signedTone,
   sortProducts,
   statementChecks,
@@ -289,6 +290,15 @@ test("comparison: a cost that grew is a loss, and nothing before gives no ratio"
   assert.equal(changeTenths(-201, 1000), -201)
   assert.equal(changeTenths(50, -100), 500)
   assert.equal(changeTenths(50, 0), null)
+  // A postage saving that grew (−5,000 → −7,150) prints as 5,000 → 7,150, so its change prints +2,150 (+43%), not −2,150.
+  assert.equal(shownChange("subtract", -7_150, -5_000, -2_150), 2_150)
+  assert.equal(changeTenths(shownChange("subtract", -7_150, -5_000, -2_150), -5_000), 430)
+  assert.equal(shownChange("subtract", 7_150, 5_000, 2_150), 2_150) // a cost that grew keeps its sign
+  assert.equal(shownChange("subtract", -3_000, 4_000, -7_000), -7_000) // mixed sides: the glyphs differ, so the raw change
+  assert.equal(shownChange("subtract", 0, 0, 0), 0)
+  assert.equal(Object.is(shownChange("subtract", 0, 0, 0), 0), true)
+  assert.equal(shownChange("total", -50, -20, -30), -30)
+  assert.equal(shownChange(null, 5, 3, 2), 2)
 })
 
 test("categories sort by revenue or profit at every level without touching the input", () => {

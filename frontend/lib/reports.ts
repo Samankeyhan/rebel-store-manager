@@ -449,6 +449,15 @@ export function changeTone(role: LineRole, change: number): "profit" | "loss" | 
   return effect > 0 ? "profit" : effect < 0 ? "loss" : "plain"
 }
 
+/**
+ * The change as the line prints its amounts. A deducted line prints magnitudes (its sign sits in the glyph), so when both
+ * periods are on the «adds to profit» side (a postage saving: a negative figure) the printed change flips with them, and
+ * a saving that grew reads as a rise, like the two amounts beside it. Otherwise it is the API's current − previous.
+ */
+export function shownChange(role: LineRole | null, value: number, before: number, change: number): number {
+  return role === "subtract" && value <= 0 && before <= 0 ? 0 - change : change
+}
+
 /** The change as a share of the previous figure's size (display ratio); null when there was nothing before. */
 export function changeTenths(change: number, previous: number): number | null {
   return ratioTenths(change, Math.abs(previous))

@@ -20,6 +20,7 @@ import {
   STATEMENT_INFO,
   changeTenths,
   changeTone,
+  shownChange,
   lineAmount,
   lineSign,
   percentText,
@@ -398,6 +399,8 @@ function StatementRow({
   const before = previous ? previous.pnl[k] : null
   const change = previous ? previous.change[k] : null
   const tone = change != null && role ? toneText[changeTone(role, change)] : ""
+  // What the change cells print: the change in the same terms as the amounts beside it.
+  const delta = change != null && before != null ? shownChange(role, value, before, change) : 0
 
   const amount = (n: number) => (isCount ? <span className="tabular-nums">{formatNumber(n)}</span> : <Money value={n} />)
 
@@ -435,8 +438,8 @@ function StatementRow({
                 {R.colPreviousPeriod}: {isCount ? formatNumber(before) : <PreviousAmount role={role} value={before} />}
               </span>
               <span className={tone}>
-                {R.colChange}: <Rise value={change} />
-                {amount(change)} ({changePct(change, before)})
+                {R.colChange}: <Rise value={delta} />
+                {amount(delta)} ({changePct(delta, before)})
               </span>
             </span>
           )}
@@ -454,11 +457,11 @@ function StatementRow({
               {isCount ? formatNumber(before) : <PreviousAmount role={role} value={before} />}
             </span>
             <span className={cn("text-end whitespace-nowrap", tone)}>
-              <Rise value={change} />
-              {amount(change)}
+              <Rise value={delta} />
+              {amount(delta)}
             </span>
             <span className={cn("text-end text-[12.5px] font-normal tabular-nums", tone || "text-text-3")}>
-              {changePct(change, before)}
+              {changePct(delta, before)}
             </span>
           </>
         )}
