@@ -214,3 +214,77 @@ class PaymentMethodReportRowOut(BaseModel):
     settled_expected: Rial
     settled_received: Rial
     settlement_difference: Rial
+
+
+# ---------------------------------------------------------------- distributable profit (cash basis, section 9)
+
+
+class CashBridgeOut(BaseModel):
+    """accrual_net_profit − booked_not_received + received_booked_earlier + settlement_difference = distributable_profit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accrual_net_profit: Rial
+    booked_not_received: Rial
+    booked_not_received_count: int
+    received_booked_earlier: Rial
+    received_booked_earlier_count: int
+    settlement_difference: Rial
+    distributable_profit: Rial
+    bridge_difference: Rial
+
+
+class CashProfitOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start_date: str | None
+    end_date: str | None
+    money_gateway: Rial
+    settlement_difference: Rial
+    money_direct: Rial
+    money_consignees: Rial
+    money_received: Rial
+    advances_received: Rial
+    advances_released: Rial
+    cogs: Rial
+    packaging_cost: Rial
+    postage_estimated: Rial
+    profit_from_receipts: Rial
+    postage_variance: Rial
+    refund_losses: Rial
+    waste_cost: Rial
+    operating_expenses: Rial
+    distributable_profit: Rial
+    returned_after_settlement: int
+    bridge: CashBridgeOut
+
+
+class CashTotalOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    distributable_profit: Rial
+    paid_out: Rial
+    available: Rial
+    accrual_undistributed: Rial
+
+
+class CashMonthOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    jalali_year: int
+    jalali_month: int
+    start_date: str
+    end_date: str
+    distributable_profit: Rial
+    cumulative: Rial
+    paid_out: Rial
+    available: Rial
+    accrual_undistributed: Rial
+
+
+class CashProfitMonthsOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    today: str
+    months: list[CashMonthOut]
+    total: CashTotalOut

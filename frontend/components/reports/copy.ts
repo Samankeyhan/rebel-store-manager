@@ -11,7 +11,7 @@
 import { ORDER_STATUSES } from "@/components/common/status"
 import { currencyLabel, formatMoney, formatMoneyNumber } from "@/lib/money"
 import { formatNumber } from "@/lib/persian-numbers"
-import type { PnlFigures, PnlKey } from "@/lib/reports"
+import type { CashKey, PnlFigures, PnlKey } from "@/lib/reports"
 
 const fa = formatNumber
 const st = (s: keyof typeof ORDER_STATUSES) => `«${ORDER_STATUSES[s].name}»`
@@ -33,6 +33,8 @@ export const R = {
   tabProductsShort: "محصولات",
   tabChannels: "کانال‌ها",
   tabCategories: "دسته‌ها", // NEW
+  tabCash: "سود قابل تقسیم", // NEW
+  tabCashShort: "قابل تقسیم", // NEW
   periodAria: "بازه گزارش", // NEW
   presetThisMonth: "این ماه",
   presetLastMonth: "ماه گذشته",
@@ -91,6 +93,43 @@ export const R = {
     `سفارش‌های ${st("DRAFT")} در گزارش نمی‌آیند. سفارش‌های ${st("CANCELLED")} و ${st("REFUNDED")} در درآمد نمی‌آیند؛ ` +
     `هزینه‌ای که با آن‌ها از دست رفته در «زیان مرجوعی و لغو» آمده است. ` +
     `سفارش‌های ${st("VOIDED")} (فروشی که اشتباه ثبت شده) در هیچ عددی نمی‌آیند، حتی در زیان.`, // NEW
+  // ── distributable profit (cash basis) ── // NEW block
+  cashTitle: (period: string) => `سود قابل تقسیم — ${period}`,
+  get cashCaption() {
+    return `به روش نقدی: سود وقتی حساب می‌شود که پولش رسیده باشد · مبالغ به ${currencyLabel()}`
+  },
+  cashGroups: { money: "پول رسیده", fromMoney: "سود همراه آن پول", deductions: "پس از سود همراه دریافتی‌ها" },
+  cashKpiPeriod: "سود قابل تقسیم دوره",
+  cashKpiPeriodCaption: "سودی که پولش در این دوره رسیده است",
+  cashKpiAvailable: "قابل تقسیم تا امروز (پس از برداشت‌ها)",
+  cashKpiAvailableCaption: (cumulative: number, paid: number) =>
+    `${formatMoney(cumulative)} سود نقدی از ابتدا، ${formatMoney(paid)} برداشت شده`,
+  bridgeTitle: "چرا با سود و زیان فرق دارد؟",
+  bridgeAccrual: "سود خالص در سود و زیان",
+  bridgeNotReceived: "فروش‌هایی که تا آخر دوره پولشان نرسیده",
+  bridgeEarlier: "فروش‌های دوره‌های قبل که پولشان در این دوره رسید",
+  bridgeDifference: "اختلاف تسویه‌ها",
+  bridgeResult: "سود قابل تقسیم",
+  bridgeSales: (n: number) => `${fa(n)} فروش`,
+  returnedAfterSettlement: (n: number) =>
+    `${fa(n)} سفارشِ تسویه‌شده بعداً مرجوع یا لغو شده است؛ پولش به مشتری برگشته و در دریافتی‌ها نیست.`,
+  cashNote:
+    "سود و زیان هر فروش را در روز ثبت سفارش حساب می‌کند و این برگه در روزی که پولش برسد. " +
+    "این عددها فقط برای اطلاع‌اند: ثبت برداشت شرکا مثل قبل بر پایه سود و زیان است.",
+  monthsTitle: "ماه به ماه",
+  monthsNote: "قابل تقسیم = جمع از ابتدا منهای همه برداشت‌هایی که دوره‌شان تا آخر آن ماه تمام می‌شود.",
+  colMonth: "ماه",
+  colDistributable: "سود قابل تقسیم",
+  colCumulative: "جمع از ابتدا",
+  colPaidOut: "برداشت شرکا",
+  colAvailable: "قابل تقسیم",
+  colUndistributed: "تقسیم‌نشده در سود و زیان",
+  monthRunning: "تا امروز",
+  cashEmptyTitle: "هنوز فروش یا هزینه‌ای ثبت نشده است",
+  cashEmptyBody: "با ثبت اولین فروش، سود قابل تقسیم اینجا نشان داده می‌شود.",
+  checkBridge: "سود خالص − نرسیده‌ها + رسیده‌های قبلی + اختلاف تسویه = «سود قابل تقسیم»",
+  checkBridgePnl: "سود خالصِ همین مقایسه = «سود خالص» سود و زیان",
+
   // ── comparison with the previous period ──
   compareToggle: "مقایسه با دوره قبل", // NEW
   colThisPeriod: "این دوره", // NEW
@@ -540,5 +579,89 @@ export const PNL_EXPLAIN: Record<PnlKey, Explain> = {
     label: "تعداد سفارش", // NEW
     meaning: "سفارش‌هایی که درآمد و هزینه‌هایشان در این گزارش آمده.", // NEW
     how: `سفارش‌های ${ELIGIBLE} با تاریخ سفارش در این بازه. پیش‌نویس، ${st("CANCELLED")}، ${st("REFUNDED")} و ${st("VOIDED")} شمرده نمی‌شوند.`, // NEW
+  },
+}
+
+/** One explanation per line of the cash statement (accounting-rules §9, cash basis). // NEW */
+export const CASH_EXPLAIN: Record<CashKey, { label: string; meaning: string; how: string }> = {
+  money_gateway: {
+    label: "تسویه درگاه‌ها",
+    meaning: "سهم سفارش‌هایی که پولشان در این بازه با تسویه درگاه رسیده است.",
+    how: "برای هر سفارشِ تسویه‌شده: مبلغ مشتری منهای کارمزد، در تاریخ تسویه. سفارشِ تسویه‌نشده هنوز اینجا نیست.",
+  },
+  settlement_difference: {
+    label: "اختلاف تسویه‌ها",
+    meaning: "پولی که درگاه بیشتر یا کمتر از مبلغ مورد انتظار واریز کرده است.",
+    how: "مبلغ دریافتی منهای مبلغ مورد انتظارِ تسویه‌های این بازه، در تاریخ تسویه. بین سفارش‌ها پخش نمی‌شود.",
+  },
+  money_direct: {
+    label: "کارت‌به‌کارت و نقد",
+    meaning: "سفارش‌هایی که پولشان همان موقعِ پرداخت مشتری رسیده است.",
+    how: "مبلغ مشتری منهای کارمزد، در تاریخ پرداخت.",
+  },
+  money_consignees: {
+    label: "پرداخت امانت‌دارها",
+    meaning: "پولی که امانت‌دارها در این بازه داده‌اند.",
+    how: "جمع پرداخت‌ها بر اساس تاریخ پرداخت.",
+  },
+  money_received: {
+    label: "جمع پول دریافتی",
+    meaning: "همه پولی که از فروش در این بازه رسیده است.",
+    how: "جمع چهار سطر بالا. پولِ سفارشِ لغوشده یا مرجوعی حساب نمی‌شود، چون به مشتری برگشته است.",
+  },
+  advances_received: {
+    label: "پیش‌دریافت (هنوز سود نیست)",
+    meaning: "پولی که رسیده ولی فروشش هنوز نهایی نشده: سفارشِ «در انتظار متریال»، یا سفارشی که تاریخش بعد از این بازه است.",
+    how: "از سود کنار گذاشته می‌شود و وقتی سفارش ساخته و ارسال شود، سود می‌شود.",
+  },
+  advances_released: {
+    label: "پیش‌دریافتِ قبلی که سود شد",
+    meaning: "پولی که پیش از این بازه رسیده و سفارشش در این بازه نهایی شده است.",
+    how: "در دوره‌ای که سفارش ساخته و ارسال شده، به سود برمی‌گردد.",
+  },
+  cogs: {
+    label: "بهای تمام‌شده کالای پول‌رسیده",
+    meaning: "بهای همان کالاهایی که سودشان در این دوره حساب می‌شود.",
+    how: "بهای ثبت‌شده روی سطرهای همان سفارش‌ها؛ در فروش امانی، سهم بهای تمام‌شده از هر پرداخت.",
+  },
+  packaging_cost: {
+    label: "بسته‌بندی",
+    meaning: "هزینه بسته‌بندیِ همان سفارش‌ها.",
+    how: "هزینه ثبت‌شده روی هر سفارش.",
+  },
+  postage_estimated: {
+    label: "هزینه پست (تخمینی)",
+    meaning: "هزینه پستی که روی همان سفارش‌ها ثبت شده است.",
+    how: "اختلاف آن با پرداخت واقعی به پست در سطر «مغایرت هزینه پست» می‌آید.",
+  },
+  profit_from_receipts: {
+    label: "سود همراه دریافتی‌ها",
+    meaning: "سودی که همراه پولِ رسیده آمده است.",
+    how: "جمع پول دریافتی، منهای پیش‌دریافت، به‌علاوه پیش‌دریافتی که سود شد، منهای بهای تمام‌شده، بسته‌بندی و پست.",
+  },
+  postage_variance: {
+    label: "مغایرت هزینه پست",
+    meaning: "همان سطر سود و زیان، با همان تاریخ‌ها.",
+    how: "پرداختی واقعی به پست منهای پست ثبت‌شده روی سفارش‌های ارسال‌شده.",
+  },
+  refund_losses: {
+    label: "زیان مرجوعی و لغو",
+    meaning: "همان سطر سود و زیان.",
+    how: "هزینه‌ای که با سفارش‌های لغوشده و مرجوعی از دست رفته است، در تاریخ سفارش.",
+  },
+  waste_cost: {
+    label: "ضایعات",
+    meaning: "همان سطر سود و زیان.",
+    how: "بهای ضایعات ثبت‌شده در این بازه.",
+  },
+  operating_expenses: {
+    label: "هزینه‌های عملیاتی",
+    meaning: "همان سطر سود و زیان.",
+    how: "جمع هزینه‌های جاری، در تاریخ هزینه.",
+  },
+  distributable_profit: {
+    label: "سود قابل تقسیم",
+    meaning: "سودی که پولش واقعاً رسیده است.",
+    how: "سود همراه دریافتی‌ها منهای مغایرت پست، زیان مرجوعی، ضایعات و هزینه‌های عملیاتی.",
   },
 }

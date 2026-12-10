@@ -124,14 +124,14 @@ def test_the_integrity_check_passes_with_a_waiting_order_and_after_it_is_fulfill
     waiting = _record_waiting(conn, shop)
     results = run_integrity(conn)
     assert {k: r.status for k, r in results.items() if k != "d3"} == {
-        k: "PASS" for k in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")}
+        k: "PASS" for k in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}
     assert results["n"].summary.startswith("1 orders waiting for materials")
     record_stock_adjustment(conn, "MATERIAL", shop["case"], 100, "ADJUSTMENT")
     conn.commit()
     fulfil_orders(conn, [waiting])
     results = run_integrity(conn)
     assert {k: r.status for k, r in results.items() if k != "d3"} == {
-        k: "PASS" for k in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")}
+        k: "PASS" for k in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}
     assert results["n"].summary.startswith("0 orders waiting for materials")
 
 

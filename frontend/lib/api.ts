@@ -924,6 +924,19 @@ export function getProfitAndLossComparison(r: DateRangeParams): Promise<ProfitAn
   return apiFetch<ProfitAndLossComparison>(reportUrl("/reports/profit-and-loss/comparison", r))
 }
 
+export type CashProfit = Schemas["CashProfitOut"]
+export type CashProfitMonths = Schemas["CashProfitMonthsOut"]
+
+/** Distributable profit on a cash basis for the period, with its bridge to the P&L (accounting-rules §9). */
+export function getCashProfit(r: DateRangeParams): Promise<CashProfit> {
+  return apiFetch<CashProfit>(reportUrl("/reports/cash-profit", r))
+}
+
+/** The same month by month from the start, with payouts and what is still available; not tied to the period. */
+export function getCashProfitMonths(): Promise<CashProfitMonths> {
+  return apiFetch<CashProfitMonths>("/reports/cash-profit/months")
+}
+
 export type CategoryReport = Schemas["CategoryReportOut"]
 export type CategoryNode = Schemas["CategoryNodeOut"]
 export type CategoryProduct = Schemas["CategoryProductOut"]

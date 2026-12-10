@@ -14,10 +14,10 @@ from datetime import date
 from fractions import Fraction
 from typing import Callable
 
-from db import jalali
+from db import cash_profit, jalali
 from db.consignments import get_consignment_summary
 from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_half_even
-from db.distributions import compute_share_amounts, get_profit_distribution
+from db.distributions import compute_share_amounts, get_distributable_by_month, get_profit_distribution
 from db.name_keys import find_name_collisions
 from db.order_lots import LOT_REASONS, replay
 from db.orders import REVENUE_ELIGIBLE_STATUSES, get_order, list_orders
@@ -869,6 +869,28 @@ def check_awaiting_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
     return result
 
 
+def check_cash_profit(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 9, cash basis: for all time and every Jalali month, the bridge from the cash statement back to the accrual
+    P&L closes, and the months' distributable profit adds up to the all-time figure."""
+    result = CheckResult("o", "Distributable profit (cash basis)")
+    ledger = cash_profit.load_ledger(conn)
+    months = get_distributable_by_month(conn)["months"]
+    ranges = [("all time", None, None)] + [
+        (f"{m['jalali_year']}-{m['jalali_month']:02d}", m["start_date"], m["end_date"]) for m in months]
+    for label, start, end in ranges:
+        left_over = cash_profit.statement(conn, ledger, start, end)["bridge"]["bridge_difference"]
+        if left_over:
+            result.fails.append(_money_row("cash_profit", label, "bridge_difference", left_over, 0,
+                                           "the cash statement and the accrual P&L do not reconcile"))
+    total = cash_profit.statement(conn, ledger)["distributable_profit"]
+    by_month = sum(m["distributable_profit"] for m in months)
+    if by_month != total:
+        result.fails.append(_money_row("cash_profit", "all time", "distributable_profit", by_month, total,
+                                       "the months do not add up to the all-time figure"))
+    result.summary = f"{len(months)} months reconciled with the P&L"
+    return result
+
+
 def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
     """Section 24 (hand-overs and returns): per line, sold (units on active sale orders) + returned never exceed the
     quantity, and a cancelled hand-over has neither; an ACTIVE hand-over's SALE movements add up, per product, to
@@ -1111,6 +1133,7 @@ CHECKS = [
     Check("k", "Cancelled and corrected purchases", 16, check_cancelled_purchases, "purchase invoices exist from migration 016"),
     Check("l", "Order lots and edits", 14, check_order_lots, "frozen costs on order movements and VOIDED exist from migration 014"),    Check("m", "Consignments", 17, check_consignments, "consignments exist from migration 017"),
     Check("n", "Orders waiting for materials", 18, check_awaiting_orders, "ordered_at exists from migration 018"),
+    Check("o", "Distributable profit (cash basis)", 18, check_cash_profit, "booked and waiting orders exist from migration 018"),
 ]
 
 

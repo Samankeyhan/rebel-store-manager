@@ -69,4 +69,4 @@ def test_the_worked_example(test_db):
         ("CONSIGNMENT", 24_780_000, 12_369_600)]
     results = run(test_db)
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")}
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}

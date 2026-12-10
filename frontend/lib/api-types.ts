@@ -1920,6 +1920,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/cash-profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Cash Profit */
+        get: operations["read_cash_profit_reports_cash_profit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/cash-profit/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Cash Profit Months */
+        get: operations["read_cash_profit_months_reports_cash_profit_months_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/categories": {
         parameters: {
             query?: never;
@@ -2856,6 +2890,203 @@ export interface components {
             unit_cost_before: number | null;
             /** Unit Cost After */
             unit_cost_after: number | null;
+        };
+        /**
+         * CashBridgeOut
+         * @description accrual_net_profit − booked_not_received + received_booked_earlier + settlement_difference = distributable_profit.
+         */
+        CashBridgeOut: {
+            /**
+             * Accrual Net Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            accrual_net_profit: number;
+            /**
+             * Booked Not Received
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            booked_not_received: number;
+            /** Booked Not Received Count */
+            booked_not_received_count: number;
+            /**
+             * Received Booked Earlier
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            received_booked_earlier: number;
+            /** Received Booked Earlier Count */
+            received_booked_earlier_count: number;
+            /**
+             * Settlement Difference
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            settlement_difference: number;
+            /**
+             * Distributable Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_profit: number;
+            /**
+             * Bridge Difference
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            bridge_difference: number;
+        };
+        /** CashMonthOut */
+        CashMonthOut: {
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Start Date */
+            start_date: string;
+            /** End Date */
+            end_date: string;
+            /**
+             * Distributable Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_profit: number;
+            /**
+             * Cumulative
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            cumulative: number;
+            /**
+             * Paid Out
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            paid_out: number;
+            /**
+             * Available
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            available: number;
+            /**
+             * Accrual Undistributed
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            accrual_undistributed: number;
+        };
+        /** CashProfitMonthsOut */
+        CashProfitMonthsOut: {
+            /** Today */
+            today: string;
+            /** Months */
+            months: components["schemas"]["CashMonthOut"][];
+            total: components["schemas"]["CashTotalOut"];
+        };
+        /** CashProfitOut */
+        CashProfitOut: {
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /**
+             * Money Gateway
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            money_gateway: number;
+            /**
+             * Settlement Difference
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            settlement_difference: number;
+            /**
+             * Money Direct
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            money_direct: number;
+            /**
+             * Money Consignees
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            money_consignees: number;
+            /**
+             * Money Received
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            money_received: number;
+            /**
+             * Advances Received
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            advances_received: number;
+            /**
+             * Advances Released
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            advances_released: number;
+            /**
+             * Cogs
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            cogs: number;
+            /**
+             * Packaging Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            packaging_cost: number;
+            /**
+             * Postage Estimated
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            postage_estimated: number;
+            /**
+             * Profit From Receipts
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            profit_from_receipts: number;
+            /**
+             * Postage Variance
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            postage_variance: number;
+            /**
+             * Refund Losses
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            refund_losses: number;
+            /**
+             * Waste Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            waste_cost: number;
+            /**
+             * Operating Expenses
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            operating_expenses: number;
+            /**
+             * Distributable Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_profit: number;
+            /** Returned After Settlement */
+            returned_after_settlement: number;
+            bridge: components["schemas"]["CashBridgeOut"];
+        };
+        /** CashTotalOut */
+        CashTotalOut: {
+            /**
+             * Distributable Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_profit: number;
+            /**
+             * Paid Out
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            paid_out: number;
+            /**
+             * Available
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            available: number;
+            /**
+             * Accrual Undistributed
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            accrual_undistributed: number;
         };
         /** CatalogOut */
         CatalogOut: {
@@ -16363,6 +16594,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfitAndLossComparisonOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_cash_profit_reports_cash_profit_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashProfitOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_cash_profit_months_reports_cash_profit_months_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashProfitMonthsOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

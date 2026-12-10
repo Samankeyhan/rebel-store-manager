@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends
 from api.deps import get_db
 from api.schemas.common import DateStr
 from api.schemas.reports import (
+    CashProfitMonthsOut,
+    CashProfitOut,
     CategoryReportOut,
     ChannelBreakdownOut,
     ExpenseBreakdownOut,
@@ -18,6 +20,8 @@ from api.schemas.reports import (
     ShippingSummaryOut,
     WasteReportOut,
 )
+from db.cash_profit import get_cash_profit
+from db.distributions import get_distributable_by_month
 from db.orders import get_revenue_summary
 from db.reports import (
     get_category_performance,
@@ -56,6 +60,20 @@ def read_profit_and_loss_comparison(
     return ProfitAndLossComparisonOut.model_validate(
         get_profit_and_loss_comparison(conn, start_date=start_date, end_date=end_date)
     )
+
+
+@router.get("/cash-profit", response_model=CashProfitOut)
+def read_cash_profit(
+    start_date: DateStr | None = None,
+    end_date: DateStr | None = None,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> CashProfitOut:
+    return CashProfitOut.model_validate(get_cash_profit(conn, start_date=start_date, end_date=end_date))
+
+
+@router.get("/cash-profit/months", response_model=CashProfitMonthsOut)
+def read_cash_profit_months(conn: sqlite3.Connection = Depends(get_db)) -> CashProfitMonthsOut:
+    return CashProfitMonthsOut.model_validate(get_distributable_by_month(conn))
 
 
 @router.get("/categories", response_model=CategoryReportOut)

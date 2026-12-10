@@ -1,18 +1,23 @@
 """Profit payouts to partners, split by ownership percentage at distribution time and snapshotted per share so later changes don't rewrite history.
 May read `get_profit_and_loss` as a reference; never writes `orders`, `order_items` or `expenses`.
+`paid_out_through` is the one lookup of payouts up to a day: every figure that subtracts payouts goes through it.
+`get_distributable_by_month` puts them next to the cash-basis profit of `db/cash_profit.py` (read-only).
 `_compute_share_amounts` is the pattern for integer rounding with leftover reconciliation.
 `preview_profit_distribution` shares `_validate_distribution_request` and `_plan_distribution` with `record_profit_distribution`, so a preview is exactly what recording would store; it never writes."""
 
 import sqlite3
+from datetime import date, timedelta
 from fractions import Fraction
 
+from db import cash_profit
 from db.audit import audited
 from db.connection import transaction
 from db.costing import check_money, exact_quantity, round_half_even
 from db.errors import ConflictError, ErrorCode, ValidationError
+from db.jalali import month_range, next_month, to_jalali
 from db.partners import list_partners
 from db.reports import get_profit_and_loss
-from db.timeutil import normalize_record_date, to_utc_range, validate_calendar_date
+from db.timeutil import normalize_record_date, to_utc_range, today_local, validate_calendar_date
 
 PERCENTAGE_SUM_TOLERANCE = 0.01
 
@@ -77,6 +82,21 @@ def _compute_share_amounts(
 compute_share_amounts = _compute_share_amounts
 
 
+def paid_out_through(conn: sqlite3.Connection, day: str | date) -> int:
+    """Everything paid out for periods ending on or before `day`: Σ total_amount_distributed of the distributions with
+    period_end <= day. The one lookup of payouts up to a day (a change in how payouts are stored changes only this)."""
+    day = validate_calendar_date(day.isoformat() if isinstance(day, date) else day)
+    row = conn.execute(
+        """
+        SELECT COALESCE(SUM(total_amount_distributed), 0) AS total
+        FROM profit_distributions
+        WHERE period_end <= ?
+        """,
+        (day,),
+    ).fetchone()
+    return row["total"]
+
+
 def get_undistributed_profit(conn: sqlite3.Connection, as_of_date: str) -> int:
     """Section 11: all-time net_profit through *as_of_date* minus whatever has
     already been distributed for periods ending on or before it.
@@ -84,17 +104,52 @@ def get_undistributed_profit(conn: sqlite3.Connection, as_of_date: str) -> int:
     as_of_date = validate_calendar_date(as_of_date)
 
     net_profit = get_profit_and_loss(conn, None, as_of_date)["net_profit"]
+    return net_profit - paid_out_through(conn, as_of_date)
 
-    row = conn.execute(
-        """
-        SELECT COALESCE(SUM(total_amount_distributed), 0) AS total
-        FROM profit_distributions
-        WHERE period_end <= ?
-        """,
-        (as_of_date,),
-    ).fetchone()
 
-    return net_profit - row["total"]
+def get_distributable_by_month(conn: sqlite3.Connection) -> dict:
+    """Section 9, cash basis, month by month: {today, months: [...], total}. One row per Jalali month from the first month
+    with any activity to the current one: distributable_profit, cumulative (from the start through the month), paid_out
+    (payouts whose period_end is in the month), available (cumulative − payouts up to the month's end) and the accrual
+    undistributed profit at that day (today's for the current month). `total` is the same through today. Read-only."""
+    today = today_local(conn)
+    ledger = cash_profit.load_ledger(conn)
+    first = cash_profit.first_activity_day(conn, ledger)
+    months: list[dict] = []
+    cumulative = paid = 0
+    if first is not None:
+        jy, jm, _ = to_jalali(first)
+        while True:
+            start, end = month_range(jy, jm)
+            if start > today:
+                break
+            figures = cash_profit.statement(conn, ledger, start.isoformat(), end.isoformat())
+            cumulative += figures["distributable_profit"]
+            paid_before, paid = paid_out_through(conn, start - timedelta(days=1)), paid_out_through(conn, end)
+            months.append(
+                {
+                    "jalali_year": jy,
+                    "jalali_month": jm,
+                    "start_date": start.isoformat(),
+                    "end_date": end.isoformat(),
+                    "distributable_profit": figures["distributable_profit"],
+                    "cumulative": cumulative,
+                    "paid_out": paid - paid_before,
+                    "available": cumulative - paid,
+                    "accrual_undistributed": get_undistributed_profit(conn, min(end, today).isoformat()),
+                }
+            )
+            jy, jm = next_month(jy, jm)
+    return {
+        "today": today.isoformat(),
+        "months": months,
+        "total": {
+            "distributable_profit": cumulative,
+            "paid_out": paid,
+            "available": cumulative - paid,
+            "accrual_undistributed": get_undistributed_profit(conn, today.isoformat()),
+        },
+    }
 
 
 def _validate_distribution_request(

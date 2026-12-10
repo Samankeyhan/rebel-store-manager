@@ -155,6 +155,103 @@ export function statementChecks(p: PnlFigures): Check[] {
   ]
 }
 
+// ── distributable profit (cash basis) ──────────────────────────────────────
+
+/** The statement keys of GET /reports/cash-profit (api/schemas/reports.py CashProfitOut). */
+export type CashFigures = {
+  money_gateway: number
+  settlement_difference: number
+  money_direct: number
+  money_consignees: number
+  money_received: number
+  advances_received: number
+  advances_released: number
+  cogs: number
+  packaging_cost: number
+  postage_estimated: number
+  profit_from_receipts: number
+  postage_variance: number
+  refund_losses: number
+  waste_cost: number
+  operating_expenses: number
+  distributable_profit: number
+}
+export type CashKey = keyof CashFigures
+export type CashGroup = { id: "money" | "fromMoney" | "deductions"; lines: { key: CashKey; role: LineRole }[] }
+
+/** accounting-rules §9, cash basis, in order: each group ends with the subtotal it builds. */
+export const CASH_STATEMENT: readonly CashGroup[] = [
+  {
+    id: "money",
+    lines: [
+      { key: "money_gateway", role: "add" },
+      { key: "settlement_difference", role: "add" },
+      { key: "money_direct", role: "add" },
+      { key: "money_consignees", role: "add" },
+      { key: "money_received", role: "total" },
+    ],
+  },
+  {
+    id: "fromMoney",
+    lines: [
+      { key: "advances_received", role: "subtract" },
+      { key: "advances_released", role: "add" },
+      { key: "cogs", role: "subtract" },
+      { key: "packaging_cost", role: "subtract" },
+      { key: "postage_estimated", role: "subtract" },
+      { key: "profit_from_receipts", role: "total" },
+    ],
+  },
+  {
+    id: "deductions",
+    lines: [
+      { key: "postage_variance", role: "subtract" },
+      { key: "refund_losses", role: "subtract" },
+      { key: "waste_cost", role: "subtract" },
+      { key: "operating_expenses", role: "subtract" },
+      { key: "distributable_profit", role: "total" },
+    ],
+  },
+]
+
+/** The cash statement's three subtotals, and the bridge from the accrual net profit to it. */
+export function cashChecks(
+  p: CashFigures & {
+    bridge: {
+      accrual_net_profit: number
+      booked_not_received: number
+      received_booked_earlier: number
+      settlement_difference: number
+    }
+  }
+): Check[] {
+  const b = p.bridge
+  return [
+    reconcile(p.money_received, [p.money_gateway, p.settlement_difference, p.money_direct, p.money_consignees]),
+    reconcile(p.profit_from_receipts, [
+      p.money_received,
+      -p.advances_received,
+      p.advances_released,
+      -p.cogs,
+      -p.packaging_cost,
+      -p.postage_estimated,
+    ]),
+    reconcile(p.distributable_profit, [
+      p.profit_from_receipts,
+      -p.postage_variance,
+      -p.refund_losses,
+      -p.waste_cost,
+      -p.operating_expenses,
+    ]),
+    reconcile(p.distributable_profit, [
+      b.accrual_net_profit,
+      -b.booked_not_received,
+      b.received_booked_earlier,
+      b.settlement_difference,
+    ]),
+  ]
+}
+
 /** GET /reports/channels row. */
 export type ChannelRow = { channel: string; order_count: number; total_revenue: number; total_profit: number }
 

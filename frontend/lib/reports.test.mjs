@@ -3,6 +3,8 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   barPercent,
+  CASH_STATEMENT,
+  cashChecks,
   channelChecks,
   expenseChecks,
   filterProducts,
@@ -321,4 +323,19 @@ test("categories sort by revenue or profit at every level without touching the i
   assert.deepEqual(byProfit.map((n) => n.id), ["a", "b"])
   assert.deepEqual(byProfit[0].products.map((p) => p.id), ["a1", "a2"])
   assert.deepEqual(tree[0].products.map((p) => p.id), ["a1", "a2"])
+})
+
+test("cash statement: every key once, the subtotals and the bridge add up", () => {
+  const keys = CASH_STATEMENT.flatMap((g) => g.lines.map((l) => l.key))
+  assert.equal(new Set(keys).size, 16)
+  assert.deepEqual(CASH_STATEMENT.map((g) => g.lines.at(-1).role), ["total", "total", "total"])
+  const p = {
+    money_gateway: 5670, settlement_difference: 10, money_direct: 0, money_consignees: 2000, money_received: 7680,
+    advances_received: 0, advances_released: 3000, cogs: 1881, packaging_cost: 0, postage_estimated: 0,
+    profit_from_receipts: 8799, postage_variance: 500, refund_losses: 0, waste_cost: 0, operating_expenses: 100,
+    distributable_profit: 8199,
+    bridge: { accrual_net_profit: 1700, booked_not_received: 0, received_booked_earlier: 6489, settlement_difference: 10 },
+  }
+  assert.deepEqual(cashChecks(p).map((c) => c.status), ["ok", "ok", "ok", "ok"])
+  assert.equal(cashChecks({ ...p, money_direct: 1 })[0].status, "mismatch")
 })

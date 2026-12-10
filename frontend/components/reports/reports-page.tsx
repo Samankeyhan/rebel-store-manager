@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChartColumn, CreditCard, FolderTree, Package, Scale, Store, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
+import { ChartColumn, CreditCard, FolderTree, HandCoins, Package, Scale, Store, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { Segment } from "@/components/common/segment"
@@ -23,6 +23,7 @@ import { pnlIsEmpty } from "@/lib/reports"
 import { storeToday } from "@/lib/store-day"
 import { useCurrency } from "@/lib/use-currency"
 import { cn } from "@/lib/utils"
+import { CashTab } from "./cash-tab"
 import { CategoriesTab } from "./categories-tab"
 import { ChannelsTab } from "./channels-tab"
 import { R } from "./copy"
@@ -59,6 +60,13 @@ const TABS: Record<ReportTab, TabDef> = {
     short: R.tabPnl,
     icon: Scale,
     Body: PnlBody,
+  },
+  cash: {
+    label: R.tabCash,
+    short: R.tabCashShort,
+    icon: HandCoins,
+    Body: CashTab,
+    ownEmpty: true,
   },
   products: {
     label: R.tabProducts,
