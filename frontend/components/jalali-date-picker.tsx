@@ -55,10 +55,13 @@ export function JalaliDatePicker({
   value,
   onChange,
   placeholder = "انتخاب تاریخ",
+  maxDate,
   ...triggerProps
 }: TriggerProps & {
   value: string | null
   onChange: (value: string | null) => void
+  /** The last day that can be picked ("YYYY-MM-DD"); none = no limit. */
+  maxDate?: string
 }) {
   const [open, setOpen] = React.useState(false)
   const selected = value ? isoToDate(value) : undefined
@@ -78,6 +81,7 @@ export function JalaliDatePicker({
           mode="single"
           selected={selected}
           defaultMonth={selected}
+          disabled={maxDate ? { after: isoToDate(maxDate) } : undefined}
           onSelect={(date) => {
             onChange(date ? dateToISO(date) : null)
             setOpen(false)

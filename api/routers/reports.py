@@ -10,17 +10,19 @@ from api.schemas.reports import (
     CategoryReportOut,
     ChannelBreakdownOut,
     ExpenseBreakdownOut,
+    MoneyToComeOut,
     PaymentMethodReportRowOut,
     ProductPerformanceOut,
     ProfitAndLossComparisonOut,
     ProfitAndLossOut,
     PurchasesSummaryOut,
+    ReconciliationOut,
     RevenueSummaryOut,
     ShippingByChannelOut,
     ShippingSummaryOut,
     WasteReportOut,
 )
-from db.cash_profit import get_cash_profit
+from db.cash_profit import get_cash_profit, get_money_to_come, reconcile
 from db.distributions import get_distributable_by_month
 from db.orders import get_revenue_summary
 from db.reports import (
@@ -74,6 +76,16 @@ def read_cash_profit(
 @router.get("/cash-profit/months", response_model=CashProfitMonthsOut)
 def read_cash_profit_months(conn: sqlite3.Connection = Depends(get_db)) -> CashProfitMonthsOut:
     return CashProfitMonthsOut.model_validate(get_distributable_by_month(conn))
+
+
+@router.get("/money-to-come", response_model=MoneyToComeOut)
+def read_money_to_come(as_of: DateStr | None = None, conn: sqlite3.Connection = Depends(get_db)) -> MoneyToComeOut:
+    return MoneyToComeOut.model_validate(get_money_to_come(conn, as_of))
+
+
+@router.get("/reconciliation", response_model=ReconciliationOut)
+def read_reconciliation(as_of: DateStr | None = None, conn: sqlite3.Connection = Depends(get_db)) -> ReconciliationOut:
+    return ReconciliationOut.model_validate(reconcile(conn, as_of))
 
 
 @router.get("/categories", response_model=CategoryReportOut)

@@ -130,7 +130,13 @@ export const S = {
   colDate: "تاریخ پرداخت", // NEW
   colPeriod: "دوره", // NEW
   colTotal: "مبلغ کل", // NEW
-  colPeriodProfit: "سود دوره", // NEW
+  colChange: "سود دوره: تغییر از زمان تقسیم", // NEW
+  profitAtPayout: "هنگام تقسیم", // NEW
+  profitNow: "الان", // NEW
+  profitDifference: "اختلاف", // NEW
+  changeNote:
+    "«تغییر از زمان تقسیم» = سود خالص همان دوره که امروز حساب می‌شود منهای سود دوره هنگام تقسیم (بعداً هزینه‌ای ثبت شده یا سفارشی اصلاح شده است). " +
+    "فقط برای اطلاع است؛ مبالغ پرداخت‌شده تغییر نمی‌کنند.", // NEW
   periodText: (from: string, to: string) => `${day(from)} تا ${day(to)}`, // NEW
   sharesOf: "سهم شرکا", // NEW
   sharesToggle: "سهم شرکا", // NEW

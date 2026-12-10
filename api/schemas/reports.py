@@ -288,3 +288,145 @@ class CashProfitMonthsOut(BaseModel):
     today: str
     months: list[CashMonthOut]
     total: CashTotalOut
+
+
+# ---------------------------------------------------------------- money still to come (section 9)
+
+
+class MoneyFiguresOut(BaseModel):
+    """Cash and the profit it brings; cash whose profit is not known yet (not booked) is in unknown_profit_cash."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    cash: Rial
+    profit: Rial
+    unknown_profit_cash: Rial
+
+
+class GatewayGroupOut(MoneyFiguresOut):
+    expected_date: str | None
+    jalali_year: int | None
+    jalali_month: int | None
+    overdue: bool
+    waiting_count: int
+
+
+class GatewayMethodOut(MoneyFiguresOut):
+    payment_method_id: int
+    name: str
+    groups: list[GatewayGroupOut]
+
+
+class UnrecordedDirectOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    cash: Rial
+
+
+class GatewayToComeOut(MoneyFiguresOut):
+    overdue_count: int
+    overdue_cash: Rial
+    direct_unrecorded: UnrecordedDirectOut
+    methods: list[GatewayMethodOut]
+
+
+class UnpaidOrderOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: int
+    invoice_number: str | None
+    sale_day: str
+    method_name: str | None
+    cash: Rial
+    profit: Rial | None
+
+
+class UnpaidToComeOut(MoneyFiguresOut):
+    oldest_day: str | None
+    orders: list[UnpaidOrderOut]
+
+
+class ConsigneeFiguresOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sale_count: int
+    owed: Rial
+    profit: Rial
+    units_out: int
+    value_out_cost: Rial
+    value_out_price: Rial
+
+
+class ConsigneeToComeRowOut(ConsigneeFiguresOut):
+    consignee_id: int
+    consignee_name: str
+
+
+class ConsigneesToComeOut(ConsigneeFiguresOut):
+    rows: list[ConsigneeToComeRowOut]
+
+
+class AdvanceOrderOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: int
+    invoice_number: str | None
+    receipt_day: str
+    cash: Rial
+
+
+class AdvancesOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    cash: Rial
+    orders: list[AdvanceOrderOut]
+
+
+class ToComeTotalOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cash: Rial
+    profit: Rial
+    unknown_profit_cash: Rial
+
+
+class ToComeMonthOut(BaseModel):
+    """jalali_year / jalali_month null = «بدون تاریخ»."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    jalali_year: int | None
+    jalali_month: int | None
+    cash: Rial
+    profit: Rial
+    unknown_profit_cash: Rial
+    overdue_cash: Rial
+
+
+class MoneyToComeOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    as_of: str
+    gateway: GatewayToComeOut
+    unpaid: UnpaidToComeOut
+    consignees: ConsigneesToComeOut
+    advances: AdvancesOut
+    total: ToComeTotalOut
+    timeline: list[ToComeMonthOut]
+
+
+class ReconciliationOut(BaseModel):
+    """accrual_net_profit = distributable_profit + profit_to_come − settlement_differences; difference is what is left (0)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    as_of: str
+    accrual_net_profit: Rial
+    distributable_profit: Rial
+    profit_to_come: Rial
+    settlement_differences: Rial
+    difference: Rial
+    advances: Rial

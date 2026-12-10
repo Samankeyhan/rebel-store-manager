@@ -8,7 +8,9 @@ import {
   periodPresets,
   presetPeriod,
   readReportPeriod,
+  readAsOf,
   readReportTab,
+  writeAsOf,
   writeReportPeriod,
   writeReportTab,
   monthRanges,
@@ -109,4 +111,11 @@ test("month picker: whole Jalali months back from today, joined without gaps", (
     next.setUTCDate(next.getUTCDate() + 1)
     assert.equal(next.toISOString().slice(0, 10), months[i - 1].from)
   }
+})
+
+test("as-of day: a real past day; today, a future or a broken one means today and writes nothing", () => {
+  assert.equal(readAsOf(qs("as_of=2026-09-01"), TODAY), "2026-09-01")
+  for (const bad of ["", "as_of=2026-02-31", "as_of=nope", "as_of=2999-01-01"]) assert.equal(readAsOf(qs(bad), TODAY), TODAY)
+  assert.equal(writeAsOf(qs("tab=tocome"), "2026-09-01", TODAY).toString(), "tab=tocome&as_of=2026-09-01")
+  assert.equal(writeAsOf(qs("tab=tocome&as_of=2026-09-01"), TODAY, TODAY).toString(), "tab=tocome")
 })

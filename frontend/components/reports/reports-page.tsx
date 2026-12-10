@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChartColumn, CreditCard, FolderTree, HandCoins, Package, Scale, Store, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
+import { ChartColumn, CreditCard, FolderTree, HandCoins, Hourglass, Package, Scale, Store, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { Segment } from "@/components/common/segment"
@@ -12,8 +12,10 @@ import { formatJalali, wholeMonthLabel } from "@/lib/jalali"
 import {
   apiRange,
   periodKey,
+  readAsOf,
   readReportPeriod,
   readReportTab,
+  writeAsOf,
   writeReportPeriod,
   writeReportTab,
   type ReportPeriod,
@@ -33,9 +35,19 @@ import { PeriodBar } from "./period-bar"
 import { PnlTab } from "./pnl-tab"
 import { ProductsTab } from "./products-tab"
 import { ShippingTab } from "./shipping-tab"
+import { ToComeTab } from "./to-come-tab"
 import { WasteTab } from "./waste-tab"
 
-type TabProps = { period: ReportPeriod; pnl: Loader<ProfitAndLoss>; periodTitle: string; mobile: boolean }
+type TabProps = {
+  period: ReportPeriod
+  pnl: Loader<ProfitAndLoss>
+  periodTitle: string
+  mobile: boolean
+  /** For a tab with its own date instead of the period (`noPeriod`). */
+  today: string
+  asOf: string
+  onAsOf: (day: string) => void
+}
 
 type TabDef = {
   label: string
@@ -48,6 +60,8 @@ type TabDef = {
    * mean it is empty: the shell leaves the empty state to the tab.
    */
   ownEmpty?: true
+  /** The tab has its own as-of date: no period bar and no P&L load. */
+  noPeriod?: true
 }
 
 /**
@@ -67,6 +81,14 @@ const TABS: Record<ReportTab, TabDef> = {
     icon: HandCoins,
     Body: CashTab,
     ownEmpty: true,
+  },
+  tocome: {
+    label: R.tabToCome,
+    short: R.tabToComeShort,
+    icon: Hourglass,
+    Body: ToComeTab,
+    ownEmpty: true,
+    noPeriod: true,
   },
   products: {
     label: R.tabProducts,
@@ -153,7 +175,10 @@ export function ReportsPage() {
   const today = timeZone ? storeToday(now, timeZone) : null
   const period = today ? readReportPeriod(search, today) : null
 
-  const pnl = useLoad<ProfitAndLoss>("REPORTS", period ? periodKey(period) : null, () => getProfitAndLoss(apiRange(period!)))
+  const { noPeriod } = TABS[tab]
+  const pnl = useLoad<ProfitAndLoss>("REPORTS", period && !noPeriod ? periodKey(period) : null, () =>
+    getProfitAndLoss(apiRange(period!))
+  )
 
   const navigate = (next: URLSearchParams) => {
     const qs = next.toString()
@@ -162,6 +187,11 @@ export function ReportsPage() {
   const setTab = (t: ReportTab) => navigate(writeReportTab(new URLSearchParams(window.location.search), t))
   const setPeriod = (p: ReportPeriod) => {
     if (today) navigate(writeReportPeriod(new URLSearchParams(window.location.search), p, today))
+  }
+
+  const asOf = today ? readAsOf(search, today) : null
+  const setAsOf = (day: string) => {
+    if (today) navigate(writeAsOf(new URLSearchParams(window.location.search), day, today))
   }
 
   const ids = Object.keys(TABS) as ReportTab[]
@@ -211,12 +241,23 @@ export function ReportsPage() {
   else {
     const { Body } = TABS[tab]
     // Keyed by tab: a tab's own load starts when it is shown.
-    body = <Body key={tab} period={period} pnl={pnl} periodTitle={periodTitle(period)} mobile={mobile} />
+    body = (
+      <Body
+        key={tab}
+        period={period}
+        pnl={pnl}
+        periodTitle={periodTitle(period)}
+        mobile={mobile}
+        today={today!}
+        asOf={asOf!}
+        onAsOf={setAsOf}
+      />
+    )
   }
 
   return (
     <div className={cn("flex flex-col", mobile ? "gap-3" : "gap-5")}>
-      <PeriodBar period={period} today={today} mobile={mobile} onChange={setPeriod} />
+      {!noPeriod && <PeriodBar period={period} today={today} mobile={mobile} onChange={setPeriod} />}
       {tabs}
       {body}
     </div>

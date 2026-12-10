@@ -256,7 +256,7 @@ def test_check_o_passes_and_catches_a_missing_order(shop, monkeypatch):
     monkeypatch.setattr(db.cash_profit, "order_receipts", lambda c: complete(c)[1:])
     result = run_integrity(conn)["o"]
     assert result.status == "FAIL"
-    assert {row.field for row in result.fails} == {"bridge_difference"}
+    assert {row.field for row in result.fails} == {"bridge_difference", "difference"}
 
 
 def test_the_api(shop, test_db, monkeypatch, tmp_path):

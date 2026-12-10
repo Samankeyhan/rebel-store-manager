@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from db.cash_profit import load_ledger, statement
-from db.distributions import get_distributable_by_month, paid_out_through
+from db.cash_profit import get_money_to_come, load_ledger, reconciliation, statement
+from db.consignments import consignee_figures
+from db.distributions import get_distributable_by_month, list_profit_distributions, paid_out_through
 from db.jalali import month_range, next_month, to_jalali
 from db.reports import (
     get_category_performance,
@@ -18,6 +19,7 @@ from db.reports import (
     get_profit_and_loss,
     get_profit_and_loss_comparison,
 )
+from db.settlements import get_pending
 from db.timeutil import local_day, today_local
 
 SOURCE = os.environ.get("REBEL_REAL_COPY")
@@ -124,3 +126,31 @@ def test_every_settlement_is_the_sum_of_its_orders_receipts(conn):
     ).fetchall())
     for row in conn.execute("SELECT id, expected_amount FROM settlements"):
         assert amounts.get(row["id"], 0) + returned.get(row["id"], 0) == row["expected_amount"], row["id"]
+
+
+def test_money_to_come_reconciles_on_every_day(conn):
+    ledger = load_ledger(conn)
+    day = local_day(conn.execute("SELECT MIN(order_date) FROM orders").fetchone()[0], conn)
+    while day <= today_local(conn):
+        result = reconciliation(conn, ledger, day)
+        assert result["difference"] == 0, result
+        assert result["advances"] == statement(conn, ledger, None, day.isoformat())["advances_received"], result
+        day += timedelta(days=1)
+
+
+def test_money_to_come_today_matches_the_settlements_and_consignment_screens(conn):
+    report = get_money_to_come(conn)
+    gateway = report["gateway"]
+    assert gateway["cash"] + gateway["direct_unrecorded"]["cash"] == sum(m["total_expected"] for m in get_pending(conn))
+    figures = consignee_figures(conn).values()
+    for key in ("owed", "units_out", "value_out_cost", "value_out_price"):
+        assert report["consignees"][key] == sum(f[key] for f in figures), key
+    for key in ("cash", "profit"):
+        assert sum(m[key] for m in report["timeline"]) == report["total"][key], key
+
+
+def test_the_change_since_each_payout(conn):
+    for payout in list_profit_distributions(conn):
+        now = get_profit_and_loss(conn, payout["period_start"], payout["period_end"])["net_profit"]
+        assert (payout["period_net_profit_now"], payout["change_since_distribution"]) == (
+            now, now - payout["total_profit_available"])

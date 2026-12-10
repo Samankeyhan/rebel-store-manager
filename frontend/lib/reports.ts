@@ -252,6 +252,37 @@ export function cashChecks(
   ]
 }
 
+// ── money still to come ────────────────────────────────────────────────────
+
+type CashProfitPair = { cash: number; profit: number }
+
+/** The sections of GET /reports/money-to-come add up to its total, and so does the timeline (accounting-rules §9). */
+export function toComeChecks(p: {
+  gateway: CashProfitPair
+  unpaid: CashProfitPair
+  consignees: { owed: number; profit: number }
+  total: CashProfitPair
+  timeline: readonly CashProfitPair[]
+}) {
+  const sections: CashProfitPair[] = [p.gateway, p.unpaid, { cash: p.consignees.owed, profit: p.consignees.profit }]
+  return {
+    cash: reconcile(p.total.cash, sections.map((s) => s.cash)),
+    profit: reconcile(p.total.profit, sections.map((s) => s.profit)),
+    timelineCash: reconcile(p.total.cash, p.timeline.map((m) => m.cash)),
+    timelineProfit: reconcile(p.total.profit, p.timeline.map((m) => m.profit)),
+  }
+}
+
+/** accrual net profit = distributable + profit still to come − settlement differences (GET /reports/reconciliation). */
+export function reconciliationCheck(p: {
+  accrual_net_profit: number
+  distributable_profit: number
+  profit_to_come: number
+  settlement_differences: number
+}): Check {
+  return reconcile(p.accrual_net_profit, [p.distributable_profit, p.profit_to_come, -p.settlement_differences])
+}
+
 /** GET /reports/channels row. */
 export type ChannelRow = { channel: string; order_count: number; total_revenue: number; total_profit: number }
 

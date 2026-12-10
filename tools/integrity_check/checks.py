@@ -871,10 +871,12 @@ def check_awaiting_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
 
 def check_cash_profit(conn: sqlite3.Connection, schema: int) -> CheckResult:
     """Section 9, cash basis: for all time and every Jalali month, the bridge from the cash statement back to the accrual
-    P&L closes, and the months' distributable profit adds up to the all-time figure."""
+    P&L closes, the months' distributable profit adds up to the all-time figure, and the money still to come reconciles
+    with the P&L today and at the end of every ended month."""
     result = CheckResult("o", "Distributable profit (cash basis)")
     ledger = cash_profit.load_ledger(conn)
-    months = get_distributable_by_month(conn)["months"]
+    table = get_distributable_by_month(conn)
+    months, today = table["months"], table["today"]
     ranges = [("all time", None, None)] + [
         (f"{m['jalali_year']}-{m['jalali_month']:02d}", m["start_date"], m["end_date"]) for m in months]
     for label, start, end in ranges:
@@ -887,6 +889,11 @@ def check_cash_profit(conn: sqlite3.Connection, schema: int) -> CheckResult:
     if by_month != total:
         result.fails.append(_money_row("cash_profit", "all time", "distributable_profit", by_month, total,
                                        "the months do not add up to the all-time figure"))
+    for day in [m["end_date"] for m in months if m["end_date"] < today] + [today]:
+        left_over = cash_profit.reconciliation(conn, ledger, date.fromisoformat(day))["difference"]
+        if left_over:
+            result.fails.append(_money_row("cash_profit", day, "difference", left_over, 0,
+                                           "profit counted and profit still to come do not add up to the P&L"))
     result.summary = f"{len(months)} months reconciled with the P&L"
     return result
 

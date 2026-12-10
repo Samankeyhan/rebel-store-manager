@@ -5,6 +5,8 @@ import {
   barPercent,
   CASH_STATEMENT,
   cashChecks,
+  reconciliationCheck,
+  toComeChecks,
   channelChecks,
   expenseChecks,
   filterProducts,
@@ -338,4 +340,19 @@ test("cash statement: every key once, the subtotals and the bridge add up", () =
   }
   assert.deepEqual(cashChecks(p).map((c) => c.status), ["ok", "ok", "ok", "ok"])
   assert.equal(cashChecks({ ...p, money_direct: 1 })[0].status, "mismatch")
+})
+
+test("money to come: sections and timeline add up to the total; the reconciliation adds up", () => {
+  const p = {
+    gateway: { cash: 2970, profit: 2570 },
+    unpaid: { cash: 3000, profit: 2600 },
+    consignees: { owed: 3300, profit: 2671 },
+    total: { cash: 9270, profit: 7841 },
+    timeline: [{ cash: 2970, profit: 2570 }, { cash: 6300, profit: 5271 }],
+  }
+  assert.deepEqual(Object.values(toComeChecks(p)).map((c) => c.status), ["ok", "ok", "ok", "ok"])
+  assert.equal(toComeChecks({ ...p, timeline: [] }).timelineCash.status, "mismatch")
+  const r = { accrual_net_profit: 19010, distributable_profit: 11179, profit_to_come: 7841, settlement_differences: 10 }
+  assert.equal(reconciliationCheck(r).status, "ok")
+  assert.equal(reconciliationCheck({ ...r, settlement_differences: 0 }).status, "mismatch")
 })

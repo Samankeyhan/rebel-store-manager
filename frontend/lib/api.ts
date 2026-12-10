@@ -937,6 +937,21 @@ export function getCashProfitMonths(): Promise<CashProfitMonths> {
   return apiFetch<CashProfitMonths>("/reports/cash-profit/months")
 }
 
+export type MoneyToCome = Schemas["MoneyToComeOut"]
+export type Reconciliation = Schemas["ReconciliationOut"]
+
+const asOfQuery = (asOf: string | null) => (asOf ? `?${new URLSearchParams({ as_of: asOf })}` : "")
+
+/** The money not yet received as of a day (null = today), with the profit it brings (accounting-rules §9). */
+export function getMoneyToCome(asOf: string | null): Promise<MoneyToCome> {
+  return apiFetch<MoneyToCome>(`/reports/money-to-come${asOfQuery(asOf)}`)
+}
+
+/** Accrual net profit = distributable + still to come − settlement differences, as of a day (null = today). */
+export function getReconciliation(asOf: string | null): Promise<Reconciliation> {
+  return apiFetch<Reconciliation>(`/reports/reconciliation${asOfQuery(asOf)}`)
+}
+
 export type CategoryReport = Schemas["CategoryReportOut"]
 export type CategoryNode = Schemas["CategoryNodeOut"]
 export type CategoryProduct = Schemas["CategoryProductOut"]

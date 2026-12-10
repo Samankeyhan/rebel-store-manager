@@ -35,6 +35,8 @@ export const R = {
   tabCategories: "دسته‌ها", // NEW
   tabCash: "سود قابل تقسیم", // NEW
   tabCashShort: "قابل تقسیم", // NEW
+  tabToCome: "پول در راه", // NEW
+  tabToComeShort: "در راه", // NEW
   periodAria: "بازه گزارش", // NEW
   presetThisMonth: "این ماه",
   presetLastMonth: "ماه گذشته",
@@ -129,6 +131,68 @@ export const R = {
   cashEmptyBody: "با ثبت اولین فروش، سود قابل تقسیم اینجا نشان داده می‌شود.",
   checkBridge: "سود خالص − نرسیده‌ها + رسیده‌های قبلی + اختلاف تسویه = «سود قابل تقسیم»",
   checkBridgePnl: "سود خالصِ همین مقایسه = «سود خالص» سود و زیان",
+
+  // ── money still to come ── // NEW block
+  asOfLabel: "تا تاریخ",
+  asOfToday: "امروز",
+  asOfNote: "فروش‌هایی که تا این روز پولشان نرسیده است.",
+  asOfPastNote:
+    "برای روزهای گذشته، هر پولی که بعد از آن روز رسیده «در راه» حساب می‌شود. وضعیت و مبلغ سفارش‌ها همان است که امروز ثبت است: " +
+    "سفارشی که بعداً لغو، مرجوع یا باطل شده اینجا نیست.",
+  toComeCash: "پول در راه",
+  toComeCashHint: "جمع سه بخش درگاه‌ها، پرداخت‌نشده‌ها و بدهی امانت‌دارها",
+  toComeProfit: "سود همراه آن",
+  toComeProfitHint: "این مقدار با رسیدن پول به «سود قابل تقسیم» اضافه می‌شود",
+  toComeUnknown: (cash: number) => `سود ${formatMoney(cash)} از این پول هنوز معلوم نیست (سفارش ساخته نشده).`,
+  cashLabel: "پول",
+  profitLabel: "سود",
+  profitUnknown: "نامعلوم",
+  overdue: "دیرکرد",
+  gatewayTitle: "تسویه‌نشده در درگاه‌ها",
+  gatewayHint: "مشتری پرداخته، درگاه هنوز واریز نکرده. مبلغ = پرداخت مشتری منهای کارمزد.",
+  gatewayEmpty: "پولی در درگاه‌ها نمانده است.",
+  gatewayExpected: (date: string) => `واریز مورد انتظار: ${date}`,
+  gatewayNoDate: "تاریخ واریز نامعلوم",
+  gatewayMonthOf: (month: string) => `پرداخت‌های ${month}`,
+  gatewayWaiting: (n: number) => `${fa(n)} سفارشِ در انتظار متریال`,
+  gatewayDirect: (n: number, cash: number) =>
+    `${fa(n)} سفارش کارت‌به‌کارت یا نقد (${formatMoney(cash)}) هنوز در تسویه‌ها ثبت نشده است. پولشان رسیده و اینجا حساب نمی‌شود؛ صفحه تسویه‌ها آن‌ها را هم نشان می‌دهد.`,
+  unpaidTitle: "سفارش‌های پرداخت‌نشده",
+  unpaidHint: "ثبت شده‌اند و مشتری هنوز پولشان را نداده است.",
+  unpaidEmpty: "سفارش پرداخت‌نشده‌ای نیست.",
+  unpaidOldest: (date: string) => `قدیمی‌ترین: ${date}`,
+  consigneesTitle: "امانی‌ها",
+  consigneesHint: "فروش‌هایی که امانت‌دار گزارش داده و هنوز پولش را نداده است.",
+  consigneesEmpty: "بدهی امانی و کالای دست امانت‌دار وجود ندارد.",
+  consigneesOwed: "بدهی امانت‌دارها",
+  goodsOut: "کالای هنوز دست امانت‌دار",
+  goodsOutHint: "هنوز فروخته نشده؛ پول در راه حساب نمی‌شود.",
+  goodsUnits: (n: number) => `${fa(n)} عدد`,
+  goodsAtCost: "به بهای تمام‌شده",
+  goodsAtPrice: "به قیمت امانی",
+  advancesTitle: "دریافتی برای سفارش‌های ساخته‌نشده",
+  advancesHint: "پیش‌دریافت است: پولش رسیده ولی تا سفارش ساخته و ارسال نشود سود نیست. در جمع بالا نمی‌آید.",
+  advancesEmpty: "پیش‌دریافتی وجود ندارد.",
+  timelineTitle: "کی می‌رسد",
+  timelineHint: "ماه واریز مورد انتظار. دیرکردها در همین ماه آمده‌اند؛ پرداخت‌نشده‌ها و امانی‌ها تاریخ ندارند.",
+  noDate: "بدون تاریخ",
+  timelineOverdue: (cash: number) => `${formatMoney(cash)} دیرکرد`,
+  reconcileTitle: "تطبیق با سود و زیان",
+  reconcileHint: "سودِ همه فروش‌ها از ابتدا تا این روز، یا رسیده یا در راه است.",
+  reconcileDistributable: "سود قابل تقسیم از ابتدا",
+  reconcileDistributableHint: "سودی که پولش رسیده، پس از هزینه‌ها",
+  reconcileToCome: "سود همراه پول در راه",
+  reconcileToComeHint: "سه بخش بالا",
+  reconcileDifferences: "اختلاف تسویه‌ها",
+  reconcileDifferencesHint: "درگاه‌ها بیشتر (یا کمتر) از انتظار واریز کرده‌اند؛ در سود و زیان نیست",
+  reconcileAccrual: "سود خالص در سود و زیان",
+  reconcileAccrualHint: "از ابتدا تا این روز",
+  reconcileAdvances: "پیش‌دریافت (در هیچ‌کدام از دو سود نیست)",
+  checkToCome: "پول در راه = درگاه‌ها + پرداخت‌نشده‌ها + امانی‌ها",
+  checkToComeProfit: "سود همراه = درگاه‌ها + پرداخت‌نشده‌ها + امانی‌ها",
+  checkTimelineCash: "جمع ماه‌ها = پول در راه",
+  checkTimelineProfit: "جمع سود ماه‌ها = سود همراه",
+  checkReconciliation: "قابل تقسیم + سود در راه − اختلاف تسویه‌ها = «سود خالص» سود و زیان",
 
   // ── comparison with the previous period ──
   compareToggle: "مقایسه با دوره قبل", // NEW

@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Btn, Help, cardClass } from "@/components/record-sale/primitives"
 import { getDistribution, type Distribution, type DistributionListItem, type Partner } from "@/lib/api"
 import { formatJalali, utcToLocal } from "@/lib/jalali"
+import { formatMoney } from "@/lib/money"
 import { percentText } from "@/lib/partners"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
@@ -74,10 +75,10 @@ export function PayoutsTab({
             </span>
             <Money value={d.total_amount_distributed} className="shrink-0 font-bold" />
           </span>
-          <span className="flex items-center justify-between gap-2">
-            <span className="text-text-3">{S.colPeriodProfit}</span>
-            <Money value={d.total_profit_available} />
-          </span>
+          <div className="flex flex-col gap-1">
+            <span className="font-semibold text-text-2">{S.colChange}</span>
+            <SinceThePayout payout={d} />
+          </div>
           {d.notes && (
             <p dir="auto" className="text-xs text-text-2">
               {d.notes}
@@ -101,17 +102,16 @@ export function PayoutsTab({
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
-            <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
+            <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-3 [&>th]:text-start [&>th]:whitespace-nowrap">
               <th scope="col" className="w-10">
                 <span className="sr-only">{S.sharesOf}</span>
               </th>
               <th scope="col">{S.colDate}</th>
-              <th scope="col">{S.colPeriod}</th>
-              <th scope="col">{S.colTotal}</th>
-              <th scope="col">{S.colPeriodProfit}</th>
               <th scope="col" className="w-full">
-                {S.colNotes}
+                {S.colPeriod}
               </th>
+              <th scope="col">{S.colTotal}</th>
+              <th scope="col">{S.colChange}</th>
             </tr>
           </thead>
           <tbody>
@@ -119,7 +119,7 @@ export function PayoutsTab({
               const open = expanded.has(d.id)
               return (
                 <React.Fragment key={d.id}>
-                  <tr className="hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap">
+                  <tr className="hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-3 [&>td]:whitespace-nowrap">
                     <td>
                       <Btn
                         variant="ghost"
@@ -133,20 +133,24 @@ export function PayoutsTab({
                       </Btn>
                     </td>
                     <td className="text-text-2 tabular-nums">{paidOn(d)}</td>
-                    <td className="text-text-2">{S.periodText(d.period_start, d.period_end)}</td>
+                    <td className="py-2 !whitespace-normal text-text-2">
+                      {S.periodText(d.period_start, d.period_end)}
+                      {d.notes && (
+                        <span dir="auto" className="block max-w-[220px] truncate text-xs text-text-3" title={d.notes}>
+                          {d.notes}
+                        </span>
+                      )}
+                    </td>
                     <td className="font-bold">
                       <Money value={d.total_amount_distributed} />
                     </td>
-                    <td>
-                      <Money value={d.total_profit_available} />
-                    </td>
-                    <td dir="auto" className={cn("max-w-[260px] truncate", !d.notes && "text-text-3")}>
-                      {d.notes || S.nil}
+                    <td className="py-2 text-[12.5px]">
+                      <SinceThePayout payout={d} />
                     </td>
                   </tr>
                   {open && (
                     <tr>
-                      <td colSpan={6} className="border-b border-border bg-surface-2 px-4 py-3">
+                      <td colSpan={5} className="border-b border-border bg-surface-2 px-4 py-3">
                         <div className="mb-2 text-xs font-semibold text-text-3">{S.sharesOf}</div>
                         <Shares detail={details[d.id]} inactiveIds={inactiveIds} onRetry={() => loadDetail(d.id)} />
                       </td>
@@ -164,8 +168,41 @@ export function PayoutsTab({
   return (
     <div className="flex flex-col gap-3">
       <Help>{S.payoutsNote}</Help>
+      <Help>{S.changeNote}</Help>
       {body}
     </div>
+  )
+}
+
+/** The period's net profit when it was divided, the same computed now, and the difference (both from the API). */
+function SinceThePayout({ payout }: { payout: DistributionListItem }) {
+  const line = "flex items-center justify-between gap-3"
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span className={line}>
+        <span className="text-text-3">{S.profitAtPayout}</span>
+        <Money value={payout.total_profit_available} />
+      </span>
+      <span className={line}>
+        <span className="text-text-3">{S.profitNow}</span>
+        <Money value={payout.period_net_profit_now} />
+      </span>
+      <span className={line}>
+        <span className="text-text-3">{S.profitDifference}</span>
+        <Change value={payout.change_since_distribution} />
+      </span>
+    </span>
+  )
+}
+
+const PLUS = "‎+"
+
+/** Profit now − profit at the payout: «+» (more than was divided on), «-» (less), or nothing changed. */
+function Change({ value }: { value: number }) {
+  return (
+    <span className={cn("font-semibold whitespace-nowrap", value > 0 ? "text-profit" : value < 0 ? "text-loss" : "text-text-3")}>
+      {value > 0 ? PLUS + formatMoney(value) : formatMoney(value)}
+    </span>
   )
 }
 

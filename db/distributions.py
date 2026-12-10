@@ -398,8 +398,14 @@ def list_profit_distributions(
     )
     query += " ORDER BY distribution_date DESC"
 
-    rows = conn.execute(query, params).fetchall()
-    return [dict(row) for row in rows]
+    result = []
+    for row in conn.execute(query, params).fetchall():
+        distribution = dict(row)
+        now = get_profit_and_loss(conn, distribution["period_start"], distribution["period_end"])["net_profit"]
+        distribution["period_net_profit_now"] = now
+        distribution["change_since_distribution"] = now - distribution["total_profit_available"]
+        result.append(distribution)
+    return result
 
 
 def get_partner_payout_history(

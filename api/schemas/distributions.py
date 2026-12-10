@@ -13,6 +13,9 @@ class DistributionListOut(BaseModel):
     total_profit_available: Rial
     total_amount_distributed: Rial
     notes: str | None
+    # The period's net profit computed now, and now − total_profit_available (accounting-rules section 11).
+    period_net_profit_now: Rial
+    change_since_distribution: Rial
 
 
 class DistributionShareOut(BaseModel):

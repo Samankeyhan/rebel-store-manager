@@ -182,3 +182,8 @@ export function wholeMonthLabel(range: IsoRange): string | null {
   if (month.from !== range.from || month.to !== range.to) return null
   return formatJalali(range.from, "MMMM yyyy")
 }
+
+/** (1405, 9) → "آذر ۱۴۰۵", for a month the API names by its Jalali numbers. */
+export function jalaliMonthName(year: number, month: number): string {
+  return toPersianDigits(format(newDate(year, month - 1, 1), "MMMM yyyy"))
+}

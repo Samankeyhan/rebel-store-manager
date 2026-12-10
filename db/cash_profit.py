@@ -1,21 +1,24 @@
 """Distributable profit on a cash basis (docs/accounting-rules.md section 9): the P&L's profit, counted when the money has
-arrived. Read-only.
+arrived, and the money still to come. Read-only.
 `load_ledger` is the one source: `order_receipts` (one row per order: its money, the day it arrived, the day it was booked,
 its costs) and `consignee_shares` (the same shape per consignee payment allocation), plus the settlement differences.
 `statement` turns a ledger and a range into the figures; the deductions that are not order-level come from
 `reports.get_profit_and_loss`, never from a second formula, and the bridge back to its net_profit closes exactly.
+`money_to_come` is the other side of the same rows (what had not arrived by a day), and `reconcile` checks that the two add up
+to the P&L.
 Payouts are not here: nothing in this module reads `profit_distributions` (`distributions.get_distributable_by_month` adds them)."""
 
 import sqlite3
 from datetime import date
 from fractions import Fraction
 
-from db.consignments import list_sales
+from db.consignments import lines_out_on, list_sales
 from db.costing import round_half_even
 from db.orders import CONSIGNMENT_CHANNEL, REVENUE_ELIGIBLE_STATUSES
+from db.jalali import to_jalali
 from db.payment_methods import PAID_STATUSES
 from db.reports import get_profit_and_loss
-from db.timeutil import local_day, parse_calendar_date, validate_calendar_date
+from db.timeutil import local_day, parse_calendar_date, refuse_future_day, today_local, validate_calendar_date
 
 DIRECT = "direct"
 GATEWAY = "gateway"
@@ -34,14 +37,17 @@ def _recognition_day(receipt: date | None, booking: date | None) -> date | None:
 def order_receipts(conn: sqlite3.Connection) -> list[dict]:
     """One row per revenue-eligible order that is not a consignment sale, waiting orders included:
     {order_id, invoice_number, kind ("direct" | "gateway"), settlement_id, receipt_day, booking_day, recognition_day,
-    amount (customer_total − fee: its share of a settlement), cogs, packaging_cost, postage_cost, profit}. A day is None when
-    it has not happened: not paid or not settled (receipt), waiting for materials (booking). `profit` is None while not booked."""
+    amount (customer_total − fee: its share of a settlement), cogs, packaging_cost, postage_cost, profit, sale_day, paid_day,
+    settled_day, expected_day, payment_method_id, method_name, settlement_rule, paid_jalali_year, paid_jalali_month}. A day is
+    None when it has not happened: not paid or not settled (receipt), waiting for materials (booking). `profit` is None while
+    not booked. `sale_day` is the day of the sale itself (ordered_at; the order day when there is none)."""
     statuses = ", ".join("?" for _ in REVENUE_ELIGIBLE_STATUSES)
     rows = conn.execute(
         f"""
-        SELECT o.id, o.invoice_number, o.status, o.order_date, o.stock_committed, o.payment_method_id, o.paid_date,
-               o.expected_settlement_date, o.settlement_id, o.shipping_charge, o.packaging_cost, o.postage_cost,
-               o.transaction_fee, m.settlement_rule, s.settled_date,
+        SELECT o.id, o.invoice_number, o.status, o.order_date, o.ordered_at, o.stock_committed, o.payment_method_id,
+               o.paid_date, o.expected_settlement_date, o.paid_jalali_year, o.paid_jalali_month, o.settlement_id,
+               o.shipping_charge, o.packaging_cost, o.postage_cost, o.transaction_fee,
+               m.name AS method_name, m.settlement_rule, s.settled_date,
                COALESCE(SUM(i.list_price - i.discount_amount), 0) AS items_revenue,
                COALESCE(SUM(i.quantity * i.unit_cost_at_time), 0) AS cogs
         FROM orders AS o
@@ -63,12 +69,13 @@ def order_receipts(conn: sqlite3.Connection) -> list[dict]:
             if row["expected_settlement_date"] is not None
             else row["settlement_rule"] == "IMMEDIATE"
         )
-        receipt = None
+        paid = None
         if row["status"] in PAID_STATUSES:
-            if direct:
-                receipt = parse_calendar_date(row["paid_date"]) if row["paid_date"] else order_day
-            elif row["settled_date"]:
-                receipt = parse_calendar_date(row["settled_date"])
+            paid = parse_calendar_date(row["paid_date"]) if row["paid_date"] else order_day
+        settled = parse_calendar_date(row["settled_date"]) if row["settled_date"] else None
+        receipt = None
+        if paid is not None:
+            receipt = paid if direct else settled
         booking = order_day if row["stock_committed"] else None
         amount = row["items_revenue"] + row["shipping_charge"] - row["transaction_fee"]
         booked = booking is not None
@@ -86,6 +93,15 @@ def order_receipts(conn: sqlite3.Connection) -> list[dict]:
                 "packaging_cost": row["packaging_cost"] if booked else 0,
                 "postage_cost": row["postage_cost"] if booked else 0,
                 "profit": amount - row["cogs"] - row["packaging_cost"] - row["postage_cost"] if booked else None,
+                "sale_day": local_day(row["ordered_at"], conn) if row["ordered_at"] else order_day,
+                "paid_day": paid,
+                "settled_day": settled,
+                "expected_day": parse_calendar_date(row["expected_settlement_date"]) if row["expected_settlement_date"] else None,
+                "payment_method_id": row["payment_method_id"],
+                "method_name": row["method_name"],
+                "settlement_rule": row["settlement_rule"],
+                "paid_jalali_year": row["paid_jalali_year"],
+                "paid_jalali_month": row["paid_jalali_month"],
             }
         )
     return result
@@ -284,3 +300,221 @@ def statement(conn: sqlite3.Connection, ledger: dict, start_date: str | None = N
 def get_cash_profit(conn: sqlite3.Connection, start_date: str | None = None, end_date: str | None = None) -> dict:
     """The cash statement for a range and its bridge to the accrual P&L (see `statement`)."""
     return statement(conn, load_ledger(conn), start_date, end_date)
+
+
+# ----------------------------------------------------------------------------- money still to come
+
+
+def _as_of(conn: sqlite3.Connection, as_of: str | None) -> date:
+    """The as-of day: today when omitted; a day after today is refused (422 DATE_IN_FUTURE)."""
+    if as_of is None:
+        return today_local(conn)
+    day = parse_calendar_date(as_of)
+    refuse_future_day(conn, day, "as_of")
+    return day
+
+
+def _sums(lines: list[dict]) -> dict:
+    """Cash and the profit it brings; a line with profit None (not booked yet) is counted in unknown_profit_cash."""
+    return {
+        "count": len(lines),
+        "cash": sum(line["cash"] for line in lines),
+        "profit": sum(line["profit"] for line in lines if line["profit"] is not None),
+        "unknown_profit_cash": sum(line["cash"] for line in lines if line["profit"] is None),
+    }
+
+
+def _gateway_methods(lines: list[dict], day: date) -> list[dict]:
+    """By method (name, id), then by expected date (none last) and, for a monthly method, the Jalali month paid in."""
+    grouped: dict[tuple[str, int], dict[tuple, list[dict]]] = {}
+    for line in lines:
+        monthly = line["settlement_rule"] == "DAY_OF_NEXT_MONTH"
+        month = (line["paid_jalali_year"], line["paid_jalali_month"]) if monthly else (None, None)
+        method = grouped.setdefault((line["method_name"], line["payment_method_id"]), {})
+        method.setdefault((line["expected_day"], *month), []).append(line)
+
+    methods = []
+    for (name, method_id), groups in sorted(grouped.items()):
+        rows = []
+        for (expected, jy, jm), members in sorted(groups.items(), key=lambda g: (g[0][0] is None, g[0][0] or date.min, g[0][1] or 0, g[0][2] or 0)):
+            rows.append(
+                {
+                    "expected_date": expected.isoformat() if expected else None,
+                    "jalali_year": jy,
+                    "jalali_month": jm,
+                    "overdue": expected is not None and expected < day,
+                    "waiting_count": sum(1 for line in members if line["profit"] is None),
+                    **_sums(members),
+                }
+            )
+        everything = [line for members in groups.values() for line in members]
+        methods.append({"payment_method_id": method_id, "name": name, **_sums(everything), "groups": rows})
+    return methods
+
+
+def _consignees_as_of(conn: sqlite3.Connection, ledger: dict, day: date) -> dict:
+    """What consignees owed at the end of `day`, the profit that money will bring, and the goods they still held."""
+    received: dict[int, tuple[int, int]] = {}  # per sale, by the day: (money, profit carried)
+    for share in ledger["shares"]:
+        if share["receipt_day"] <= day:
+            money, profit = received.get(share["order_id"], (0, 0))
+            received[share["order_id"]] = (money + share["amount"], profit + share["profit"])
+
+    keys = ("sale_count", "owed", "profit", "units_out", "value_out_cost", "value_out_price")
+    figures: dict[int, dict] = {}
+
+    def entry(consignee_id: int) -> dict:
+        return figures.setdefault(consignee_id, dict.fromkeys(keys, 0))
+
+    for sale in ledger["sales"]:
+        if parse_calendar_date(sale["order_day"]) > day:
+            continue
+        money, profit = received.get(sale["order_id"], (0, 0))
+        owed, to_come = sale["total"] - money, sale["total"] - sale["cogs"] - profit
+        if owed or to_come:
+            row = entry(sale["consignee_id"])
+            row["owed"] += owed
+            row["profit"] += to_come
+            row["sale_count"] += 1 if owed else 0
+    for line in lines_out_on(conn, day):
+        row = entry(line["consignee_id"])
+        row["units_out"] += line["out"]
+        row["value_out_cost"] += line["out_value_cost"]
+        row["value_out_price"] += line["out_value_price"]
+
+    rows = [
+        {"consignee_id": r["id"], "consignee_name": r["name"], **figures[r["id"]]}
+        for r in conn.execute("SELECT id, name FROM consignees ORDER BY name, id")
+        if r["id"] in figures
+    ]
+    return {**{key: sum(r[key] for r in rows) for key in keys}, "rows": rows}
+
+
+def _timeline(gateway: list[dict], undated: list[dict], day: date) -> list[dict]:
+    """The total by the Jalali month the money is expected in: overdue under the as-of day's month, `undated` (and a gateway
+    line with no expected date) under no month, last."""
+    buckets: dict[tuple[int, int] | None, list[dict]] = {}
+    for line in gateway:
+        expected = line["expected_day"]
+        key = None if expected is None else to_jalali(max(expected, day))[:2]
+        buckets.setdefault(key, []).append(line)
+    if undated:
+        buckets.setdefault(None, []).extend(undated)
+
+    rows = []
+    for key in sorted(buckets, key=lambda k: (k is None, k or (0, 0))):
+        lines = buckets[key]
+        figures = _sums(lines)
+        del figures["count"]
+        rows.append(
+            {
+                "jalali_year": key[0] if key else None,
+                "jalali_month": key[1] if key else None,
+                "overdue_cash": sum(
+                    line["cash"] for line in lines if line.get("expected_day") is not None and line["expected_day"] < day
+                ),
+                **figures,
+            }
+        )
+    return rows
+
+
+def money_to_come(conn: sqlite3.Connection, ledger: dict, day: date) -> dict:
+    """The money still to come at the end of the local day `day`, from a loaded ledger (accounting-rules section 9)."""
+    gateway: list[dict] = []
+    unpaid: list[dict] = []
+    advances: list[dict] = []
+    direct_unrecorded: list[int] = []
+    for row in ledger["orders"]:
+        booked = row["booking_day"] is not None and row["booking_day"] <= day
+        if row["receipt_day"] is not None and row["receipt_day"] <= day:
+            if not booked:
+                advances.append(row)
+            if row["kind"] == DIRECT and row["payment_method_id"] is not None and (
+                row["settled_day"] is None or row["settled_day"] > day
+            ):
+                direct_unrecorded.append(row["amount"])
+            continue
+        paid = row["paid_day"] is not None and row["paid_day"] <= day
+        if not paid and row["sale_day"] > day:
+            continue
+        line = {**row, "cash": row["amount"], "profit": row["profit"] if booked else None}
+        (gateway if paid else unpaid).append(line)
+
+    consignees = _consignees_as_of(conn, ledger, day)
+    owed_lines = [{"cash": r["owed"], "profit": r["profit"]} for r in consignees["rows"] if r["owed"] or r["profit"]]
+    everything = gateway + unpaid + owed_lines
+    unpaid.sort(key=lambda line: (line["sale_day"], line["order_id"]))
+    advances.sort(key=lambda row: (row["receipt_day"], row["order_id"]))
+    total = _sums(everything)
+    del total["count"]
+    overdue = [line for line in gateway if line["expected_day"] is not None and line["expected_day"] < day]
+
+    return {
+        "as_of": day.isoformat(),
+        "gateway": {
+            **_sums(gateway),
+            "overdue_count": len(overdue),
+            "overdue_cash": sum(line["cash"] for line in overdue),
+            "direct_unrecorded": {"count": len(direct_unrecorded), "cash": sum(direct_unrecorded)},
+            "methods": _gateway_methods(gateway, day),
+        },
+        "unpaid": {
+            **_sums(unpaid),
+            "oldest_day": unpaid[0]["sale_day"].isoformat() if unpaid else None,
+            "orders": [
+                {
+                    "order_id": line["order_id"],
+                    "invoice_number": line["invoice_number"],
+                    "sale_day": line["sale_day"].isoformat(),
+                    "method_name": line["method_name"],
+                    "cash": line["cash"],
+                    "profit": line["profit"],
+                }
+                for line in unpaid
+            ],
+        },
+        "consignees": consignees,
+        "advances": {
+            "count": len(advances),
+            "cash": sum(row["amount"] for row in advances),
+            "orders": [
+                {
+                    "order_id": row["order_id"],
+                    "invoice_number": row["invoice_number"],
+                    "receipt_day": row["receipt_day"].isoformat(),
+                    "cash": row["amount"],
+                }
+                for row in advances
+            ],
+        },
+        "total": total,
+        "timeline": _timeline(gateway, unpaid + owed_lines, day),
+    }
+
+
+def get_money_to_come(conn: sqlite3.Connection, as_of: str | None = None) -> dict:
+    """The money still to come as of a day (default today): see `money_to_come`."""
+    return money_to_come(conn, load_ledger(conn), _as_of(conn, as_of))
+
+
+def reconciliation(conn: sqlite3.Connection, ledger: dict, day: date) -> dict:
+    """accrual net profit through `day` = distributable profit through it + profit still to come − settlement differences;
+    `difference` is what is left over (0). Advances are in neither profit figure and are only shown."""
+    cash = statement(conn, ledger, None, day.isoformat())
+    come = money_to_come(conn, ledger, day)
+    accrual = cash["bridge"]["accrual_net_profit"]
+    return {
+        "as_of": day.isoformat(),
+        "accrual_net_profit": accrual,
+        "distributable_profit": cash["distributable_profit"],
+        "profit_to_come": come["total"]["profit"],
+        "settlement_differences": cash["settlement_difference"],
+        "difference": accrual - (cash["distributable_profit"] + come["total"]["profit"] - cash["settlement_difference"]),
+        "advances": come["advances"]["cash"],
+    }
+
+
+def reconcile(conn: sqlite3.Connection, as_of: str | None = None) -> dict:
+    """The reconciliation as of a day (default today): see `reconciliation`."""
+    return reconciliation(conn, load_ledger(conn), _as_of(conn, as_of))

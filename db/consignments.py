@@ -255,6 +255,49 @@ def open_lines(conn: sqlite3.Connection, consignee_id: int | None = None) -> lis
     return result
 
 
+def lines_out_on(conn: sqlite3.Connection, day: date) -> list[dict]:
+    """`open_lines` as of the end of a local day (read-only): lines of hand-overs made by then and not cancelled by then,
+    with units still out = quantity − sold by then − returned by then. A sale voided since counts for nothing (it is a
+    mistake, not something that happened that day)."""
+    def taken(sql: str) -> dict[int, int]:
+        totals: dict[int, int] = {}
+        for row in conn.execute(sql):
+            if local_day(row["moment"], conn) <= day:
+                totals[row["line_id"]] = totals.get(row["line_id"], 0) + row["quantity"]
+        return totals
+
+    sold = taken(
+        "SELECT i.consignment_line_id AS line_id, i.quantity, o.order_date AS moment FROM order_items AS i "
+        f"JOIN orders AS o ON o.id = i.order_id WHERE i.consignment_line_id IS NOT NULL AND {_ACTIVE_SALE}"
+    )
+    returned = taken("SELECT consignment_line_id AS line_id, quantity, return_date AS moment FROM consignment_returns")
+
+    result = []
+    for row in conn.execute(
+        """
+        SELECT l.id AS line_id, c.consignee_id, c.handover_date, c.cancelled_at, l.quantity, l.unit_price, l.unit_cost
+        FROM consignment_lines AS l JOIN consignments AS c ON c.id = l.consignment_id
+        ORDER BY c.handover_date, c.id, l.id
+        """
+    ):
+        if local_day(row["handover_date"], conn) > day:
+            continue
+        if row["cancelled_at"] is not None and local_day(row["cancelled_at"], conn) <= day:
+            continue
+        out = row["quantity"] - sold.get(row["line_id"], 0) - returned.get(row["line_id"], 0)
+        if out > 0:
+            result.append(
+                {
+                    "line_id": row["line_id"],
+                    "consignee_id": row["consignee_id"],
+                    "out": out,
+                    "out_value_cost": out * row["unit_cost"],
+                    "out_value_price": out * row["unit_price"],
+                }
+            )
+    return result
+
+
 def consignee_returns(conn: sqlite3.Connection, consignee_id: int) -> list[dict]:
     """Every return of the consignee's hand-overs, newest first, with the hand-over number."""
     rows = conn.execute(

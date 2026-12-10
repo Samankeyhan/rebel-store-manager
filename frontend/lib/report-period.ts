@@ -5,7 +5,7 @@
  *                                    both ends inclusive, accounting-rules §1)
  *   ?period=all                      all time (no date bounds)
  *   (none)                           the current Jalali month
- *   ?tab=cash|products|categories|channels|shipping|payments|waste|expenses
+ *   ?tab=cash|tocome|products|categories|channels|shipping|payments|waste|expenses
  *                                    the report; none = the P&L
  * A preset is "selected" when the URL range equals it; any other range is
  * custom. "Today" is the store's day (lib/store-day's storeToday), passed in
@@ -16,7 +16,7 @@ import { isoToDate, jalaliMonthRange, presetRange, type IsoRange } from "./jalal
 import { readUrlRange, writeUrlRange } from "./url-range.ts"
 
 /** The reports, in tab order; the first one is the default. */
-export const REPORT_TAB_IDS = ["pnl", "cash", "products", "categories", "channels", "shipping", "payments", "waste", "expenses"] as const
+export const REPORT_TAB_IDS = ["pnl", "cash", "tocome", "products", "categories", "channels", "shipping", "payments", "waste", "expenses"] as const
 export type ReportTab = (typeof REPORT_TAB_IDS)[number]
 
 export const PERIOD_PRESETS = ["thisMonth", "lastMonth", "thisYear", "last30", "all"] as const
@@ -84,6 +84,20 @@ export function writeReportPeriod(params: URLSearchParams, period: ReportPeriod,
 export function readReportTab(params: URLSearchParams): ReportTab {
   const t = params.get("tab")
   return (REPORT_TAB_IDS as readonly string[]).includes(t ?? "") ? (t as ReportTab) : REPORT_TAB_IDS[0]
+}
+
+/** The as-of day of «پول در راه» (?as_of=): a real day up to today, else today. */
+export function readAsOf(params: URLSearchParams, todayIso: string): string {
+  const day = params.get("as_of")
+  return day && isRealDay(day) && day <= todayIso ? day : todayIso
+}
+
+/** `params` with the as-of day written in; today writes nothing. */
+export function writeAsOf(params: URLSearchParams, day: string, todayIso: string): URLSearchParams {
+  const next = new URLSearchParams(params)
+  if (day >= todayIso) next.delete("as_of")
+  else next.set("as_of", day)
+  return next
 }
 
 /** `params` with the tab written in; the default tab writes nothing. */
