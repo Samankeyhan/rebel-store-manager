@@ -107,6 +107,7 @@ export const S = {
   historyTitle: "تاریخچهٔ سهم‌ها", // NEW
   historyFrom: (month: string) => `از ${month}`, // NEW
   deleteSet: "حذف این تغییر", // NEW
+  deleteSetBody: "سهم‌ها به تغییر قبلی برمی‌گردد و ماندهٔ شرکا دوباره حساب می‌شود.", // NEW
   toastShares: "سهم‌ها ذخیره شد.", // NEW
 
   // ── partner page ──

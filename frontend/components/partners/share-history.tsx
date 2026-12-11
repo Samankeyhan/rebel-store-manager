@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { Trash2 } from "lucide-react"
 import { Collapsible } from "@/components/common/collapsible"
 import { Btn, cardClass } from "@/components/record-sale/primitives"
@@ -7,10 +8,11 @@ import type { ShareSets } from "@/lib/api"
 import { bpText } from "@/lib/partners"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
-import { monthName } from "./shared"
+import { ConfirmDialog, monthName } from "./shared"
 
 /** Every share set, newest first; a current or future change can be deleted. */
 export function ShareHistory({ shares, onDelete }: { shares: ShareSets; onDelete: (id: number) => void }) {
+  const [deleting, setDeleting] = React.useState<ShareSets["sets"][number] | null>(null)
   if (shares.sets.length === 0) return null
   return (
     <Collapsible label={S.historyTitle} buttonClassName="min-h-11">
@@ -24,7 +26,7 @@ export function ShareHistory({ shares, onDelete }: { shares: ShareSets; onDelete
               </span>
             ))}
             {s.deletable === 1 && (
-              <Btn variant="ghost" size="sm" className="ms-auto" onClick={() => onDelete(s.id)}>
+              <Btn variant="ghost" size="sm" className="ms-auto" onClick={() => setDeleting(s)}>
                 <Trash2 className="size-3.5" aria-hidden />
                 {S.deleteSet}
               </Btn>
@@ -32,6 +34,21 @@ export function ShareHistory({ shares, onDelete }: { shares: ShareSets; onDelete
           </li>
         ))}
       </ul>
+      <ConfirmDialog
+        open={deleting != null}
+        title={S.deleteSet}
+        confirmLabel={S.confirmDelete}
+        busy={false}
+        error={null}
+        onConfirm={() => {
+          if (deleting) onDelete(deleting.id)
+          setDeleting(null)
+        }}
+        onClose={() => setDeleting(null)}
+      >
+        {deleting && <b>{S.historyFrom(monthName(deleting))}</b>}
+        <p>{S.deleteSetBody}</p>
+      </ConfirmDialog>
     </Collapsible>
   )
 }
