@@ -112,3 +112,16 @@ def test_a_shop_with_no_payout_migrates_to_empty_tables(db_at_018):
             assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
     finally:
         conn.close()
+
+
+def test_every_check_runs_on_a_database_from_before_the_migration(db_at_018):
+    """The update tool checks the old database with the new code: no check may need a table of 019."""
+    _fictional_payout(db_at_018)
+    conn = get_connection(db_at_018)
+    try:
+        results = run_checks(conn, 18)
+        assert [(r.key, r.error) for r in results if r.error] == []
+        assert {"o", "p"} <= {r.key for r in results if r.skipped}
+    finally:
+        conn.close()
+

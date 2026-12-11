@@ -1238,7 +1238,7 @@ CHECKS = [
     Check("k", "Cancelled and corrected purchases", 16, check_cancelled_purchases, "purchase invoices exist from migration 016"),
     Check("l", "Order lots and edits", 14, check_order_lots, "frozen costs on order movements and VOIDED exist from migration 014"),    Check("m", "Consignments", 17, check_consignments, "consignments exist from migration 017"),
     Check("n", "Orders waiting for materials", 18, check_awaiting_orders, "ordered_at exists from migration 018"),
-    Check("o", "Distributable profit (cash basis)", 18, check_cash_profit, "booked and waiting orders exist from migration 018"),
+    Check("o", "Distributable profit (cash basis)", 19, check_cash_profit, "its figures subtract the withdrawals of migration 019"),
     Check("p", "Partner money", 19, check_partner_money, "withdrawals, share sets and closings exist from migration 019"),
 ]
 
