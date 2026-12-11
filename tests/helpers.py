@@ -3,8 +3,11 @@
 import sqlite3
 
 from db.constants import LEGACY_PRODUCT_CATEGORIES
+from db.distributions import compute_share_amounts
+from db.partners import list_partners
 from db.payment_methods import add_payment_method
 from db.products import add_product
+from db.reports import get_profit_and_loss
 
 SALE_METHOD_NAME = "Test cash"
 
@@ -56,3 +59,35 @@ def stocked_product(
     )
     conn.commit()
     return product_id
+
+
+def old_payout(conn: sqlite3.Connection, period_start: str, period_end: str, total: int,
+               distribution_date: str = "2026-01-01 20:30:00") -> int:
+    """An old profit payout as migration 019 leaves it: the distribution and its shares (history, split by the active
+    partners' percentages), one withdrawal per share above 0 and one closing of the period. Returns the distribution id."""
+    partners = list_partners(conn, active_only=True)
+    shares = compute_share_amounts(partners, total)
+    snapshot = get_profit_and_loss(conn, period_start, period_end)["net_profit"]
+    distribution_id = conn.execute(
+        "INSERT INTO profit_distributions (distribution_date, period_start, period_end, total_profit_available, "
+        "total_amount_distributed) VALUES (?, ?, ?, ?, ?)",
+        (distribution_date, period_start, period_end, snapshot, total),
+    ).lastrowid
+    for share in shares:
+        share_id = conn.execute(
+            "INSERT INTO distribution_shares (distribution_id, partner_id, percentage_at_time, amount) VALUES (?, ?, ?, ?)",
+            (distribution_id, share["partner_id"], share["percentage_at_time"], share["amount"]),
+        ).lastrowid
+        if share["amount"] > 0:
+            conn.execute(
+                "INSERT INTO partner_movements (partner_id, kind, amount, movement_date, distribution_share_id) "
+                "VALUES (?, 'WITHDRAWAL', ?, ?, ?)",
+                (share["partner_id"], share["amount"], distribution_date, share_id),
+            )
+    conn.execute(
+        "INSERT INTO period_closings (period_start, period_end, closed_at, net_profit_at_closing, distribution_id) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (period_start, period_end, distribution_date, snapshot, distribution_id),
+    )
+    conn.commit()
+    return distribution_id

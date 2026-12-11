@@ -30,19 +30,19 @@ test("postagePatch: only the changed fields, blank note clears", () => {
   assert.deepEqual(postagePatch(p, { ...p, note: "", day: "2026-09-09" }), { notes: null, paid_date: "2026-09-09" })
 })
 
-test("closedDay: reads PERIOD_ALREADY_DISTRIBUTED details", () => {
+test("closedDay: reads PERIOD_CLOSED details", () => {
   const e = {
     status: 409,
-    code: "PERIOD_ALREADY_DISTRIBUTED",
-    details: { distribution_id: 5, period_end: "2026-09-30", date: "2026-09-10" },
+    code: "PERIOD_CLOSED",
+    details: { closing_id: 5, period_end: "2026-09-30", date: "2026-09-10" },
   }
-  assert.deepEqual(closedDay(e), { periodEnd: "2026-09-30", date: "2026-09-10", distributionId: 5 })
+  assert.deepEqual(closedDay(e), { periodEnd: "2026-09-30", date: "2026-09-10", closingId: 5 })
 })
 
 test("closedDay: another 409, another status or missing details is not it", () => {
   assert.equal(closedDay({ status: 409, code: "CONFLICT", details: {} }), null)
-  assert.equal(closedDay({ status: 422, code: "PERIOD_ALREADY_DISTRIBUTED", details: { period_end: "2026-09-30" } }), null)
-  assert.equal(closedDay({ status: 409, code: "PERIOD_ALREADY_DISTRIBUTED", details: {} }), null)
+  assert.equal(closedDay({ status: 422, code: "PERIOD_CLOSED", details: { period_end: "2026-09-30" } }), null)
+  assert.equal(closedDay({ status: 409, code: "PERIOD_CLOSED", details: {} }), null)
 })
 
 test("isFutureDateError: DATE_IN_FUTURE on the named field only", () => {

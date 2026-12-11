@@ -33,7 +33,7 @@ class PostageBatchCreate(BaseModel):
 class PostageBatchUpdate(BaseModel):
     """Only the fields present in the body change. `notes: null` clears them; null on any other field is a 422.
     A new `paid_date` after today is a 422 DATE_IN_FUTURE; a change of `total_paid` or `paid_date` on a closed day is
-    a 409 PERIOD_ALREADY_DISTRIBUTED (`order_count` and `notes` are always allowed)."""
+    a 409 PERIOD_CLOSED (`order_count` and `notes` are always allowed)."""
 
     model_config = ConfigDict(extra="forbid")
 

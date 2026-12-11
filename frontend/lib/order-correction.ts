@@ -95,7 +95,7 @@ export function voidRefusal(e: CodedError): VoidRefusal | null {
   if (hasCode(e, "ORDER_HAS_RETURN")) return { kind: "returned", status: detailStr(e, "status") ?? "" }
   if (hasCode(e, "ORDER_NOT_COMMITTED")) return { kind: "draft" }
   if (hasCode(e, "ORDER_ALREADY_SETTLED")) return { kind: "settled", settlementId: detailNum(e, "settlement_id") }
-  if (hasCode(e, "PERIOD_ALREADY_DISTRIBUTED")) {
+  if (hasCode(e, "PERIOD_CLOSED")) {
     const periodEnd = detailStr(e, "period_end")
     if (periodEnd == null) return null
     return { kind: "closed", periodEnd, date: detailStr(e, "date") ?? periodEnd }

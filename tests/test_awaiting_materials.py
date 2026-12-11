@@ -240,12 +240,12 @@ def test_fulfil_refuses_a_future_day_a_day_before_the_sale_and_a_closed_day(test
         fulfil_orders(test_db, [order_id], fulfil_date="2026-11-19")
     assert _code(raised) == ErrorCode.FULFIL_DATE_BEFORE_ORDER
     assert raised.value.details == {"order_id": order_id, "order_day": "2026-11-20"}
-    test_db.execute("INSERT INTO profit_distributions (period_start, period_end, total_profit_available, "
-                    "total_amount_distributed) VALUES ('2026-11-01', '2026-11-22', 0, 0)")
+    test_db.execute("INSERT INTO period_closings (period_start, period_end, net_profit_at_closing) "
+                    "VALUES ('2026-11-01', '2026-11-22', 0)")
     test_db.commit()
     with pytest.raises(ConflictError) as raised:
         fulfil_orders(test_db, [order_id], fulfil_date="2026-11-22")
-    assert _code(raised) == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert _code(raised) == ErrorCode.PERIOD_CLOSED
     assert order_row(test_db, order_id)["stock_committed"] == 0
     fulfil_orders(test_db, [order_id])  # today is after the payout: allowed
     assert order_row(test_db, order_id)["stock_committed"] == 1
@@ -395,8 +395,8 @@ def test_a_bulk_completion_lists_a_waiting_paid_order_as_ineligible(test_db, sho
 
 def test_voiding_a_waiting_order_returns_nothing_and_is_allowed_on_a_closed_day(test_db, shop):
     waiting = _wait(test_db, shop, order_date="2026-11-20")
-    test_db.execute("INSERT INTO profit_distributions (period_start, period_end, total_profit_available, "
-                    "total_amount_distributed) VALUES ('2026-11-01', '2026-11-30', 0, 0)")
+    test_db.execute("INSERT INTO period_closings (period_start, period_end, net_profit_at_closing) "
+                    "VALUES ('2026-11-01', '2026-11-30', 0)")
     test_db.commit()
     plan = plan_void(test_db, waiting)
     assert plan["blockers"] == [] and plan["products"] == [] and plan["materials"] == [] and plan["profit"] is None

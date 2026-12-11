@@ -16,7 +16,6 @@ import db.settlements
 from api.main import app
 from db import jalali
 from db.categories import create_category, deactivate_category, reactivate_category, validate_assignable
-from db.distributions import preview_profit_distribution, record_profit_distribution
 from db.errors import (
     DEFAULT_CODES,
     AppError,
@@ -91,7 +90,7 @@ def test_explicit_code_and_details_override_the_default():
 
 def test_every_specific_code_is_raised_in_db():
     """The 85 specific codes, not the class defaults (covered above)."""
-    assert len(SPECIFIC_CODES) == 90
+    assert len(SPECIFIC_CODES) == 93
     source = "\n".join(p.read_text(encoding="utf-8") for p in Path("db").glob("*.py") if p.name != "errors.py")
     unused = [c.name for c in SPECIFIC_CODES if not re.search(rf"ErrorCode\.{c.name}\b", source)]
     assert unused == []
@@ -366,52 +365,6 @@ def test_settlement_not_monthly(test_db, setup, field):
     )
 
 
-# ---------------------------------------------------------------- distributions
-
-
-def test_distribution_period_overlap(test_db):
-    add_partner(test_db, "Alice", 60)
-    add_partner(test_db, "Bob", 40)
-    did = record_profit_distribution(test_db, "2026-01-01", "2026-01-31", 0)
-    _raises(
-        lambda: record_profit_distribution(test_db, "2026-01-15", "2026-02-15", 0),
-        ConflictError, ErrorCode.DISTRIBUTION_PERIOD_OVERLAP, rf"overlaps distribution #{did} \(2026-01-01\.\.2026-01-31\)",
-        details={"distribution_id": did, "period_start": "2026-01-01", "period_end": "2026-01-31"},
-    )
-
-
-def test_distribution_no_active_partners(test_db):
-    _raises(
-        lambda: preview_profit_distribution(test_db, "2026-01-01", "2026-01-31", 0),
-        ValidationError, ErrorCode.DISTRIBUTION_NO_ACTIVE_PARTNERS, "^No active partners",
-    )
-
-
-def test_distribution_percent_sum(test_db):
-    add_partner(test_db, "Alice", 50)
-    _raises(
-        lambda: preview_profit_distribution(test_db, "2026-01-01", "2026-01-31", 0),
-        ValidationError, ErrorCode.DISTRIBUTION_PERCENT_SUM, "must sum to 100%",
-    )
-
-
-def test_distribution_exceeds_undistributed(test_db):
-    add_partner(test_db, "Alice", 100)
-    _raises(
-        lambda: record_profit_distribution(test_db, "2026-01-01", "2026-01-31", 1000),
-        ValidationError, ErrorCode.DISTRIBUTION_EXCEEDS_UNDISTRIBUTED, "exceeds undistributed profit",
-        field="total_amount_distributed",
-    )
-
-
-def test_distribution_period_order(test_db):
-    _raises(
-        lambda: preview_profit_distribution(test_db, "2026-02-01", "2026-01-31", 0),
-        ValidationError, ErrorCode.DISTRIBUTION_PERIOD_ORDER, "cannot be before",
-        field="period_end",
-    )
-
-
 # ---------------------------------------------------------------- categories
 
 
@@ -630,6 +583,6 @@ def test_request_validation_error_is_in_the_envelope(client):
 def test_openapi_lists_every_error_code():
     schemas = app.openapi()["components"]["schemas"]
     assert sorted(schemas["ErrorCode"]["enum"]) == sorted(c.value for c in ErrorCode)
-    assert len(schemas["ErrorCode"]["enum"]) == 95
+    assert len(schemas["ErrorCode"]["enum"]) == 98
     assert schemas["ErrorCode"]["type"] == "string"
     assert "ErrorEnvelope" in schemas

@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 
-from api.schemas.common import DateStr, Money, Rial
+from api.schemas.common import Rial
 
 
 class DistributionListOut(BaseModel):
@@ -47,35 +47,3 @@ class UndistributedProfitOut(BaseModel):
 
     undistributed_profit: Rial
     as_of: str
-
-
-class DistributionCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    period_start: DateStr
-    period_end: DateStr
-    total_amount_distributed: Money
-    distribution_date: DateStr | None = None
-    notes: str | None = None
-    allow_exceeding: bool = False
-
-
-class DistributionPreviewShareOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    partner_id: int
-    partner_name: str
-    percentage_at_time: float
-    amount: Rial
-
-
-class DistributionPreviewOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    period_start: str
-    period_end: str
-    total_amount_distributed: Rial
-    total_profit_available: Rial
-    undistributed_profit: Rial
-    exceeds_undistributed: bool
-    shares: list[DistributionPreviewShareOut]

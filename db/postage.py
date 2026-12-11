@@ -67,7 +67,7 @@ _EDITABLE = ("total_paid", "order_count", "paid_date", "notes")
 def update_postage_batch(conn: sqlite3.Connection, batch_id: int, **fields) -> None:
     """Partial update: only the keys given change (`notes=None` clears them; the others cannot be None).
     A new `paid_date` may not be after today (DATE_IN_FUTURE). A change of `total_paid` or `paid_date` is refused on a
-    day on or before the latest profit distribution's period_end, old or new (PERIOD_ALREADY_DISTRIBUTED);
+    day on or before the latest closing's period_end, old or new (PERIOD_CLOSED);
     `order_count` and `notes` changes are always allowed (they move the estimate, not the P&L)."""
     unknown = sorted(set(fields) - set(_EDITABLE))
     if unknown:
@@ -114,7 +114,7 @@ def update_postage_batch(conn: sqlite3.Connection, batch_id: int, **fields) -> N
 @audited()
 def delete_postage_batch(conn: sqlite3.Connection, batch_id: int) -> None:
     """Hard delete; the audit log keeps the whole old row. Refused on a day on or before the latest profit
-    distribution's period_end (PERIOD_ALREADY_DISTRIBUTED). Changes the postage estimate for future orders only."""
+    closing's period_end (PERIOD_CLOSED). Changes the postage estimate for future orders only."""
     old = get_postage_batch(conn, batch_id)
     if old is None:
         raise NotFoundError(f"Postage batch with id {batch_id} does not exist")

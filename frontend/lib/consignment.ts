@@ -80,7 +80,7 @@ export type ConsignmentErrorKind =
   | { kind: "payment_allocation_mismatch" }
   | { kind: "payment_order_mismatch" }
   | { kind: "payment_before_sale"; saleDate: string | null }
-  | { kind: "period_distributed"; date: string | null }
+  | { kind: "period_closed"; date: string | null }
   | { kind: "date_in_future" }
   | { kind: "amount_too_large" }
   | { kind: "insufficient_stock"; itemName: string | null }
@@ -109,7 +109,7 @@ export function classifyConsignmentError(e: CodedError): ConsignmentErrorKind {
   if (hasCode(e, "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH")) return { kind: "payment_allocation_mismatch" }
   if (hasCode(e, "CONSIGNEE_PAYMENT_ORDER_MISMATCH")) return { kind: "payment_order_mismatch" }
   if (hasCode(e, "CONSIGNEE_PAYMENT_BEFORE_SALE")) return { kind: "payment_before_sale", saleDate: detailStr(e, "sale_date") }
-  if (hasCode(e, "PERIOD_ALREADY_DISTRIBUTED")) return { kind: "period_distributed", date: detailStr(e, "date") }
+  if (hasCode(e, "PERIOD_CLOSED")) return { kind: "period_closed", date: detailStr(e, "date") }
   if (hasCode(e, "DATE_IN_FUTURE")) return { kind: "date_in_future" }
   if (hasCode(e, "AMOUNT_TOO_LARGE")) return { kind: "amount_too_large" }
   if (hasCode(e, "INSUFFICIENT_STOCK")) return { kind: "insufficient_stock", itemName: detailStr(e, "item_name") }

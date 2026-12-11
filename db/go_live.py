@@ -36,13 +36,14 @@ CLEAR_ORDER = (
     "consignment_lines", "consignments",
     "production_batch_materials", "production_batches",
     "expenses", "postage_batches",
+    "partner_movements", "period_closings", "bank_balances",
     "distribution_shares", "profit_distributions",
 )
 
 TABLE_CLASS = {
     **{table: CLEAR for table in CLEAR_ORDER},
     **{table: KEEP for table in (
-        "categories", "suppliers", "partners", "packaging_kits", "packaging_kit_items", "product_recipe",
+        "categories", "suppliers", "partners", "partner_share_sets", "partner_share_lines", "packaging_kits", "packaging_kit_items", "product_recipe",
         "expense_categories", "settings", "channel_settings", "consignees",
     )},
     **{table: VALUE for table in ("products", "materials", "counters", "payment_methods", "audit_log")},

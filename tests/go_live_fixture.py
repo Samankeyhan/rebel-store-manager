@@ -2,12 +2,14 @@
 
 import sqlite3
 
-from db.distributions import record_profit_distribution
+from db.jalali import to_jalali
+from db.partner_money import record_partner_movement
+from db.partner_shares import set_partner_shares
 from db.expenses import add_expense, add_expense_category
 from db.materials import add_material
 from db.orders import record_order
 from db.packaging import add_kit_item, create_kit
-from db.partners import add_partner
+from db.partners import add_partner, list_partners
 from db.payment_methods import add_payment_method
 from db.postage import record_postage_batch
 from db.production import run_production_batch
@@ -17,7 +19,7 @@ from db.recipes import add_recipe_item
 from db.settlements import record_settlement
 from db.suppliers import add_supplier
 from db.timeutil import today_local
-from tests.helpers import cat
+from tests.helpers import cat, old_payout
 
 
 def build_shop(conn: sqlite3.Connection) -> dict:
@@ -69,7 +71,13 @@ def build_shop(conn: sqlite3.Connection) -> dict:
     ids["settlement"] = record_settlement(conn, ids["zarinpal"], day, 100, order_ids=[ids["orders"][0]])
     add_expense(conn, ids["expense_category"], 400000, "courier", day)
     record_postage_batch(conn, 1000000, 3, day)
-    ids["distribution"] = record_profit_distribution(conn, day, day, 1000, allow_exceeding=True)
+    ids["distribution"] = old_payout(conn, day, day, 1000)
+    set_partner_shares(conn, *to_jalali(today_local(conn))[:2],
+                       [{"partner_id": p["id"], "basis_points": round(p["current_percentage"] * 100)}
+                        for p in list_partners(conn)])
+    record_partner_movement(conn, list_partners(conn)[0]["id"], "DEPOSIT", 500, day)
+    conn.execute("INSERT INTO bank_balances (jalali_year, jalali_month, balance_day, amount, materials_value_at_cost, "
+                 "products_value_at_cost, stock_valued_at) VALUES (1405, 6, '2026-09-22', 1000, 0, 0, '2026-09-23 08:00:00')")
     return ids
 
 

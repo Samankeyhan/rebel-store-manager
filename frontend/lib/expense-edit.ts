@@ -6,14 +6,14 @@
 
 import { detailNum, detailStr, hasCode, type CodedError } from "./error-codes.ts"
 
-/** A change of amount or date on a day on or before the latest profit payout's period_end, or a delete there. */
-export type ClosedDay = { periodEnd: string; date: string; distributionId: number | null }
+/** A change of amount or date on a day on or before the latest closing's period_end, or a delete there. */
+export type ClosedDay = { periodEnd: string; date: string; closingId: number | null }
 
 export function closedDay(e: CodedError): ClosedDay | null {
-  if (e.status !== 409 || !hasCode(e, "PERIOD_ALREADY_DISTRIBUTED")) return null
+  if (e.status !== 409 || !hasCode(e, "PERIOD_CLOSED")) return null
   const periodEnd = detailStr(e, "period_end")
   if (periodEnd == null) return null
-  return { periodEnd, date: detailStr(e, "date") ?? periodEnd, distributionId: detailNum(e, "distribution_id") }
+  return { periodEnd, date: detailStr(e, "date") ?? periodEnd, closingId: detailNum(e, "closing_id") }
 }
 
 /** The new record date was after today (DATE_IN_FUTURE on that field). */

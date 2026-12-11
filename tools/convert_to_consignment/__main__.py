@@ -5,9 +5,9 @@ the books change, the shelf does not. `--db` is required (there is no default da
 rehearses the whole conversion, integrity checks included, on an in-memory copy of the file and prints what it would do; the
 file is not written. `--apply` first refuses while the app runs on that database or the file is locked, then makes its own
 verified backup (`pre-convert-<time>.db`, next to the other backups), then converts in ONE transaction: the integrity checks
-(a-m) run inside it, and if one fails, or any stock level or unit cost differs, everything is rolled back.
-The closed-day rule (accounting-rules section 11) is overridden here and only here: the converted order's day is usually inside a
-paid-out period, and its profit leaves that period; the tool prints it.
+(a-p) run inside it, and if one fails, or any stock level or unit cost differs, everything is rolled back.
+The closed-day rule (accounting-rules section 11) is overridden here and only here: the converted order's day is usually inside a closed
+period, and its profit leaves that period; the tool prints it.
 Exit codes: 0 done, or a dry run that would work; 1 refused, aborted or rolled back (the database is as it was); 2 could not run."""
 
 import argparse
@@ -54,7 +54,7 @@ def _pnl(conn: sqlite3.Connection, day: str | None = None) -> dict:
 
 
 def perform(conn: sqlite3.Connection, invoice: str, consignee_id: int, discount_bps: int | None, check=verify) -> dict:
-    """Plan, convert, and prove it in ONE transaction: no stock level or unit cost changed, integrity checks (a-m) clean.
+    """Plan, convert, and prove it in ONE transaction: no stock level or unit cost changed, integrity checks (a-p) clean.
     Raises AppError for a refusal and `Aborted` (everything rolled back) when a proof fails."""
     plan = plan_conversion(conn, invoice, consignee_id, discount_bps)
     day = plan["order_day"]
@@ -94,8 +94,9 @@ def describe_plan(plan: dict, out) -> None:
             f"{line['unit_cost']:>12}  {line['made_quantity']}")
     closed = plan["closed_day"]
     if closed:
-        out(f"CLOSED DAY OVERRIDE: {closed['day']} is inside the profit payout #{closed['distribution_id']} (paid out up to "
-            f"{closed['period_end']}). The conversion takes this order out of that period anyway; the payout's own snapshot is not changed.")
+        out(f"CLOSED DAY OVERRIDE: {closed['day']} is inside closing #{closed['closing_id']} (closed up to "
+            f"{closed['period_end']}). The conversion takes this order out of that period anyway, so its profit changes; "
+            "the closing's own snapshot is not changed.")
     else:
         out(f"The order's day {plan['order_day']} is not in a paid-out period.")
 

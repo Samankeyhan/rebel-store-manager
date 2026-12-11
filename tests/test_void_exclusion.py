@@ -11,7 +11,9 @@ import db.settlements
 from api.main import app
 from db.adjustments import record_stock_adjustment
 from db.connection import get_connection, init_db
-from db.distributions import get_undistributed_profit, record_profit_distribution
+from db.closings import close_period
+from db.distributions import get_undistributed_profit
+from db.partner_money import record_partner_movement
 from db.expenses import add_expense, add_expense_category
 from db.materials import add_material, get_low_stock_materials
 from db.order_voids import void_order
@@ -32,7 +34,7 @@ from tests.helpers import cat, sale_method
 
 TODAY = date(2026, 10, 23)
 RANGE = ("2026-09-01", "2026-10-31")
-IGNORED = {"created_at", "updated_at"}
+IGNORED = {"created_at", "updated_at", "closed_at"}
 
 
 @pytest.fixture(autouse=True)
@@ -71,9 +73,10 @@ def _build(conn, with_voided: bool) -> None:
     record_stock_adjustment(conn, "MATERIAL", paper, -1, "WASTE")
     add_expense(conn, add_expense_category(conn, "Rent"), 50_000, expense_date="2026-10-03")
     record_postage_batch(conn, 40_000, 2, paid_date="2026-10-11")
-    add_partner(conn, "Solo", 100.0)
+    solo = add_partner(conn, "Solo", 100.0)
     # An explicit day: the two databases are built a moment apart, and "now" would differ between them.
-    record_profit_distribution(conn, "2026-09-01", "2026-09-30", 0, distribution_date="2026-10-01", allow_exceeding=True)
+    record_partner_movement(conn, solo, "WITHDRAWAL", 1000, "2026-10-01")
+    close_period(conn, "2026-09-30")
 
     if with_voided:  # recorded last, so every other row keeps the same id in both databases
         voided = sell("WEBSITE", poster, 3, order_date="2026-10-13", payment_method_id=card, packaging_kit_id=kit,
@@ -141,7 +144,7 @@ DASHBOARD_AND_REPORT_ENDPOINTS = [
 ]
 PLAIN_ENDPOINTS = [
     "/orders", "/settlements/pending", "/settlements", "/postage/estimate", "/materials/low-stock",
-    "/partners/totals", "/distributions", f"/distributions/undistributed?as_of={RANGE[1]}",
+    "/partners/balances", "/closings", "/distributions", f"/distributions/undistributed?as_of={RANGE[1]}",
 ]
 
 

@@ -3,6 +3,7 @@ the shelf does not; the closed-day rule is overridden; every refusal writes noth
 
 import pytest
 
+from db.closings import close_period
 from db.adjustments import record_stock_adjustment
 from db.consignees import add_consignee, update_consignee
 from db.consignment_convert import REASON_PREFIX, convert_order_to_consignment, plan_conversion, stock_figures
@@ -13,7 +14,6 @@ from db.consignments import (
     record_consignment_return,
     record_consignment_sale,
 )
-from db.distributions import record_profit_distribution
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.materials import add_material
 from db.order_voids import void_order
@@ -142,7 +142,7 @@ def test_every_integrity_check_passes_after_the_conversion(test_db, shop):
     convert_order_to_consignment(test_db, INVOICE, shop["consignee"])
     results = run(test_db)
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}, [
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p")}, [
         r.render() for r in sum((x.fails for x in results.values()), [])]
 
 
@@ -191,13 +191,13 @@ def test_the_conversion_is_one_audit_operation(test_db, shop):
 
 def test_a_closed_day_does_not_stop_the_conversion_but_it_does_stop_a_void(test_db, shop):
     add_partner(test_db, "Solo", 100.0)
-    distribution = record_profit_distribution(test_db, "2026-11-01", "2026-11-10", 0, allow_exceeding=True)
+    distribution = close_period(test_db, "2026-11-10")
     snapshot = [tuple(r) for r in test_db.execute("SELECT * FROM profit_distributions")]
     with pytest.raises(ConflictError) as info:
         void_order(test_db, shop["order"], "x")
-    assert info.value.code == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert info.value.code == ErrorCode.PERIOD_CLOSED
     plan = plan_conversion(test_db, INVOICE, shop["consignee"])
-    assert plan["closed_day"] == {"distribution_id": distribution, "period_end": "2026-11-10", "day": DAY}
+    assert plan["closed_day"] == {"closing_id": distribution, "period_end": "2026-11-10", "day": DAY}
     convert_order_to_consignment(test_db, INVOICE, shop["consignee"])
     assert get_order(test_db, shop["order"])["order"]["status"] == "VOIDED"
     assert [tuple(r) for r in test_db.execute("SELECT * FROM profit_distributions")] == snapshot  # the payout is untouched

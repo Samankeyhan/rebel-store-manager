@@ -183,7 +183,7 @@ export function editRefusal(e: CodedError): EditRefusal | null {
   if (hasCode(e, "ORDER_EDIT_NOT_ALLOWED")) return { kind: "notAllowed", status: detailStr(e, "status") ?? "" }
   if (hasCode(e, "ORDER_NOT_PAID")) return { kind: "notPaid" }
   if (hasCode(e, "ORDER_ALREADY_SETTLED")) return { kind: "settled", settlementId: detailNum(e, "settlement_id") }
-  if (hasCode(e, "PERIOD_ALREADY_DISTRIBUTED")) {
+  if (hasCode(e, "PERIOD_CLOSED")) {
     const periodEnd = detailStr(e, "period_end")
     if (periodEnd == null) return null
     return { kind: "closed", periodEnd, date: detailStr(e, "date") ?? periodEnd }

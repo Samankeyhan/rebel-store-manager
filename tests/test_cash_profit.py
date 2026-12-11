@@ -20,10 +20,10 @@ from db.distributions import (
     get_distributable_by_month,
     get_undistributed_profit,
     paid_out_through,
-    record_profit_distribution,
 )
 from db.expenses import add_expense, add_expense_category
 from db.orders import record_order
+from db.partner_money import record_partner_movement
 from db.partners import add_partner
 from db.payment_methods import add_payment_method
 from db.postage import record_postage_batch
@@ -216,10 +216,11 @@ def test_a_voided_order_leaves_every_figure(shop):
     assert report["bridge"]["bridge_difference"] == 0
 
 
-def test_paid_out_through_counts_by_period_end(shop):
+def test_paid_out_through_counts_net_withdrawals_by_their_day(shop):
     conn, _ = shop
-    add_partner(conn, "شریک نمونه", 100)
-    record_profit_distribution(conn, *ABAN, 1000)
+    partner = add_partner(conn, "شریک نمونه", 100)
+    record_partner_movement(conn, partner, "WITHDRAWAL", 1500, ABAN[1])
+    record_partner_movement(conn, partner, "DEPOSIT", 500, ABAN[1])
     assert paid_out_through(conn, "2026-11-20") == 0
     assert paid_out_through(conn, "2026-11-21") == 1000
     assert paid_out_through(conn, date(2027, 1, 1)) == 1000
@@ -229,8 +230,8 @@ def test_paid_out_through_counts_by_period_end(shop):
 def test_the_month_table(shop, monkeypatch):
     conn, _ = shop
     _today(monkeypatch, "2026-12-08")
-    add_partner(conn, "شریک نمونه", 100)
-    record_profit_distribution(conn, *ABAN, 1000)
+    partner = add_partner(conn, "شریک نمونه", 100)
+    record_partner_movement(conn, partner, "WITHDRAWAL", 1000, ABAN[1])
     report = get_distributable_by_month(conn)
     assert report["today"] == "2026-12-08"
     assert report["months"] == [

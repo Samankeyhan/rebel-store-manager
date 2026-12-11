@@ -213,7 +213,7 @@ It reads the state file and undoes what the update did, then starts the app. The
 
 ## 6c. Convert INV-000144 into a consignment hand-over (once)
 
-INV-000144 was recorded as an ordinary order (OTHER channel, PENDING) but the goods are really with the consignee (مهدیار). This tool turns it into a hand-over in the consignment section: the order leaves the sales figures, the goods are listed as «کالای نزد او», and **no stock level or cost changes** (so the stocktakes made since stay right). It also works on a day that a profit payout has closed (the order's profit leaves that period; the payout's record stays as it was). Nothing is deleted.
+INV-000144 was recorded as an ordinary order (OTHER channel, PENDING) but the goods are really with the consignee (مهدیار). This tool turns it into a hand-over in the consignment section: the order leaves the sales figures, the goods are listed as «کالای نزد او», and **no stock level or cost changes** (so the stocktakes made since stay right). It also works on a closed day (the order's profit leaves that period; the closing's saved figures stay, and «تغییر از زمان بستن» shows the difference). Nothing is deleted.
 
 It cannot run on a database that is not at the newest schema, so update first. On the shop laptop, in PowerShell, in this order:
 
@@ -274,7 +274,7 @@ Developers can still run the old two-server way (`npm run dev` in `frontend\` pl
 
 ## 10. Go-live reset (once, before the first real sale)
 
-Turns the test database into a clean one: all test orders, purchases, production, expenses, postage payments, settlements, payouts and stock movements are removed, stock goes to 0, product unit costs become "unknown" (the stocktake asks for them), invoice numbers restart (the first sale is `INV-000001`), the duplicate payment method DigiPay / digipay becomes one, and the audit log is archived and cleared. Products, materials (with their recipes, kits and categories), suppliers, partners, payment methods and settings stay as they are. SERVICE materials keep their unit cost.
+Turns the test database into a clean one: all test orders, purchases, production, expenses, postage payments, settlements, partner withdrawals, closings and stock movements are removed, stock goes to 0, product unit costs become "unknown" (the stocktake asks for them), invoice numbers restart (the first sale is `INV-000001`), the duplicate payment method DigiPay / digipay becomes one, and the audit log is archived and cleared. Products, materials (with their recipes, kits and categories), suppliers, partners, payment methods and settings stay as they are. SERVICE materials keep their unit cost.
 
 **It can be done only once.** Afterwards the tool refuses to erase that database again (it would be real data), and says "already reset" if nothing has been entered yet.
 

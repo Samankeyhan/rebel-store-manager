@@ -58,6 +58,6 @@ def patch_postage_batch(
 
 @router.delete("/postage/batches/{batch_id}", status_code=204)
 def remove_postage_batch(batch_id: int, conn: sqlite3.Connection = Depends(get_db)) -> Response:
-    """Hard delete (the audit log keeps the old row). 409 PERIOD_ALREADY_DISTRIBUTED on a closed day."""
+    """Hard delete (the audit log keeps the old row). 409 PERIOD_CLOSED on a closed day."""
     delete_postage_batch(conn, batch_id)
     return Response(status_code=204)

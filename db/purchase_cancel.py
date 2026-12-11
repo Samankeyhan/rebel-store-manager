@@ -7,7 +7,7 @@ movement (`cancel_movement_id`, note «ابطال خرید PUR-… — reason»)
 item gets back exactly the unit cost it had before the purchase (`item_cost_before`; NULL for a product that had none).
 No cost is recomputed: the rule that makes this exact is that the line must still be its item's latest cost event.
 Refused (in this order): PURCHASE_ALREADY_CANCELLED, PURCHASE_HAS_PAYMENTS (payments without `with_payments`, or a
-payment that also pays another purchase), PERIOD_ALREADY_DISTRIBUTED (the invoice's local day is closed),
+payment that also pays another purchase), PERIOD_CLOSED (the invoice's local day is closed),
 PURCHASE_STOCK_USED, STOCKTAKE_AFTER_PURCHASE, PURCHASE_COST_CHANGED_SINCE (a later stock-in on the item other than a
 cancelled purchase's own, a later purchase of the same service on an ACTIVE invoice, or a cost changed without a
 movement), PURCHASE_COST_HISTORY_UNKNOWN (no cost snapshot, or a stock line with no movement link). With

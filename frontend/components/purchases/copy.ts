@@ -280,7 +280,7 @@ export function refusalText(r: CancelRefusal, timeZone: string): string {
         ? "پرداختی از این خرید، خرید دیگری را هم پرداخت کرده است؛ اول آن پرداخت را از «تسویه‌ها ← بدهی به تأمین‌کنندگان» اصلاح کنید."
         : "برای این خرید پرداخت ثبت شده است؛ پرداخت‌هایی که فقط برای همین خرید است همراه آن حذف می‌شود."
     case "closed":
-      return `این خرید در روزی است که با تقسیم سود تا تاریخ ${formatJalali(r.periodEnd)} بسته شده؛ باطل‌کردن یا اصلاح آن ممکن نیست.`
+      return `این خرید در دورهٔ بسته‌شده تا تاریخ ${formatJalali(r.periodEnd)} است؛ باطل‌کردن یا اصلاح آن ممکن نیست.`
     case "stock_used":
       return `بخشی از این خرید مصرف یا فروخته شده؛ موجودی «${r.itemName}»${r.currentStock != null ? ` (${formatQuantity(r.currentStock)})` : ""} کمتر از مقدار خرید${r.quantity != null ? ` (${formatQuantity(r.quantity)})` : ""} است.`
     case "stocktake":

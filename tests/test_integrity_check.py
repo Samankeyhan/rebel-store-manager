@@ -12,7 +12,7 @@ import db.orders
 import db.settlements
 from db.adjustments import record_service_waste, record_stock_adjustment
 from db.connection import MIGRATIONS_DIR, get_connection, init_db
-from db.distributions import compute_share_amounts, record_profit_distribution
+from db.distributions import compute_share_amounts
 from db.materials import add_material
 from db.orders import record_order
 from db.partners import add_partner
@@ -23,7 +23,7 @@ from db.purchases import record_material_purchase, record_product_purchase
 from db.recipes import add_recipe_item
 from db.returns import process_return
 from db.settlements import record_settlement
-from tests.helpers import cat, make_legacy_no_method, stocked_product
+from tests.helpers import cat, make_legacy_no_method, stocked_product, old_payout
 from tools.integrity_check import __main__ as cli
 from tools.integrity_check.checks import run_checks, stock_tolerance
 from tools.integrity_check.readonly import open_readonly, schema_version
@@ -87,7 +87,7 @@ def shop(test_db, monkeypatch):
 
     ids["partner_a"] = add_partner(conn, "Fictional Partner A", 60)
     ids["partner_b"] = add_partner(conn, "Fictional Partner B", 40)
-    ids["distribution"] = record_profit_distribution(conn, "2026-08-01", "2026-08-31", 100_001, allow_exceeding=True)
+    ids["distribution"] = old_payout(conn, "2026-08-01", "2026-08-31", 100_001, distribution_date="2026-09-01 08:00:00")
     conn.commit()
     return ids
 
@@ -132,7 +132,7 @@ def test_a_consistent_shop_passes_every_check(shop, test_db, capsys):
     statuses = {key: r.status for key, r in results.items()}
     assert statuses == {"a": "PASS", "b": "PASS", "c": "PASS", "d1": "PASS", "d2": "PASS", "d3": "SKIPPED",
                         "d4": "PASS", "e": "PASS", "f": "PASS", "g": "PASS", "h": "PASS", "i": "PASS",
-                        "j": "PASS", "k": "PASS", "l": "PASS", "m": "PASS", "n": "PASS", "o": "PASS"}, text
+                        "j": "PASS", "k": "PASS", "l": "PASS", "m": "PASS", "n": "PASS", "o": "PASS", "p": "PASS"}, text
     assert results["b"].summary == "2 settlements checked"
     # The audit log knows what the two materials were created with, so there is nothing to guess.
     assert results["d1"].infos == []
@@ -143,7 +143,7 @@ def test_the_header_has_a_fixed_length_and_the_report_ends_with_one_final_line(s
     lines = text.splitlines()
     assert lines[cli.HEADER_LINES - 1] == "-" * 60
     assert lines[0].startswith("Rebel Store Manager - integrity check")
-    assert any(line.startswith("Schema   : 018_awaiting_materials.sql (version 18)") for line in lines[:cli.HEADER_LINES])
+    assert any(line.startswith("Schema   : 019_partner_money.sql (version 19)") for line in lines[:cli.HEADER_LINES])
     assert sum(line in ("OK",) or line.startswith(("FAILED:", "INCOMPLETE:")) for line in lines) == 1
 
 
@@ -484,6 +484,8 @@ def test_overlapping_distribution_periods_are_named(shop, test_db):
     raw.execute("INSERT INTO profit_distributions (period_start, period_end, total_profit_available, total_amount_distributed) "
                 "VALUES ('2026-08-15', '2026-09-15', 0, 0)")
     new_id = raw.execute("SELECT MAX(id) FROM profit_distributions").fetchone()[0]
+    raw.execute("INSERT INTO period_closings (period_start, period_end, net_profit_at_closing, distribution_id) "
+                "VALUES ('2026-08-15', '2026-09-15', 0, ?)", (new_id,))
     raw.close()
     (line,) = fails(run(test_db), "g")
     assert f"profit_distributions id={new_id} field=period" in line and f"no overlap with distribution {shop['distribution']}" in line

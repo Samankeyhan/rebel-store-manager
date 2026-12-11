@@ -3,10 +3,10 @@ cost, what is refused, and how VOIDED meets the other status rules."""
 
 import pytest
 
+from db.closings import close_period
 from db.adjustments import record_stock_adjustment
 from db.audit import list_audit_log
 from db.costing import blend_unit_cost
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.materials import add_material, get_material
 from db.order_voids import plan_void, void_order
@@ -264,9 +264,9 @@ def test_a_closed_day_is_refused_and_the_day_after_period_end_is_not(test_db):
     on_end = _sell(test_db, product, order_date="2026-10-05")
     after_end = _sell(test_db, product, order_date="2026-10-06")
     add_partner(test_db, "Solo", 100.0)
-    distribution = record_profit_distribution(test_db, "2026-10-01", "2026-10-05", 0, allow_exceeding=True)
-    assert _refused(test_db, on_end, ErrorCode.PERIOD_ALREADY_DISTRIBUTED) == {
-        "distribution_id": distribution, "period_end": "2026-10-05", "date": "2026-10-05"}
+    distribution = close_period(test_db, "2026-10-05")
+    assert _refused(test_db, on_end, ErrorCode.PERIOD_CLOSED) == {
+        "closing_id": distribution, "period_end": "2026-10-05", "date": "2026-10-05"}
     void_order(test_db, after_end, "x")
 
 
@@ -336,9 +336,9 @@ def test_the_plan_lists_every_blocker(test_db):
     order_id = _sell(test_db, stocked_product(test_db), payment_method_id=method)
     record_settlement(test_db, method, DAY, 3000, order_ids=[order_id])
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-10-01", "2026-10-15", 0, allow_exceeding=True)
+    close_period(test_db, "2026-10-15")
     codes = [b["code"] for b in plan_void(test_db, order_id)["blockers"]]
-    assert codes == ["ORDER_ALREADY_SETTLED", "PERIOD_ALREADY_DISTRIBUTED"]
+    assert codes == ["ORDER_ALREADY_SETTLED", "PERIOD_CLOSED"]
 
 
 def test_the_plan_says_when_the_order_waits_for_settlement(test_db):

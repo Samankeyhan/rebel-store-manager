@@ -13,7 +13,7 @@ import { T } from "./copy"
 
 /**
  * «ویرایش پرداخت به پست»: date, amount, orders, note of a saved payment; only the changed fields are sent.
- * A refusal for a closed day (a profit payout covers it) is shown in full; the screen re-reads the estimate after saving.
+ * A refusal for a closed day (a period closing covers it) is shown in full; the screen re-reads the estimate after saving.
  */
 export function EditPaymentDialog({
   batch,
@@ -84,7 +84,7 @@ export function EditPaymentDialog({
     } catch (e) {
       const closed = e instanceof ApiError ? closedDay(e) : null
       if (closed) {
-        setError({ message: closedDayMessage(formatJalali(closed.periodEnd, "yyyy/MM/dd")), code: "PERIOD_ALREADY_DISTRIBUTED" })
+        setError({ message: closedDayMessage(formatJalali(closed.periodEnd, "yyyy/MM/dd")), code: "PERIOD_CLOSED" })
       } else if (e instanceof ApiError && isFutureDateError(e, "paid_date")) {
         setDateError(T.futureDate)
       } else if (e instanceof ApiError && e.status === 404) {

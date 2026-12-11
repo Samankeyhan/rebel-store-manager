@@ -1,60 +1,50 @@
 /**
- * Partner and payout helpers with no React and no API calls, so `npm test`
- * can run them: percentage parsing and the exact 100 check, the backend's
- * own sum check (to block payouts), name clashes, the default payout period
- * and the classification of the backend's distribution errors.
+ * Partner helpers with no React and no API calls, so `npm test` can run them:
+ * percentage text ↔ basis points, the exact 100 check, the advance warning,
+ * the «تسویه» pre-fill, default days/months and the classification of the
+ * backend's refusals.
  *
- * Shares are never computed here: the split and its rounding come from
- * POST /distributions/preview (db/distributions.py), and the saved shares
- * from POST /distributions.
+ * Balances, earnings and the split of profit are never computed here: db/
+ * does that (accounting-rules section 11).
  */
 
 import { type CodedError, detailNum, detailStr, hasCode } from "./error-codes.ts"
-import { dateToISO, isoToDate, toGregorianISO, toJalali } from "./jalali.ts"
+import { dateToISO, isoToDate, jalaliMonthRange, toJalali } from "./jalali.ts"
 import { formatQuantity, toLatinDigits, toPersianDigits } from "./persian-numbers.ts"
 
-/** The owner's 100 is "hundredths of a percent", so 33.33 + 33.33 + 33.34 is exactly 10000. */
+/** 100% in basis points; one basis point is a hundredth of a percent. */
 export const HUNDRED_PERCENT = 10000
 
-/** db/distributions.py PERCENTAGE_SUM_TOLERANCE. */
-const BACKEND_SUM_TOLERANCE = 0.01
-
 export type PercentError = "empty" | "format" | "decimals" | "range"
-export type ParsedPercent = { hundredths: number; error: null } | { hundredths: null; error: PercentError }
+export type ParsedPercent = { bp: number; error: null } | { bp: null; error: PercentError }
 
 /**
- * A typed percentage → whole hundredths: Persian, Arabic-Indic or Latin
- * digits, "." / "٫" / "/" as the decimal mark, at most 2 decimals, and
- * 0 < p ≤ 100 (db/partners.py's range). The 2-decimal limit is the screen's,
- * so the total can be checked exactly.
+ * A typed percentage → whole basis points: Persian, Arabic-Indic or Latin
+ * digits, "." / "٫" / "/" as the decimal mark, at most 2 decimals, 0 ≤ p ≤ 100.
+ * 0 means the partner is left out of the set.
  */
 export function parsePercent(text: string): ParsedPercent {
   const s = toLatinDigits(text.trim()).replace(/[٫/]/g, ".")
-  if (s === "") return { hundredths: null, error: "empty" }
+  if (s === "") return { bp: null, error: "empty" }
   const m = /^(\d*)(?:\.(\d*))?$/.exec(s)
-  if (!m || (m[1] === "" && !m[2])) return { hundredths: null, error: "format" }
+  if (!m || (m[1] === "" && !m[2])) return { bp: null, error: "format" }
   const frac = m[2] ?? ""
-  if (frac.length > 2) return { hundredths: null, error: "decimals" }
+  if (frac.length > 2) return { bp: null, error: "decimals" }
   const whole = m[1] === "" ? 0 : Number(m[1])
-  const hundredths = whole * 100 + Number(frac.padEnd(2, "0"))
-  if (!Number.isSafeInteger(hundredths) || hundredths <= 0 || hundredths > HUNDRED_PERCENT)
-    return { hundredths: null, error: "range" }
-  return { hundredths, error: null }
+  const bp = whole * 100 + Number(frac.padEnd(2, "0"))
+  if (!Number.isSafeInteger(bp) || bp > HUNDRED_PERCENT) return { bp: null, error: "range" }
+  return { bp, error: null }
 }
 
-/** Hundredths → the number sent as current_percentage (3333 → 33.33, the same double Python parses). */
-export function percentOf(hundredths: number): number {
-  return hundredths / 100
-}
-
-/** A stored percentage as typed text for the editor: 33.33 → "۳۳٫۳۳". */
-export function percentText(pct: number): string {
+/** 3333 → "۳۳٫۳۳". */
+export function bpText(bp: number): string {
+  const pct = bp / 100
   const s = String(pct)
   return /e/i.test(s) ? formatQuantity(pct) : toPersianDigits(s.replace(".", "٫"))
 }
 
-/** Σ of whole hundredths; null while any row is invalid. */
-export function totalHundredths(values: readonly (number | null)[]): number | null {
+/** Σ of basis points; null while any row is invalid. */
+export function totalBp(values: readonly (number | null)[]): number | null {
   let total = 0
   for (const v of values) {
     if (v === null) return null
@@ -69,99 +59,91 @@ export function splitState(total: number | null): "ok" | "under" | "over" | "inv
   return total === HUNDRED_PERCENT ? "ok" : total < HUNDRED_PERCENT ? "under" : "over"
 }
 
-type PartnerLike = { id: number; name: string; current_percentage: number; is_active: number }
-
-/** Σ current_percentage of the active partners, summed in list order as db/ does. */
-export function activeTotal(partners: readonly PartnerLike[]): number {
-  return partners.filter((p) => p.is_active === 1).reduce((s, p) => s + p.current_percentage, 0)
-}
-
-/** db/distributions.py _validate_percentage_sum: |Σ − 100| ≤ 0.01; payouts are blocked otherwise. */
-export function backendAcceptsTotal(partners: readonly PartnerLike[]): boolean {
-  return Math.abs(activeTotal(partners) - 100) <= BACKEND_SUM_TOLERANCE
-}
-
-/** The rows whose percentage changes, in the given order. */
-export function percentChanges(
-  partners: readonly Pick<PartnerLike, "id" | "current_percentage">[],
-  edited: ReadonlyMap<number, number>
-): { partnerId: number; percentage: number }[] {
-  const out: { partnerId: number; percentage: number }[] = []
-  for (const p of partners) {
-    const h = edited.get(p.id)
-    if (h === undefined) continue
-    const next = percentOf(h)
-    if (next !== p.current_percentage) out.push({ partnerId: p.id, percentage: next })
-  }
-  return out
-}
-
-/**
- * /partners/totals has no partner_id, so two partners with one name would
- * merge: a name is taken when it matches any partner, active or not, ignoring
- * case and surrounding spaces (db/ strips the name).
- */
-export function isNameTaken(name: string, partners: readonly Pick<PartnerLike, "name">[]): boolean {
+/** A new partner's name is taken when it matches any partner, active or not, ignoring case and outer spaces. */
+export function isNameTaken(name: string, partners: readonly { name: string }[]): boolean {
   const key = name.trim().toLowerCase()
   return key !== "" && partners.some((p) => p.name.trim().toLowerCase() === key)
 }
 
-/** First day of the Jalali year containing `iso`, as Gregorian "YYYY-MM-DD". */
-export function jalaliYearStart(iso: string): string {
-  return toGregorianISO(`${toJalali(iso).year}/01/01`)
+export type AdvanceWarning = { kind: "new"; advance: number } | { kind: "deeper"; from: number; to: number } | null
+
+/** What the movement form warns about (it never blocks): a new advance, or a deeper one. */
+export function advanceWarning(p: {
+  balance_before: number
+  advance_after: number
+  makes_or_deepens_advance: number
+}): AdvanceWarning {
+  if (!p.makes_or_deepens_advance) return null
+  return p.balance_before >= 0
+    ? { kind: "new", advance: p.advance_after }
+    : { kind: "deeper", from: -p.balance_before, to: p.advance_after }
 }
 
-function nextDay(iso: string): string {
-  const d = isoToDate(iso)
-  d.setDate(d.getDate() + 1)
+/** «تسویه»: the movement that brings a balance to 0 (withdraw what is owed, or deposit the advance). */
+export function settlementOf(balance: number): { kind: "WITHDRAWAL" | "DEPOSIT"; amount: number } | null {
+  if (balance > 0) return { kind: "WITHDRAWAL", amount: balance }
+  return balance < 0 ? { kind: "DEPOSIT", amount: -balance } : null
+}
+
+/** The last day of the Jalali month before the one containing `today`. */
+export function lastEndedMonthEnd(today: string): string {
+  const d = isoToDate(jalaliMonthRange(isoToDate(today)).from)
+  d.setDate(d.getDate() - 1)
   return dateToISO(d)
 }
 
+export type MonthKey = { year: number; month: number }
+
 /**
- * The payout period offered by default: the day after the latest recorded
- * period through today, or (first payout) the start of the current Jalali
- * year through today. Never an empty range; always editable.
+ * The start months offered for a share change: the current Jalali month and
+ * the 11 after it; with no share set yet, also the months of this year before it.
  */
-export function defaultPeriod(today: string, distributions: readonly { period_end: string }[]): { from: string; to: string } {
-  let latest: string | null = null
-  for (const d of distributions) if (latest === null || d.period_end > latest) latest = d.period_end
-  if (latest === null) return { from: jalaliYearStart(today), to: today }
-  const from = nextDay(latest)
-  return { from, to: from > today ? from : today }
+export function shareMonthOptions(year: number, month: number, hasSets: boolean): MonthKey[] {
+  const out: MonthKey[] = []
+  const first = hasSets ? month : 1
+  for (let m = first; m < month + 12; m++)
+    out.push(m <= 12 ? { year, month: m } : { year: year + 1, month: m - 12 })
+  return out
 }
 
-/** amount − undistributed, exact; null outside the safe-integer range. */
-export function overCapBy(amount: number, undistributed: number): number | null {
-  const d = amount - undistributed
-  return Number.isSafeInteger(amount) && Number.isSafeInteger(undistributed) && Number.isSafeInteger(d) ? d : null
+/** The lines in force for a month: the latest set that starts on or before it, else the first set. */
+export function setInForce<T extends { jalali_year: number; jalali_month: number }>(
+  sets: readonly T[],
+  at: MonthKey
+): T | null {
+  let found: T | null = sets[0] ?? null
+  for (const s of sets)
+    if (s.jalali_year < at.year || (s.jalali_year === at.year && s.jalali_month <= at.month)) found = s
+  return found
 }
 
-export type DistributionError =
-  | { kind: "overlap"; id: number; from: string; to: string }
-  | { kind: "noPartners" }
-  | { kind: "percentSum" }
-  | { kind: "overCap" }
-  | { kind: "badAmount" }
-  | { kind: "periodOrder" }
-  | { kind: "badDate" }
+/** The Jalali year and month of a Gregorian day. */
+export function monthOf(iso: string): MonthKey {
+  const j = toJalali(iso)
+  return { year: j.year, month: j.month }
+}
 
-/** The backend's distribution errors (db/distributions.py codes); null = show its message. */
-export function classifyDistributionError(e: CodedError): DistributionError | null {
-  if (e.status === 409) {
-    const id = detailNum(e, "distribution_id")
-    const from = detailStr(e, "period_start")
-    const to = detailStr(e, "period_end")
-    return hasCode(e, "DISTRIBUTION_PERIOD_OVERLAP") && id != null && from != null && to != null
-      ? { kind: "overlap", id, from, to }
-      : null
-  }
-  if (e.status !== 422) return null
-  if (hasCode(e, "DISTRIBUTION_NO_ACTIVE_PARTNERS")) return { kind: "noPartners" }
-  if (hasCode(e, "DISTRIBUTION_PERCENT_SUM")) return { kind: "percentSum" }
-  if (e.field === "total_amount_distributed")
-    return hasCode(e, "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED") ? { kind: "overCap" } : { kind: "badAmount" }
-  if (e.field === "period_end" && hasCode(e, "DISTRIBUTION_PERIOD_ORDER")) return { kind: "periodOrder" }
-  if (e.field === "date" || e.field === "period_start" || e.field === "period_end" || e.field === "distribution_date")
-    return { kind: "badDate" }
+export type PartnerRefusal =
+  | { kind: "shareSum"; total: number | null }
+  | { kind: "monthPast" }
+  | { kind: "setNotDeletable" }
+  | { kind: "hasShare" }
+  | { kind: "fromPayout" }
+  | { kind: "closingNotAfterLast"; periodEnd: string | null }
+  | { kind: "closingNotLatest" }
+  | { kind: "closingReopened" }
+  | { kind: "dateFuture" }
+
+/** The backend's partner and closing refusals by code; null = show its message. */
+export function classifyPartnerError(e: CodedError): PartnerRefusal | null {
+  if (hasCode(e, "SHARE_SUM")) return { kind: "shareSum", total: detailNum(e, "total_basis_points") }
+  if (hasCode(e, "SHARE_MONTH_PAST")) return { kind: "monthPast" }
+  if (hasCode(e, "SHARE_SET_NOT_DELETABLE")) return { kind: "setNotDeletable" }
+  if (hasCode(e, "PARTNER_HAS_SHARE")) return { kind: "hasShare" }
+  if (hasCode(e, "PARTNER_MOVEMENT_FROM_PAYOUT")) return { kind: "fromPayout" }
+  if (hasCode(e, "CLOSING_NOT_AFTER_LAST")) return { kind: "closingNotAfterLast", periodEnd: detailStr(e, "period_end") }
+  if (hasCode(e, "CLOSING_NOT_LATEST")) return { kind: "closingNotLatest" }
+  if (hasCode(e, "CLOSING_ALREADY_REOPENED")) return { kind: "closingReopened" }
+  if (hasCode(e, "DATE_IN_FUTURE")) return { kind: "dateFuture" }
   return null
 }

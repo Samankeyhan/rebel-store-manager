@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 
 import tools.convert_to_consignment.__main__ as cli
+from db.closings import close_period
 from db.adjustments import record_stock_adjustment
 from db.connection import MIGRATIONS_DIR, get_connection, init_db
 from db.consignees import add_consignee, update_consignee
 from db.consignment_convert import stock_figures
-from db.distributions import record_profit_distribution
 from db.materials import add_material
 from db.orders import record_order
 from db.partners import add_partner
@@ -53,7 +53,7 @@ def shop(tmp_path):
     )
     consignee = add_consignee(conn, "Test Consignee", default_discount_bps=3000)
     add_partner(conn, "Solo", 100.0)
-    record_profit_distribution(conn, "2026-11-01", "2026-11-10", 0, allow_exceeding=True)
+    close_period(conn, "2026-11-10")
     conn.close()
     return {"path": path, "consignee": consignee, "folder": folder}
 
@@ -259,7 +259,7 @@ def test_it_cannot_run_without_a_database_a_file_or_a_migrated_schema(shop, tmp_
     before = sha(old)
     lines = []
     code = cli.main(["--db", str(old), "--invoice", INVOICE, "--consignee-id", "1", "--apply"], out=lines.append, server_check=lambda p: None)
-    assert code == 2 and "schema 016" in "\n".join(lines) and "018" in "\n".join(lines)
+    assert code == 2 and "schema 016" in "\n".join(lines) and "019" in "\n".join(lines)
     assert sha(old) == before and not (old.parent / "backups").exists()
 
 

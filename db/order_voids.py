@@ -1,7 +1,7 @@
 """Voiding a sale entered by mistake (status VOIDED), docs/accounting-rules.md section 20. Not a customer return: `returns.process_return` stays for those.
 `plan_void` (read-only) lists what a void would put back and every rule that refuses it; `void_order` applies it in one transaction. The order row and its lines stay; only status, `void_reason` and `voided_at` change.
 Stock comes back by reversing the order's open lots (`order_lots`: its own SALE / PACKAGING / PRODUCTION_CONSUMPTION movements net of an edit's give-backs) as RETURN movements, `reference_order_id` = the order. Each item's cost takes the returned stock at its frozen cost by weighted average (section 2, `order_lots.cost_after_return`; materials treat 0 as "not entered"); a movement with no frozen cost (orders committed before section 20) comes back at the current cost, which then stays. Nothing is written for payment, fee or settlement: VOIDED is in no status list, so the order leaves every figure.
-Refused (in this order): ORDER_ALREADY_VOIDED, ORDER_HAS_RETURN, ORDER_NOT_COMMITTED, ORDER_ALREADY_SETTLED, PERIOD_ALREADY_DISTRIBUTED (the order's local day is closed), STOCKTAKE_AFTER_SALE (a count recorded after the sale point covered an item the order still holds out).
+Refused (in this order): ORDER_ALREADY_VOIDED, ORDER_HAS_RETURN, ORDER_NOT_COMMITTED, ORDER_ALREADY_SETTLED, PERIOD_CLOSED (the order's local day is closed), STOCKTAKE_AFTER_SALE (a count recorded after the sale point covered an item the order still holds out).
 `correct_order` voids an order and records the right sale in ONE audit operation and transaction (`orders.record_order`: the day picked, today's costs), then sets the new order's `replaces_order_id`; the new day must not be closed either. Any refusal leaves both as they were."""
 
 import sqlite3
@@ -329,7 +329,7 @@ def correct_order(conn: sqlite3.Connection, order_id: int, reason: str, channel:
     """Void `order_id` and record the corrected sale in its place; returns the new order's id.
     `channel`, `items` and `order` are `record_order`'s arguments (status PENDING, PAID or COMPLETED; a DRAFT
     would commit nothing). The new order follows every rule of a new or backdated sale; on top, its local
-    day must not be closed (PERIOD_ALREADY_DISTRIBUTED), as the old one's must not."""
+    day must not be closed (PERIOD_CLOSED), as the old one's must not."""
     status = order.get("status", "COMPLETED")
     if status not in VOIDABLE_STATUSES:
         raise ValidationError(

@@ -31,13 +31,16 @@ class ErrorCode(StrEnum):
     SETTLEMENT_WHOLE_MONTHS_ONLY     -
     SETTLEMENT_ORDER_WRONG_METHOD    order_id
     SETTLEMENT_NOT_MONTHLY           -
-    DISTRIBUTION_PERIOD_OVERLAP      distribution_id, period_start, period_end
-    DISTRIBUTION_NO_ACTIVE_PARTNERS  -
-    DISTRIBUTION_PERCENT_SUM         -
-    DISTRIBUTION_EXCEEDS_UNDISTRIBUTED -
-    DISTRIBUTION_PERIOD_ORDER        -
-    PERIOD_ALREADY_DISTRIBUTED       distribution_id, period_end (the LATEST distribution's), date (the day that
-                                     hit it: on or before period_end)
+    PERIOD_CLOSED                    closing_id, period_end (the LATEST closing's), date (the day that hit it: on or
+                                     before period_end)
+    SHARE_SUM                        total_basis_points: the shares of a set do not add up to 100%
+    SHARE_MONTH_PAST                 jalali_year, jalali_month: the shares of an ended month cannot change
+    SHARE_SET_NOT_DELETABLE          set_id: the first share set, or one of a month that has started in the past
+    PARTNER_HAS_SHARE                partner_id: deactivating a partner who still has a share this month or later
+    PARTNER_MOVEMENT_FROM_PAYOUT     movement_id, distribution_id: a withdrawal made from an old payout is read-only
+    CLOSING_NOT_AFTER_LAST           period_end (the latest closing's): a closing must end after it
+    CLOSING_NOT_LATEST               closing_id, latest_id: only the latest closing can be reopened
+    CLOSING_ALREADY_REOPENED         closing_id
     CATEGORY_IN_USE                  item_count
     CATEGORY_HAS_SUBCATEGORIES       -
     CATEGORY_PARENT_INACTIVE         -
@@ -185,13 +188,16 @@ class ErrorCode(StrEnum):
     SETTLEMENT_ORDER_WRONG_METHOD = "SETTLEMENT_ORDER_WRONG_METHOD"
     SETTLEMENT_NOT_MONTHLY = "SETTLEMENT_NOT_MONTHLY"
 
-    # Distributions
-    DISTRIBUTION_PERIOD_OVERLAP = "DISTRIBUTION_PERIOD_OVERLAP"
-    DISTRIBUTION_NO_ACTIVE_PARTNERS = "DISTRIBUTION_NO_ACTIVE_PARTNERS"
-    DISTRIBUTION_PERCENT_SUM = "DISTRIBUTION_PERCENT_SUM"
-    DISTRIBUTION_EXCEEDS_UNDISTRIBUTED = "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED"
-    DISTRIBUTION_PERIOD_ORDER = "DISTRIBUTION_PERIOD_ORDER"
-    PERIOD_ALREADY_DISTRIBUTED = "PERIOD_ALREADY_DISTRIBUTED"
+    # Partners, shares and closings
+    PERIOD_CLOSED = "PERIOD_CLOSED"
+    SHARE_SUM = "SHARE_SUM"
+    SHARE_MONTH_PAST = "SHARE_MONTH_PAST"
+    SHARE_SET_NOT_DELETABLE = "SHARE_SET_NOT_DELETABLE"
+    PARTNER_HAS_SHARE = "PARTNER_HAS_SHARE"
+    PARTNER_MOVEMENT_FROM_PAYOUT = "PARTNER_MOVEMENT_FROM_PAYOUT"
+    CLOSING_NOT_AFTER_LAST = "CLOSING_NOT_AFTER_LAST"
+    CLOSING_NOT_LATEST = "CLOSING_NOT_LATEST"
+    CLOSING_ALREADY_REOPENED = "CLOSING_ALREADY_REOPENED"
 
     # Categories
     CATEGORY_IN_USE = "CATEGORY_IN_USE"

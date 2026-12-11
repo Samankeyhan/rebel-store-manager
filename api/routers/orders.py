@@ -233,7 +233,7 @@ def edit(order_id: int, body: OrderEdit, conn: sqlite3.Connection = Depends(get_
     (stock moves with them), 409 RECIPE_CHANGED_SINCE_SALE when made units would go back by a recipe changed since the
     sale, 422 INSUFFICIENT_STOCK, PRODUCT_INACTIVE, PRODUCT_NO_UNIT_COST, PRODUCT_NO_RECIPE, ORDER_DUPLICATE_ITEM.
     409 ORDER_ALREADY_VOIDED, ORDER_EDIT_NOT_ALLOWED, ORDER_NOT_PAID, ORDER_ALREADY_SETTLED (postage_cost and the text
-    fields are still allowed), PERIOD_ALREADY_DISTRIBUTED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value."""
+    fields are still allowed), PERIOD_CLOSED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value."""
     edit_order(conn, order_id, **body.model_dump(exclude_unset=True))
     return OrderDetailOut.model_validate(get_order(conn, order_id))
 

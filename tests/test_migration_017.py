@@ -104,7 +104,7 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
 
     conn = get_connection(db_at_016)
     try:
-        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "018_awaiting_materials.sql"
+        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "019_partner_money.sql"
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert stale_audit_tables(conn) == []

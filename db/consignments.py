@@ -1188,7 +1188,7 @@ def record_consignment_sale(
     (an INV number, the consignee's name as customer) whose items carry the hand-over lines' frozen price and cost. Revenue and
     COGS reach the P&L on the sale day; no stock moves; the consignee owes the total. Refused: a line that is not the
     consignee's own active hand-over line, more than is out, a day before the hand-over or in the future, a closed day
-    (PERIOD_ALREADY_DISTRIBUTED). Returns the order id."""
+    (PERIOD_CLOSED). Returns the order id."""
     note_text = _note(notes)
     with transaction(conn):
         ctx = _validate_sale(conn, consignee_id, lines, sale_date, None)

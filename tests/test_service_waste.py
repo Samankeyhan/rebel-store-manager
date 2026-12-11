@@ -5,13 +5,13 @@ from datetime import date
 import pytest
 
 import db.timeutil
+from db.expenses import add_expense, add_expense_category
 from db.adjustments import get_stock_movement, list_stock_adjustments, record_service_waste, record_stock_adjustment
 from db.audit import list_audit_log
 from db.constants import MAX_MONEY, MAX_QUANTITY
-from db.distributions import record_profit_distribution
+from db.closings import close_period
 from db.errors import ErrorCode, NotFoundError, ValidationError
 from db.materials import add_material, deactivate_material, get_material, update_material
-from db.partners import add_partner
 from db.reports import get_profit_and_loss, get_waste_report
 
 TODAY = date(2026, 10, 20)
@@ -150,10 +150,8 @@ def test_a_bad_date_is_a_validation_error(test_db, printing):
 
 
 def test_a_closed_day_does_not_refuse_a_new_record(test_db, printing):
-    add_partner(test_db, "Fictional Partner", 100.0)
-    record_profit_distribution(
-        test_db, "2026-01-01", "2026-01-31", 1000, distribution_date="2026-02-01", allow_exceeding=True
-    )
+    add_expense(test_db, add_expense_category(test_db, "Fictional"), 1000, expense_date="2026-01-05")
+    close_period(test_db, "2026-01-31")
     record_service_waste(test_db, printing, 1, movement_date="2026-01-15")
     assert _movements(test_db) == 1
 

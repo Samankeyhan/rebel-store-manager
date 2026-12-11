@@ -96,16 +96,40 @@ class RulePendingDetails(_Details):
     pending_count: int
 
 
-class DistributionOverlapDetails(_Details):
-    distribution_id: int
-    period_start: str
-    period_end: str
-
-
-class PeriodDistributedDetails(_Details):
-    distribution_id: int
+class PeriodClosedDetails(_Details):
+    closing_id: int
     period_end: str
     date: str
+
+
+class ShareSumDetails(_Details):
+    total_basis_points: int
+
+
+class ShareSetRefDetails(_Details):
+    set_id: int
+
+
+class PartnerRefDetails(_Details):
+    partner_id: int
+
+
+class PartnerMovementDetails(_Details):
+    movement_id: int
+    distribution_id: int
+
+
+class ClosingEndDetails(_Details):
+    period_end: str
+
+
+class ClosingNotLatestDetails(_Details):
+    closing_id: int
+    latest_id: int
+
+
+class ClosingRefDetails(_Details):
+    closing_id: int
 
 
 class CategoryInUseDetails(_Details):
@@ -474,8 +498,6 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     **{code: NoDetails for code in (
         C.APP_ERROR, C.NOT_FOUND, C.CONFLICT,
         C.SETTLEMENT_RACED, C.SETTLEMENT_CONFLICT, C.SETTLEMENT_WHOLE_MONTHS_ONLY, C.SETTLEMENT_NOT_MONTHLY,
-        C.DISTRIBUTION_NO_ACTIVE_PARTNERS, C.DISTRIBUTION_PERCENT_SUM, C.DISTRIBUTION_EXCEEDS_UNDISTRIBUTED,
-        C.DISTRIBUTION_PERIOD_ORDER,
         C.CATEGORY_HAS_SUBCATEGORIES, C.CATEGORY_PARENT_INACTIVE,
         C.PAID_DATE_NOT_ALLOWED, C.VOID_REASON_REQUIRED, C.PAYMENT_METHOD_REQUIRED,
     )},
@@ -496,8 +518,15 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.PAYMENT_METHOD_INACTIVE: PaymentMethodRefDetails,
     C.PAYMENT_METHOD_NOT_FOUND: PaymentMethodRefDetails,
     C.PAYMENT_METHOD_RULE_PENDING: RulePendingDetails,
-    C.DISTRIBUTION_PERIOD_OVERLAP: DistributionOverlapDetails,
-    C.PERIOD_ALREADY_DISTRIBUTED: PeriodDistributedDetails,
+    C.PERIOD_CLOSED: PeriodClosedDetails,
+    C.SHARE_SUM: ShareSumDetails,
+    C.SHARE_MONTH_PAST: JalaliMonthDetails,
+    C.SHARE_SET_NOT_DELETABLE: ShareSetRefDetails,
+    C.PARTNER_HAS_SHARE: PartnerRefDetails,
+    C.PARTNER_MOVEMENT_FROM_PAYOUT: PartnerMovementDetails,
+    C.CLOSING_NOT_AFTER_LAST: ClosingEndDetails,
+    C.CLOSING_NOT_LATEST: ClosingNotLatestDetails,
+    C.CLOSING_ALREADY_REOPENED: ClosingRefDetails,
     C.CATEGORY_IN_USE: CategoryInUseDetails,
     C.PRODUCT_NO_RECIPE: ProductRefDetails,
     C.PRODUCT_NO_UNIT_COST: ProductRefDetails,

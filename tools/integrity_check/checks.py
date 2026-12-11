@@ -10,7 +10,7 @@ import re
 import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 from typing import Callable
 
@@ -20,6 +20,8 @@ from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_
 from db.distributions import compute_share_amounts, get_distributable_by_month, get_profit_distribution
 from db.name_keys import find_name_collisions
 from db.order_lots import LOT_REASONS, replay
+from db.partner_balances import get_partner_balances
+from db.partner_shares import load_share_sets, set_in_force
 from db.orders import REVENUE_ELIGIBLE_STATUSES, get_order, list_orders
 from db.payment_methods import compute_expected_settlement_date, compute_fee, get_payment_method
 from db.purchases import list_purchases
@@ -496,7 +498,103 @@ def check_distributions(conn: sqlite3.Connection, schema: int) -> CheckResult:
                 result.fails.append(_money_row("distribution_shares", share["id"], "amount", share["amount"],
                                                by_partner[share["partner_id"]],
                                                f"distribution {row['id']}, partner {share['partner_id']}"))
+    if schema >= 19:
+        _converted_payouts(conn, result)
     result.summary = f"{len(rows)} distributions checked"
+    return result
+
+
+def _converted_payouts(conn: sqlite3.Connection, result: CheckResult) -> None:
+    """Migration 019: each share (above 0) is exactly one withdrawal, each distribution exactly one closing."""
+    for share in conn.execute(
+        "SELECT s.id, s.partner_id, s.amount, d.distribution_date FROM distribution_shares AS s "
+        "JOIN profit_distributions AS d ON d.id = s.distribution_id WHERE s.amount > 0 ORDER BY s.id"
+    ).fetchall():
+        made = conn.execute(
+            "SELECT partner_id, kind, amount, movement_date FROM partner_movements WHERE distribution_share_id = ?",
+            (share["id"],),
+        ).fetchall()
+        expected = (share["partner_id"], "WITHDRAWAL", share["amount"], share["distribution_date"])
+        if [tuple(row) for row in made] != [expected]:
+            result.fails.append(Row("distribution_shares", share["id"], "withdrawal", [tuple(r) for r in made], expected,
+                                    "converted into one withdrawal by migration 019"))
+    for row in conn.execute("SELECT id, period_start, period_end, total_profit_available FROM profit_distributions").fetchall():
+        made = conn.execute(
+            "SELECT period_start, period_end, net_profit_at_closing FROM period_closings WHERE distribution_id = ?",
+            (row["id"],),
+        ).fetchall()
+        expected = (row["period_start"], row["period_end"], row["total_profit_available"])
+        if [tuple(r) for r in made] != [expected]:
+            result.fails.append(Row("profit_distributions", row["id"], "closing", [tuple(r) for r in made], expected,
+                                    "converted into one closing by migration 019"))
+
+
+# ------------------------------------------------------------------ p. partner money
+
+
+def check_partner_money(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 11: share sets are whole, each month's earnings add up to its distributable profit, each partner's shown balance
+    is earned − withdrawals + deposits from the stored rows, the balances add up to what is available, and closings do not
+    overlap."""
+    result = CheckResult("p", "Partner money")
+    sets = load_share_sets(conn)
+    for share_set in sets:
+        if jalali.to_jalali(share_set["effective_from"])[2] != 1:
+            result.fails.append(Row("partner_share_sets", share_set["id"], "effective_from",
+                                    share_set["effective_from"].isoformat(), "the first day of a Jalali month"))
+        total = sum(line["basis_points"] for line in share_set["lines"])
+        if total != 10000:
+            result.fails.append(Row("partner_share_sets", share_set["id"], "basis_points", total, 10000))
+
+    table = get_distributable_by_month(conn)
+    earned: dict = defaultdict(int)
+    for month in table["months"]:
+        share_set = set_in_force(sets, date.fromisoformat(month["start_date"]))
+        if share_set is None:
+            continue
+        shares = compute_share_amounts(
+            [{"id": x["partner_id"], "current_percentage": x["basis_points"] / 100} for x in share_set["lines"]],
+            month["distributable_profit"],
+        )
+        total = sum(share["amount"] for share in shares)
+        if total != month["distributable_profit"]:
+            result.fails.append(_money_row("partner_money", month["start_date"], "earned", total,
+                                           month["distributable_profit"], "the month's shares do not add up to its profit"))
+        for share in shares:
+            earned[share["partner_id"]] += share["amount"]
+
+    taken = {row["partner_id"]: row["net"] for row in conn.execute(
+        "SELECT partner_id, SUM(CASE WHEN kind = 'WITHDRAWAL' THEN amount ELSE -amount END) AS net "
+        "FROM partner_movements GROUP BY partner_id")}
+    balances = get_partner_balances(conn)
+    for partner in balances["partners"]:
+        expected = earned.get(partner["partner_id"], 0) - taken.get(partner["partner_id"], 0)
+        if partner["balance"] != expected:
+            result.fails.append(_money_row("partners", partner["partner_id"], "balance", partner["balance"], expected,
+                                           "earned − withdrawals + deposits"))
+    if sets:
+        total = sum(partner["balance"] for partner in balances["partners"])
+        if total != table["total"]["available"]:
+            result.fails.append(_money_row("partner_money", "all time", "balances", total, table["total"]["available"],
+                                           "the balances do not add up to what is available to distribute"))
+    elif balances["partners"]:
+        result.infos.append("there is no share set yet: no partner has earned anything")
+
+    previous = None
+    for row in conn.execute(
+        "SELECT id, period_start, period_end, distribution_id FROM period_closings WHERE reopened_at IS NULL "
+        "ORDER BY period_end, id"
+    ).fetchall():
+        period = f"{row['period_start']}..{row['period_end']}"
+        if previous is not None:
+            if row["period_start"] <= previous["period_end"]:
+                result.fails.append(Row("period_closings", row["id"], "period", period, f"after closing {previous['id']}"))
+            elif row["distribution_id"] is None:
+                next_day = (date.fromisoformat(previous["period_end"]) + timedelta(days=1)).isoformat()
+                if row["period_start"] != next_day:
+                    result.fails.append(Row("period_closings", row["id"], "period_start", row["period_start"], next_day))
+        previous = row
+    result.summary = f"{len(sets)} share sets, {len(balances['partners'])} partners checked"
     return result
 
 
@@ -1141,6 +1239,7 @@ CHECKS = [
     Check("l", "Order lots and edits", 14, check_order_lots, "frozen costs on order movements and VOIDED exist from migration 014"),    Check("m", "Consignments", 17, check_consignments, "consignments exist from migration 017"),
     Check("n", "Orders waiting for materials", 18, check_awaiting_orders, "ordered_at exists from migration 018"),
     Check("o", "Distributable profit (cash basis)", 18, check_cash_profit, "booked and waiting orders exist from migration 018"),
+    Check("p", "Partner money", 19, check_partner_money, "withdrawals, share sets and closings exist from migration 019"),
 ]
 
 

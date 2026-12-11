@@ -42,9 +42,7 @@ def batch(client):
 
 
 def _close_january(client):
-    assert client.post("/partners", json={"name": "Solo", "current_percentage": 100}).status_code == 201
-    body = {"period_start": "2026-01-01", "period_end": "2026-01-31", "total_amount_distributed": 0, "allow_exceeding": True}
-    assert client.post("/distributions", json=body).status_code == 201
+    assert client.post("/closings", json={"period_end": "2026-01-31"}).status_code == 201
 
 
 # ------------------------------------------------------------------ expenses
@@ -93,7 +91,7 @@ def test_patch_and_delete_expense_on_a_closed_day_are_409(client, expense):
     for response in (client.patch(url, json={"amount": 1}), client.delete(url)):
         assert response.status_code == 409
         error = _error(response)
-        assert error["code"] == "PERIOD_ALREADY_DISTRIBUTED"
+        assert error["code"] == "PERIOD_CLOSED"
         assert error["details"]["period_end"] == "2026-01-31" and error["details"]["date"] == "2026-01-10"
     assert client.patch(url, json={"description": "still fine"}).status_code == 200
 
@@ -131,7 +129,7 @@ def test_patch_and_delete_postage_batch_on_a_closed_day_are_409(client, batch):
     url = f"/postage/batches/{batch['id']}"
     for response in (client.patch(url, json={"total_paid": 1}), client.delete(url)):
         assert response.status_code == 409
-        assert _error(response)["code"] == "PERIOD_ALREADY_DISTRIBUTED"
+        assert _error(response)["code"] == "PERIOD_CLOSED"
     assert client.patch(url, json={"order_count": 9, "notes": "ok"}).status_code == 200
 
 

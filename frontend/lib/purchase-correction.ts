@@ -82,7 +82,7 @@ export function cancelRefusal(e: CodedError): CancelRefusal | null {
       paymentIds: Array.isArray(ids) ? ids.filter((i): i is number => typeof i === "number") : [],
     }
   }
-  if (hasCode(e, "PERIOD_ALREADY_DISTRIBUTED")) {
+  if (hasCode(e, "PERIOD_CLOSED")) {
     const periodEnd = detailStr(e, "period_end")
     if (periodEnd == null) return null
     return { kind: "closed", periodEnd, date: detailStr(e, "date") ?? periodEnd }

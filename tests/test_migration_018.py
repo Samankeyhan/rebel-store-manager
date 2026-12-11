@@ -63,7 +63,7 @@ def test_the_upgrade_keeps_every_order_leaves_ordered_at_null_and_logs_nothing(d
         assert list(after[0])[-1] == "ordered_at"  # the new column comes last
         assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == audit_before
         assert conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'orders'").fetchone()[0] == seq_before
-        assert conn.execute("SELECT filename FROM schema_migrations ORDER BY id DESC LIMIT 1").fetchone()[0].startswith("018_")
+        assert conn.execute("SELECT filename FROM schema_migrations ORDER BY id DESC LIMIT 1").fetchone()[0].startswith("019_")
         assert stale_audit_tables(conn) == []
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:

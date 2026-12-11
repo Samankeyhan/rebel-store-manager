@@ -84,7 +84,7 @@ test("classifyConsignmentError reads the code and details, never the message", (
   assert.deepEqual(classifyConsignmentError(e("CONSIGNEE_PAYMENT_BEFORE_SALE", { sale_date: "2026-11-05" }, 422)), {
     kind: "payment_before_sale", saleDate: "2026-11-05",
   })
-  assert.deepEqual(classifyConsignmentError(e("PERIOD_ALREADY_DISTRIBUTED", { date: "2026-11-10" })), { kind: "period_distributed", date: "2026-11-10" })
+  assert.deepEqual(classifyConsignmentError(e("PERIOD_CLOSED", { date: "2026-11-10" })), { kind: "period_closed", date: "2026-11-10" })
   assert.deepEqual(classifyConsignmentError(e("INSUFFICIENT_STOCK", { item_name: "Paper" })), { kind: "insufficient_stock", itemName: "Paper" })
   assert.deepEqual(classifyConsignmentError(e("CONSIGNMENT_ORDER_LOCKED", { order_id: 1, action: "edit" })), { kind: "order_locked" })
   assert.deepEqual(classifyConsignmentError(e("DATE_IN_FUTURE", { today: "x" }, 422)), { kind: "date_in_future" })

@@ -12,6 +12,8 @@ supplier's outstanding is 0) and exactly one payment per purchase with a total. 
 purchase line is its own one-line invoice, every allocation keeps its payment, amount and the line it paid, and the
 payables per supplier and the all-time purchases summary are the same; INFO lines count the invoices created and the
 purchases a later cancel cannot use (no movement link, no cost snapshot).
+Partner money (migration 019): what each partner has taken, net, is the same before and after (the old payout shares
+become withdrawals).
 Before 016 the payables and the summary are read here from the tables as they were (the code in `db/` reads invoices)."""
 
 from db.materials import list_materials
@@ -151,6 +153,19 @@ def _payables(conn, tables) -> dict | None:
     }
 
 
+def _partner_taken(conn, tables) -> dict | None:
+    """Net money each partner has taken: from the withdrawals (migration 019), before that from the old payout shares.
+    Migration 019 turns shares into withdrawals, so the two readings must be equal."""
+    if "partner_movements" in tables:
+        query = ("SELECT partner_id, SUM(CASE WHEN kind = 'WITHDRAWAL' THEN amount ELSE -amount END) AS net "
+                 "FROM partner_movements GROUP BY partner_id HAVING net != 0")
+    elif "distribution_shares" in tables:
+        query = "SELECT partner_id, SUM(amount) AS net FROM distribution_shares GROUP BY partner_id HAVING net != 0"
+    else:
+        return None
+    return {str(row["partner_id"]): row["net"] for row in conn.execute(query)}
+
+
 def collect(path) -> dict:
     conn = open_readonly(path)
     try:
@@ -192,6 +207,7 @@ def collect(path) -> dict:
                 "difference": sum(s["difference"] for s in settlements),
             },
             "payables": _payables(conn, tables),
+            "partner_taken": _partner_taken(conn, tables),
         }
     finally:
         conn.close()
@@ -273,6 +289,8 @@ def compare(before: dict, after: dict, new_files: list[str]) -> tuple[list[str],
                 for column in sorted(set(rows_before[item_id]) - set(rows_after[item_id])):
                     failures.append(f"purchases.{item_id}.{column}: the column is gone")
         _differences(kind, rows_before, rows_after, failures)
+    if before.get("partner_taken") is not None and before["partner_taken"] != after.get("partner_taken"):
+        failures.append(f"money taken per partner: {before['partner_taken']} -> {after.get('partner_taken')}")
     _payables_checks(before, after, failures, info)
     _invoice_checks(before, after, failures, info)
     return failures, info

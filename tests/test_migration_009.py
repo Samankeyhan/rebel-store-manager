@@ -45,6 +45,9 @@ MONEY_SINCE_RIAL = {
     "consignment_lines": ("list_unit_price", "unit_price", "unit_cost"),  # 017
     "consignee_payments": ("amount",),  # 017
     "consignee_payment_allocations": ("amount",),  # 017
+    "partner_movements": ("amount",),  # 019
+    "period_closings": ("net_profit_at_closing", "distributable_at_closing"),  # 019
+    "bank_balances": ("amount", "materials_value_at_cost", "products_value_at_cost"),  # 019
 }
 
 OLD_STAMP = "2025-01-02 03:04:05"
@@ -320,6 +323,8 @@ def test_every_numeric_column_is_classified(tmp_path):
         # 017 (consignment): links, a count of made units and discounts in basis points
         "consignee_id", "consignment_id", "consignment_line_id", "reference_consignment_id", "made_quantity",
         "discount_bps", "default_discount_bps", "from_order_id",
+        # 019 (partner money): links and shares in basis points
+        "set_id", "basis_points", "distribution_share_id",
     }
     db_path = tmp_path / "shop.db"
     init_db(str(db_path))

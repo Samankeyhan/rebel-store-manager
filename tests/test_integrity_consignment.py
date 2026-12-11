@@ -51,7 +51,7 @@ def test_a_shop_with_hand_overs_returns_and_a_cancel_passes_every_check(shop, te
     assert results["m"].status == "PASS", [r.render() for r in results["m"].fails]
     assert results["m"].summary == "2 hand-overs, 2 lines, 1 returns, 4 movements, 0 sales, 0 payments"
     assert {key: r.status for key, r in results.items() if key != "d3"} == {
-        key: "PASS" for key in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}
+        key: "PASS" for key in ("a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p")}
 
 
 def test_an_empty_shop_passes_check_m(test_db):
@@ -214,7 +214,7 @@ def test_a_shop_with_a_sale_and_a_payment_passes_every_check(sold, test_db):
     assert results["m"].status == "PASS", [r.render() for r in results["m"].fails]
     assert results["m"].summary.endswith("1 sales, 1 payments")
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p")}
 
 
 def test_a_sale_item_that_differs_from_its_line_is_named(sold, test_db):

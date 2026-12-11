@@ -296,8 +296,8 @@ export function errorText(c: ConsignmentErrorKind): string {
       return "این فروش، فروش بازِ همین امانت‌دار نیست."
     case "payment_before_sale":
       return c.saleDate ? `روز پرداخت پیش از روز فروش (${toPersianDigits(c.saleDate.replace(/-/g, "/"))}) است.` : "روز پرداخت پیش از روز فروش است."
-    case "period_distributed":
-      return "این روز با پرداخت سود بین شرکا بسته شده است؛ فروش یا برگرداندن فروش در آن ممکن نیست."
+    case "period_closed":
+      return "این روز در دورهٔ بسته‌شده است؛ فروش یا برگرداندن فروش در آن ممکن نیست."
     case "date_in_future":
       return "روز نمی‌تواند در آینده باشد."
     case "amount_too_large":

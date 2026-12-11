@@ -4,8 +4,8 @@ purchase figures."""
 
 import pytest
 
+from db.closings import close_period
 from db.adjustments import record_service_waste, record_stock_adjustment
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.materials import add_material, get_material, set_material_cost
 from db.order_voids import void_order
@@ -185,8 +185,8 @@ def test_a_closed_day(shop):
     conn, ids = shop
     purchase = buy(conn, ids, [line(ids["paper"])], purchase_date="2026-10-05")
     add_partner(conn, "Solo", 100.0)
-    record_profit_distribution(conn, "2026-10-01", "2026-10-05", 0, allow_exceeding=True)
-    _refused(conn, purchase, ErrorCode.PERIOD_ALREADY_DISTRIBUTED)
+    close_period(conn, "2026-10-05")
+    _refused(conn, purchase, ErrorCode.PERIOD_CLOSED)
 
 
 def test_stock_used(shop):
@@ -286,10 +286,10 @@ def test_the_preview_lists_every_blocker_in_order_and_what_would_change(shop):
     record_stock_adjustment(conn, "MATERIAL", ids["paper"], -2, "WASTE")
     buy(conn, ids, [line(ids["paper"], 1, 100)])
     add_partner(conn, "Solo", 100.0)
-    record_profit_distribution(conn, "2026-10-01", "2026-10-05", 0, allow_exceeding=True)
+    close_period(conn, "2026-10-05")
     preview = plan_cancel_purchase(conn, purchase)
     assert [b["code"] for b in preview["blockers"]] == [
-        "PURCHASE_HAS_PAYMENTS", "PERIOD_ALREADY_DISTRIBUTED", "PURCHASE_STOCK_USED", "PURCHASE_COST_CHANGED_SINCE",
+        "PURCHASE_HAS_PAYMENTS", "PERIOD_CLOSED", "PURCHASE_STOCK_USED", "PURCHASE_COST_CHANGED_SINCE",
     ]
     paper, printing = preview["lines"]
     assert (paper["item_type"], paper["quantity"], paper["stock_before"], paper["cost_after"]) == ("STOCK", 10, 9, 0)  # 10 bought, 2 wasted, 1 bought later

@@ -315,7 +315,7 @@ def _book(conn: sqlite3.Connection, order: sqlite3.Row, moment: str) -> None:
 def fulfil_orders(conn: sqlite3.Connection, order_ids: list[int], fulfil_date: str | None = None) -> list[dict]:
     """«ساخت و ارسال»: take the stock of every listed waiting order exactly as a normal sale does, today's costs, and book
     each at the fulfilment moment (`fulfil_date`: None = now, a past day = 23:59:59 local of it; never in the future,
-    never before the day the order was made, never on a closed profit-payout day). All or nothing, one audit operation;
+    never before the day the order was made, never on a closed day). All or nothing, one audit operation;
     the orders are taken oldest first, and the refusal for a short stock (FULFIL_STOCK_SHORT) lists every order still
     short. Returns [{id, invoice_number, status, order_date, ordered_at}] in the oldest-first order."""
     with transaction(conn):

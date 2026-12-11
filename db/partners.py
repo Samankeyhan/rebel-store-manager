@@ -1,10 +1,11 @@
-"""Partners (owners/investors): name, ownership percentage (active partners must sum to ~100%), soft-deactivate."""
+"""Partners (owners/investors): name and contact, soft-deactivate (never deleted). Shares live in `db/partner_shares.py`;
+`current_percentage` is a legacy column that nothing computes from."""
 
 import sqlite3
 
 from db.audit import audited
 from db.connection import transaction
-from db.errors import NotFoundError, ValidationError
+from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.name_keys import duplicate_guard
 from db.names import name_key, stored_form
 
@@ -52,29 +53,20 @@ def add_partner(
 
 
 @audited()
-def update_partner_percentage(
-    conn: sqlite3.Connection, partner_id: int, new_percentage: float
-) -> None:
-    _validate_percentage(new_percentage, "new_percentage")
-
-    partner = get_partner(conn, partner_id)
-    if partner is None:
-        raise NotFoundError(f"Partner with id {partner_id} does not exist")
-    if not partner["is_active"]:
-        raise ValidationError(f"Partner with id {partner_id} is not active")
-
-    with transaction(conn):
-        conn.execute(
-            "UPDATE partners SET current_percentage = ? WHERE id = ?",
-            (new_percentage, partner_id),
-        )
-
-
-@audited()
 def deactivate_partner(conn: sqlite3.Connection, partner_id: int) -> None:
+    """Mark a partner inactive (a partner is never deleted). Refused while the share set in force this month, or a later
+    one, still gives them a share (accounting-rules section 11): change the shares first."""
+    from db.partner_shares import has_current_or_later_share  # imports this module
+
     partner = get_partner(conn, partner_id)
     if partner is None:
         raise NotFoundError(f"Partner with id {partner_id} does not exist")
+    if has_current_or_later_share(conn, partner_id):
+        raise ConflictError(
+            f"Partner with id {partner_id} still has a share this month or later",
+            code=ErrorCode.PARTNER_HAS_SHARE,
+            details={"partner_id": partner_id},
+        )
 
     with transaction(conn):
         conn.execute("UPDATE partners SET is_active = 0 WHERE id = ?", (partner_id,))

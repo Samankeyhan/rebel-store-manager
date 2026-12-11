@@ -2,7 +2,7 @@
 order"). Used ONLY by `python -m tools.convert_to_consignment`; no API route or screen calls it.
 
 The owner once recorded a consignment as an ordinary order (INV-000144: OTHER channel, PENDING, full retail price). Voiding
-it would put its stock back (and be refused: its day is closed by a profit payout, and stocktakes counted its items since).
+it would put its stock back (and be refused: its day is closed, and stocktakes counted its items since).
 The goods are in fact still out, so the conversion changes the BOOKS and leaves the SHELF alone:
 - a new hand-over (number CON-…, `from_order_id` = the order) dated with the order, for the consignee given, one line per
   product: the retail price is the order line's list unit price, the price is the default for the discount (the consignee's
@@ -12,8 +12,8 @@ The goods are in fact still out, so the conversion changes the BOOKS and leaves 
   `reference_consignment_id` set): not one stock level, unit cost or movement quantity changes;
 - the order becomes VOIDED with a reason naming the hand-over, so its revenue and COGS leave every report.
 All in ONE audit operation (`convert_order_to_consignment`, one op_id). The closed-day rule (section 11) is NOT applied: the
-order's day is closed and its profit leaves a paid-out period, which is the point; `plan_conversion` reports it
-(`closed_day`) and the tool prints it. Nothing else of the closed period changes (the distribution's snapshot stays).
+order's day is closed and its profit leaves a closed period, which is the point; `plan_conversion` reports it
+(`closed_day`) and the tool prints it. Nothing else of the closed period changes (the closing's snapshot stays).
 Refused (nothing written): no such order; already converted; a consignment sale; not PENDING; in a settlement or paid; no
 items; a movement other than SALE of a product / PRODUCTION_CONSUMPTION of a material, or a positive one (an edited order);
 SALE units above the line quantity; a finished line whose SALE movement cost differs from the line's cost (or has none); a
@@ -30,7 +30,7 @@ from db.consignments import default_unit_price
 from db.costing import check_money, exact_quantity
 from db.errors import ConflictError, ErrorCode
 from db.orders import CONSIGNMENT_CHANNEL, get_order
-from db.period_lock import latest_distribution
+from db.period_lock import latest_closing
 from db.timeutil import local_day, now_utc
 
 CONVERTIBLE_STATUS = "PENDING"
@@ -44,7 +44,7 @@ def _refuse(message: str, reason: str, **details) -> ConflictError:
 
 def plan_conversion(conn: sqlite3.Connection, invoice_number: str, consignee_id: int, discount_bps: int | None = None) -> dict:
     """Read-only: what converting the order would create, or the first rule that refuses it (module docstring). The result:
-    order and consignee facts, the hand-over lines, the totals, the movements to re-point and `closed_day` (the profit payout
+    order and consignee facts, the hand-over lines, the totals, the movements to re-point and `closed_day` (the closing
     that closes the order's day, or None)."""
     order = conn.execute("SELECT * FROM orders WHERE invoice_number = ?", (invoice_number,)).fetchone()
     if order is None:
@@ -137,10 +137,10 @@ def plan_conversion(conn: sqlite3.Connection, invoice_number: str, consignee_id:
                       invoice_number=invoice_number, problems=problems)
 
     day = local_day(order["order_date"], conn)
-    latest = latest_distribution(conn)
+    latest = latest_closing(conn)
     closed = None
     if latest is not None and day.isoformat() <= latest["period_end"]:
-        closed = {"distribution_id": latest["id"], "period_end": latest["period_end"], "day": day.isoformat()}
+        closed = {"closing_id": latest["id"], "period_end": latest["period_end"], "day": day.isoformat()}
     detail = get_order(conn, order["id"])
     return {
         "order_id": order["id"], "invoice_number": invoice_number, "order_date": order["order_date"], "order_day": day.isoformat(),

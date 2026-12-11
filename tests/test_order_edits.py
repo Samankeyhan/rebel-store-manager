@@ -9,8 +9,8 @@ import db.orders
 import db.settlements
 import db.timeutil
 from db import jalali
+from db.closings import close_period
 from db.audit import list_audit_log
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.order_edits import edit_order, plan_order_edit
 from db.order_voids import void_order
@@ -69,7 +69,7 @@ def _refused(conn, order_id, code, **changes):
 
 def _close(conn, period_end):
     add_partner(conn, "Solo", 100.0)
-    return record_profit_distribution(conn, "2026-10-01", period_end, 0, allow_exceeding=True)
+    return close_period(conn, period_end)
 
 
 def _audit_count(conn):
@@ -424,14 +424,14 @@ def test_draft_and_returned_orders_refuse_money_and_dates_but_take_text(test_db,
 def test_a_closed_old_or_new_day_is_refused(test_db, shop, old_day, new_day):
     order_id = _sell(test_db, shop, order_date=old_day)
     distribution = _close(test_db, "2026-10-15")
-    details = _refused(test_db, order_id, ErrorCode.PERIOD_ALREADY_DISTRIBUTED, order_date=new_day)
-    assert details == {"distribution_id": distribution, "period_end": "2026-10-15", "date": "2026-10-05"}
+    details = _refused(test_db, order_id, ErrorCode.PERIOD_CLOSED, order_date=new_day)
+    assert details == {"closing_id": distribution, "period_end": "2026-10-15", "date": "2026-10-05"}
 
 
 def test_a_closed_day_refuses_postage_but_takes_text(test_db, shop):
     order_id = _sell(test_db, shop, order_date="2026-10-05")
     _close(test_db, "2026-10-15")
-    _refused(test_db, order_id, ErrorCode.PERIOD_ALREADY_DISTRIBUTED, postage_cost=1)
+    _refused(test_db, order_id, ErrorCode.PERIOD_CLOSED, postage_cost=1)
     edit_order(test_db, order_id, customer_name="Fine", notes="ok")
     assert _row(test_db, order_id)["customer_name"] == "Fine"
 
@@ -496,7 +496,7 @@ def test_the_preview_lists_every_blocker(test_db, shop):
     order_id = _settled(test_db, shop)
     _close(test_db, "2026-11-05")
     preview = plan_order_edit(test_db, order_id, {"shipping_charge": 5})
-    assert [b["code"] for b in preview["blockers"]] == ["ORDER_ALREADY_SETTLED", "PERIOD_ALREADY_DISTRIBUTED"]
+    assert [b["code"] for b in preview["blockers"]] == ["ORDER_ALREADY_SETTLED", "PERIOD_CLOSED"]
 
 
 def test_the_preview_raises_input_errors(test_db, shop):

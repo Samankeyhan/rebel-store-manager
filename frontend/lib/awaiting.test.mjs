@@ -115,7 +115,7 @@ test("fulfilRefusal reads the code and details, never the message", () => {
     fulfilRefusal({ status: 422, code: "FULFIL_DATE_BEFORE_ORDER", details: { order_id: 2, order_day: "2026-11-20" } }),
     { kind: "beforeOrder", orderId: 2, orderDay: "2026-11-20" }
   )
-  assert.deepEqual(fulfilRefusal({ status: 409, code: "PERIOD_ALREADY_DISTRIBUTED", details: { period_end: "2026-11-30" } }), { kind: "closed", periodEnd: "2026-11-30" })
+  assert.deepEqual(fulfilRefusal({ status: 409, code: "PERIOD_CLOSED", details: { period_end: "2026-11-30" } }), { kind: "closed", periodEnd: "2026-11-30" })
   assert.deepEqual(fulfilRefusal({ status: 422, code: "PRODUCT_NO_UNIT_COST", details: { product_name: "A" } }), { kind: "noCost", productName: "A" })
   assert.deepEqual(fulfilRefusal({ status: 422, code: "PRODUCT_NO_RECIPE", details: { product_name: "B" } }), { kind: "noRecipe", productName: "B" })
   assert.deepEqual(fulfilRefusal({ status: 500, code: null }), { kind: "other" })

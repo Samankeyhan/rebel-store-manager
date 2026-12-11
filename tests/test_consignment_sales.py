@@ -4,6 +4,7 @@ reconciles with every report."""
 
 import pytest
 
+from db.closings import close_period
 from db.adjustments import record_stock_adjustment
 from db.consignee_payments import delete_consignee_payment, record_consignee_payment
 from db.consignees import add_consignee
@@ -19,7 +20,6 @@ from db.consignments import (
     record_handover,
     update_handover,
 )
-from db.distributions import record_profit_distribution
 from db.errors import AppError, ConflictError, ErrorCode, ValidationError
 from db.order_edits import edit_order, plan_order_edit
 from db.order_voids import correct_order, plan_void, void_order
@@ -227,12 +227,12 @@ def test_a_sale_from_a_cancelled_hand_over_or_on_a_closed_day_is_refused(test_db
     cancel_handover(test_db, spare, "mistake")
     _refused(ConflictError, ErrorCode.CONSIGNMENT_LINE_MISMATCH, _sell, test_db, consignee, spare_line, 1)
     add_partner(test_db, "Solo", 100.0)
-    distribution = record_profit_distribution(test_db, "2026-11-01", "2026-11-10", 0, allow_exceeding=True)
+    distribution = close_period(test_db, "2026-11-10")
     before = _state(test_db)
-    details = _refused(ConflictError, ErrorCode.PERIOD_ALREADY_DISTRIBUTED, _sell, test_db, consignee, goods["line"], 1, day="2026-11-10")
-    assert details == {"distribution_id": distribution, "period_end": "2026-11-10", "date": "2026-11-10"}
+    details = _refused(ConflictError, ErrorCode.PERIOD_CLOSED, _sell, test_db, consignee, goods["line"], 1, day="2026-11-10")
+    assert details == {"closing_id": distribution, "period_end": "2026-11-10", "date": "2026-11-10"}
     assert [b["code"] for b in plan_consignment_sale(
-        test_db, consignee, [{"consignment_line_id": goods["line"], "quantity": 1}], "2026-11-10")["blockers"]] == ["PERIOD_ALREADY_DISTRIBUTED"]
+        test_db, consignee, [{"consignment_line_id": goods["line"], "quantity": 1}], "2026-11-10")["blockers"]] == ["PERIOD_CLOSED"]
     assert _state(test_db) == before
     assert get_order(test_db, _sell(test_db, consignee, goods["line"], 1, day="2026-11-11"))["order"]["status"] == "PENDING"
 
@@ -295,8 +295,8 @@ def test_a_sale_with_payments_cannot_be_voided_until_they_are_deleted(test_db, c
 def test_voiding_a_sale_on_a_closed_day_is_refused(test_db, consignee, goods):
     order_id = _sell(test_db, consignee, goods["line"], 4)
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-11-01", "2026-11-10", 0, allow_exceeding=True)
-    _refused(ConflictError, ErrorCode.PERIOD_ALREADY_DISTRIBUTED, void_order, test_db, order_id, "mistake")
+    close_period(test_db, "2026-11-10")
+    _refused(ConflictError, ErrorCode.PERIOD_CLOSED, void_order, test_db, order_id, "mistake")
     assert get_order(test_db, order_id)["order"]["status"] == "PENDING"
 
 
@@ -436,7 +436,7 @@ def test_every_report_agrees_with_consignment_sales_present(test_db, consignee, 
 
     results = run(test_db)
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}, [
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p")}, [
         r.render() for r in sum((x.fails for x in results.values()), [])]
 
 

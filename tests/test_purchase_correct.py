@@ -4,7 +4,7 @@ remainder, a new supplier takes the payments wholly on the invoice, and any refu
 
 import pytest
 
-from db.distributions import record_profit_distribution
+from db.closings import close_period
 from db.errors import ConflictError, ErrorCode, ValidationError
 from db.materials import add_material, get_material
 from db.partners import add_partner
@@ -144,13 +144,13 @@ def test_a_closed_old_or_new_day_is_refused(shop):
     closed = record_purchase(conn, [line(ids["paper"])], supplier_id=ids["acme"], purchase_date="2026-10-05", payment={"mode": "NONE"})
     open_ = record_purchase(conn, [line(ids["ink"])], supplier_id=ids["acme"], purchase_date=DAY, payment={"mode": "NONE"})
     add_partner(conn, "Solo", 100.0)
-    record_profit_distribution(conn, "2026-10-01", "2026-10-05", 0, allow_exceeding=True)
+    close_period(conn, "2026-10-05")
     with pytest.raises(ConflictError) as exc:
         correct_purchase(conn, closed, "x", [line(ids["paper"])], supplier_id=ids["acme"], purchase_date=DAY, payment={"mode": "NONE"})
-    assert exc.value.code == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert exc.value.code == ErrorCode.PERIOD_CLOSED
     with pytest.raises(ConflictError) as exc:
         correct_purchase(conn, open_, "x", [line(ids["ink"])], supplier_id=ids["acme"], purchase_date="2026-10-04", payment={"mode": "NONE"})
-    assert exc.value.code == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert exc.value.code == ErrorCode.PERIOD_CLOSED
     assert get_purchase(conn, open_)["status"] == "ACTIVE" and get_material(conn, ids["ink"])["current_stock"] == 10
 
 

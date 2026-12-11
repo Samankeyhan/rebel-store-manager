@@ -164,7 +164,7 @@ export function fulfilRefusal(e: CodedError): FulfilRefusal {
   if (hasCode(e, "FULFIL_DATE_BEFORE_ORDER")) {
     return { kind: "beforeOrder", orderId: detailNum(e, "order_id"), orderDay: detailStr(e, "order_day") }
   }
-  if (hasCode(e, "PERIOD_ALREADY_DISTRIBUTED")) return { kind: "closed", periodEnd: detailStr(e, "period_end") }
+  if (hasCode(e, "PERIOD_CLOSED")) return { kind: "closed", periodEnd: detailStr(e, "period_end") }
   if (hasCode(e, "PRODUCT_NO_UNIT_COST")) return { kind: "noCost", productName: detailStr(e, "product_name") }
   if (hasCode(e, "PRODUCT_NO_RECIPE")) return { kind: "noRecipe", productName: detailStr(e, "product_name") }
   return { kind: "other" }

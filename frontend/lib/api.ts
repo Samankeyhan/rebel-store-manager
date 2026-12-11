@@ -1080,63 +1080,88 @@ export function updateSettlement(settlementId: number, patch: SettlementUpdate):
   return apiFetch<Settlement>(`/settlements/${settlementId}`, { method: "PATCH", body: JSON.stringify(patch) })
 }
 
-// ------------------------------------------------------------ partners
+// ------------------------------------------------------------ partners (accounting-rules section 11)
 
 export type Partner = Schemas["PartnerOut"]
-export type PartnerCreate = Schemas["PartnerCreate"]
-export type PartnerTotal = Schemas["PartnerTotalOut"]
-export type Distribution = Schemas["DistributionDetailOut"]
-export type DistributionListItem = Schemas["DistributionListOut"]
-export type DistributionCreate = Schemas["DistributionCreate"]
-export type DistributionPreview = Schemas["DistributionPreviewOut"]
+export type PartnerBalances = Schemas["PartnerBalancesOut"]
+export type PartnerBalance = Schemas["PartnerBalanceOut"]
+export type PartnerDetail = Schemas["PartnerDetailOut"]
+export type PartnerMovement = Schemas["PartnerMovementOut"]
+export type PartnerMovementCreate = Schemas["PartnerMovementCreate"]
+export type PartnerMovementUpdate = Schemas["PartnerMovementUpdate"]
+export type PartnerMovementPreviewIn = Schemas["PartnerMovementPreviewIn"]
+export type PartnerMovementPreview = Schemas["PartnerMovementPreviewOut"]
+export type ShareSets = Schemas["ShareSetsOut"]
+export type ShareSet = Schemas["ShareSetOut"]
+export type ShareSetCreate = Schemas["ShareSetCreate"]
+export type Closing = Schemas["ClosingOut"]
+export type ClosingPreview = Schemas["ClosingPreviewOut"]
 
-/** Ordered by name; activeOnly=false includes deactivated partners. */
-export function listPartners(activeOnly = false): Promise<Partner[]> {
-  return apiFetch<Partner[]>(`/partners?active_only=${activeOnly}`)
+/** Every partner, active or not, with the totals; db/ computes every figure. */
+export function getPartnerBalances(): Promise<PartnerBalances> {
+  return apiFetch<PartnerBalances>("/partners/balances")
 }
 
-/** All-time totals received per partner, keyed by name (the backend has no partner_id here). */
-export function listPartnerTotals(): Promise<PartnerTotal[]> {
-  return apiFetch<PartnerTotal[]>("/partners/totals")
+export function getPartnerLedger(partnerId: number): Promise<PartnerDetail> {
+  return apiFetch<PartnerDetail>(`/partners/${partnerId}/ledger`)
 }
 
-export function createPartner(body: PartnerCreate): Promise<Partner> {
-  return apiFetch<Partner>("/partners", { method: "POST", body: JSON.stringify(body) })
-}
-
-/** Active partners only; 0 < percentage ≤ 100. Nothing checks the total here. */
-export function setPartnerPercentage(partnerId: number, percentage: number): Promise<Partner> {
-  return apiFetch<Partner>(`/partners/${partnerId}/percentage`, {
-    method: "PATCH",
-    body: JSON.stringify({ current_percentage: percentage }),
-  })
-}
-
+/** 409 PARTNER_HAS_SHARE while the partner is in the current or a later share set. */
 export function deactivatePartner(partnerId: number): Promise<Partner> {
   return apiFetch<Partner>(`/partners/${partnerId}/deactivate`, { method: "POST" })
 }
 
-/** Newest first (distribution_date DESC); no shares (getDistribution has them). */
-export function listDistributions(): Promise<DistributionListItem[]> {
-  return apiFetch<DistributionListItem[]>("/distributions")
+export function listShareSets(): Promise<ShareSets> {
+  return apiFetch<ShareSets>("/partner-shares")
 }
 
-export function getDistribution(distributionId: number): Promise<Distribution> {
-  return apiFetch<Distribution>(`/distributions/${distributionId}`)
+/** Sets (or replaces) the shares from a Jalali month on; new_partners are created in the same write. */
+export function saveShareSet(body: ShareSetCreate): Promise<ShareSets> {
+  return apiFetch<ShareSets>("/partner-shares", { method: "POST", body: JSON.stringify(body) })
 }
 
-/**
- * The shares POST /distributions would store for the same body (db/ computes
- * them); writes nothing. Over the undistributed profit is a flag here
- * (exceeds_undistributed), not an error. 409 / 422: lib/partners.ts.
- */
-export function previewDistribution(body: DistributionCreate): Promise<DistributionPreview> {
-  return apiFetch<DistributionPreview>("/distributions/preview", { method: "POST", body: JSON.stringify(body) })
+export function deleteShareSet(setId: number): Promise<ShareSets> {
+  return apiFetch<ShareSets>(`/partner-shares/${setId}`, { method: "DELETE" })
 }
 
-/** 422 field total_amount_distributed when over the undistributed profit, unless allow_exceeding. */
-export function createDistribution(body: DistributionCreate): Promise<Distribution> {
-  return apiFetch<Distribution>("/distributions", { method: "POST", body: JSON.stringify(body) })
+export function listPartnerMovements(): Promise<PartnerMovement[]> {
+  return apiFetch<PartnerMovement[]>("/partner-movements")
+}
+
+/** Writes nothing: the balance before and after, and whether it makes or deepens an advance. */
+export function previewPartnerMovement(body: PartnerMovementPreviewIn): Promise<PartnerMovementPreview> {
+  return apiFetch<PartnerMovementPreview>("/partner-movements/preview", { method: "POST", body: JSON.stringify(body) })
+}
+
+export function createPartnerMovement(body: PartnerMovementCreate): Promise<PartnerMovement> {
+  return apiFetch<PartnerMovement>("/partner-movements", { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Only the fields present change; note null clears it. */
+export function updatePartnerMovement(movementId: number, patch: PartnerMovementUpdate): Promise<PartnerMovement> {
+  return apiFetch<PartnerMovement>(`/partner-movements/${movementId}`, { method: "PATCH", body: JSON.stringify(patch) })
+}
+
+export function deletePartnerMovement(movementId: number): Promise<void> {
+  return apiFetch<void>(`/partner-movements/${movementId}`, { method: "DELETE" })
+}
+
+/** Newest first, each with the profit of its period now and the change since closing. */
+export function listClosings(): Promise<Closing[]> {
+  return apiFetch<Closing[]>("/closings")
+}
+
+export function previewClosing(periodEnd: string): Promise<ClosingPreview> {
+  return apiFetch<ClosingPreview>("/closings/preview", { method: "POST", body: JSON.stringify({ period_end: periodEnd }) })
+}
+
+export function closePeriod(periodEnd: string, note: string | null): Promise<Closing> {
+  return apiFetch<Closing>("/closings", { method: "POST", body: JSON.stringify({ period_end: periodEnd, note }) })
+}
+
+/** Only the latest active closing can be reopened. */
+export function reopenClosing(closingId: number, note: string | null): Promise<Closing> {
+  return apiFetch<Closing>(`/closings/${closingId}/reopen`, { method: "POST", body: JSON.stringify({ note }) })
 }
 
 // ------------------------------------------------------------ consignment («امانی», accounting-rules section 24)

@@ -10,8 +10,8 @@ import pytest
 import db.orders
 import db.settlements
 import db.timeutil
+from db.closings import close_period
 from db.audit import list_audit_log
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, InsufficientStockError, NotFoundError, ValidationError
 from db.materials import add_material, get_material
 from db.order_edits import edit_order, plan_order_edit
@@ -428,10 +428,10 @@ def test_a_settled_order_refuses_lines_and_kit_but_takes_postage(test_db, shop):
 def test_a_closed_day_refuses_a_kit_change(test_db, shop):
     order_id = _sell(test_db, shop, order_date="2026-10-05")
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-10-01", "2026-10-15", 0, allow_exceeding=True)
+    close_period(test_db, "2026-10-15")
     with pytest.raises(ConflictError) as exc_info:
         edit_order(test_db, order_id, packaging_kit_id=None)
-    assert exc_info.value.code == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert exc_info.value.code == ErrorCode.PERIOD_CLOSED
 
 
 @pytest.mark.parametrize("status", ["DRAFT", "CANCELLED"])

@@ -3,6 +3,7 @@ never reaches the P&L, what is refused, how a made-to-order product is taken, an
 
 import pytest
 
+from db.closings import close_period
 from db.adjustments import record_stock_adjustment
 from db.consignees import add_consignee, update_consignee
 from db.consignments import (
@@ -17,7 +18,6 @@ from db.consignments import (
     record_handover,
     update_handover,
 )
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, InsufficientStockError, NotFoundError, ValidationError
 from db.materials import add_material
 from db.partners import add_partner
@@ -231,7 +231,7 @@ def test_the_day_is_today_or_past_never_future(test_db, consignee):
 def test_a_closed_day_does_not_refuse_a_handover_it_has_no_pnl_effect(test_db, consignee):
     product = stocked_product(test_db, stock=10)
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-10-01", "2026-10-31", 0, allow_exceeding=True)
+    close_period(test_db, "2026-10-31")
     consignment_id = _handover(test_db, consignee, product, 1, handover_date="2026-10-10")
     assert get_handover(test_db, consignment_id)["handover_day"] == "2026-10-10"
 

@@ -3,6 +3,7 @@ given, never more than is owed, never P&L, and the summary that reads them per c
 
 import pytest
 
+from db.closings import close_period
 from db.adjustments import record_stock_adjustment
 from db.consignee_payments import (
     allocate_oldest_first,
@@ -21,7 +22,6 @@ from db.consignments import (
     record_consignment_sale,
     record_handover,
 )
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.order_voids import void_order
 from db.orders import get_order, record_order
@@ -180,7 +180,7 @@ def test_an_inactive_consignee_can_still_pay(test_db, shop):
 
 def test_a_closed_day_never_refuses_a_payment(test_db, shop):
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-11-01", "2026-11-10", 0, allow_exceeding=True)
+    close_period(test_db, "2026-11-10")
     payment_id = _pay(test_db, shop["consignee"], 8_400, day="2026-11-06")  # inside the closed period
     update_consignee_payment(test_db, payment_id, payment_date="2026-11-07", note="moved")
     delete_consignee_payment(test_db, payment_id)
@@ -278,4 +278,4 @@ def test_a_voided_sale_leaves_the_summary_and_the_integrity_check_passes_with_pa
     assert results["m"].status == "PASS", [r.render() for r in results["m"].fails]
     assert results["m"].summary.endswith("2 sales, 1 payments")
     assert {k: r.status for k, r in results.items() if k != "d3"} == {k: "PASS" for k in (
-        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o")}
+        "a", "b", "c", "d1", "d2", "d4", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p")}

@@ -28,7 +28,7 @@ Refused (conflicts, in this order; `plan_order_edit` lists them all as `blockers
   (DRAFT, CANCELLED, REFUNDED).
 - ORDER_NOT_PAID: paid_date on an order that is not PAID/COMPLETED.
 - ORDER_ALREADY_SETTLED: a money/date field of a settled order, except postage_cost (it is not in the settlement).
-- PERIOD_ALREADY_DISTRIBUTED: a money/date field when the order's old or new local day is closed (section 11).
+- PERIOD_CLOSED: a money/date field when the order's old or new local day is closed (section 11).
 - MONTH_ALREADY_SETTLED: a new paid day or method lands in a month its DAY_OF_NEXT_MONTH method already settled.
 - The refusals of a line (RECIPE_CHANGED_SINCE_SALE 409; PRODUCT_INACTIVE, PRODUCT_NO_UNIT_COST, PRODUCT_NO_RECIPE 422), one blocker each.
 - INSUFFICIENT_STOCK: lines and kit need more of a product or material than there is, counting what the same edit gives back (counted items do not move, so never).

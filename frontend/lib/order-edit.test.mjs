@@ -118,10 +118,10 @@ test("refusals are read from code and details", () => {
   assert.deepEqual(e("ORDER_EDIT_NOT_ALLOWED", { status: "DRAFT", fields: ["postage_cost"] }), { kind: "notAllowed", status: "DRAFT" })
   assert.deepEqual(e("ORDER_NOT_PAID"), { kind: "notPaid" })
   assert.deepEqual(e("ORDER_ALREADY_SETTLED", { settlement_id: 7 }), { kind: "settled", settlementId: 7 })
-  assert.deepEqual(e("PERIOD_ALREADY_DISTRIBUTED", { period_end: "2026-10-15", date: "2026-10-05" }), {
+  assert.deepEqual(e("PERIOD_CLOSED", { period_end: "2026-10-15", date: "2026-10-05" }), {
     kind: "closed", periodEnd: "2026-10-15", date: "2026-10-05",
   })
-  assert.equal(e("PERIOD_ALREADY_DISTRIBUTED", {}), null)
+  assert.equal(e("PERIOD_CLOSED", {}), null)
   assert.deepEqual(e("MONTH_ALREADY_SETTLED", { jalali_year: 1405, jalali_month: 7 }), { kind: "month", jalaliYear: 1405, jalaliMonth: 7 })
   assert.equal(e("SOMETHING_ELSE"), null)
   assert.equal(editRefusal({ status: 422, code: "ORDER_NOT_PAID", details: {} }), null)

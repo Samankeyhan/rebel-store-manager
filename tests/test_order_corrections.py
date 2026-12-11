@@ -7,8 +7,8 @@ import pytest
 
 import db.orders
 import db.settlements
+from db.closings import close_period
 from db.audit import list_audit_log
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, InsufficientStockError, ValidationError
 from db.order_voids import correct_order, void_order
 from db.orders import get_order, record_order
@@ -137,11 +137,11 @@ def test_a_closed_new_day_is_refused_even_when_the_old_day_is_open(test_db):
     product = stocked_product(test_db, stock=5)
     old = _sell(test_db, product, order_date="2026-10-20")
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-10-01", "2026-10-15", 0, allow_exceeding=True)
+    close_period(test_db, "2026-10-15")
     before = (_orders(test_db), get_product(test_db, product)["current_stock"])
     with pytest.raises(ConflictError) as exc_info:
         _correct(test_db, old, product, order_date="2026-10-12")
-    assert exc_info.value.code == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert exc_info.value.code == ErrorCode.PERIOD_CLOSED
     assert exc_info.value.details["date"] == "2026-10-12"
     _unchanged(test_db, old, *before, product)
     _correct(test_db, old, product, order_date="2026-10-16")
@@ -151,10 +151,10 @@ def test_a_closed_old_day_is_refused(test_db):
     product = stocked_product(test_db, stock=5)
     old = _sell(test_db, product, order_date="2026-10-05")
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-10-01", "2026-10-05", 0, allow_exceeding=True)
+    close_period(test_db, "2026-10-05")
     with pytest.raises(ConflictError) as exc_info:
         _correct(test_db, old, product, order_date="2026-10-20")
-    assert exc_info.value.code == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert exc_info.value.code == ErrorCode.PERIOD_CLOSED
 
 
 def test_a_draft_correction_is_refused(test_db):

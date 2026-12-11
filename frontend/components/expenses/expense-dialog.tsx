@@ -130,7 +130,7 @@ export function ExpenseDialog({
     } catch (e) {
       const closed = e instanceof ApiError ? closedDay(e) : null
       if (closed) {
-        setError({ message: closedDayMessage(formatJalali(closed.periodEnd, "yyyy/MM/dd")), code: "PERIOD_ALREADY_DISTRIBUTED" })
+        setError({ message: closedDayMessage(formatJalali(closed.periodEnd, "yyyy/MM/dd")), code: "PERIOD_CLOSED" })
       } else if (e instanceof ApiError && isFutureDateError(e, "expense_date")) {
         setFieldErrors({ expense_date: E.futureDate })
       } else if (e instanceof ApiError && e.status === 404 && expense) {

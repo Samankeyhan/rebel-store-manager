@@ -7,8 +7,10 @@ import re
 import pytest
 
 import db
+from db.jalali import next_month, to_jalali
+from db.timeutil import today_local
 from db import (
-    adjustments, categories, distributions, expenses, materials, orders, packaging, partners,
+    adjustments, categories, closings, expenses, materials, orders, packaging, partner_money, partner_shares, partners,
     payment_methods, postage, production, products, purchases, recipes, returns, settings,
     settlements, stocktake, suppliers,
 )
@@ -34,8 +36,9 @@ def _public_writers():
     found = []
     for module_name in sorted(
         m for m in (
-            "adjustments", "categories", "connection", "distributions", "expenses", "materials",
-            "order_voids", "orders", "packaging", "partners", "payment_methods", "postage", "production",
+            "adjustments", "categories", "closings", "connection", "distributions", "expenses", "materials",
+            "order_voids", "orders", "packaging", "partner_balances", "partner_money", "partner_shares", "partners",
+            "payment_methods", "postage", "production",
             "products", "purchase_cancel", "purchases", "recipes", "returns", "settings", "settlements", "stocktake", "suppliers",
             "supplier_payments", "audit",
         )
@@ -90,9 +93,17 @@ def _recipe_product(conn):
     return product_id, material_id
 
 
-def _two_partners(conn):
-    partners.add_partner(conn, "Audit Partner A", 60.0)
-    partners.add_partner(conn, "Audit Partner B", 40.0)
+def _one_partner(conn):
+    return partners.add_partner(conn, "Audit Partner", 100.0)
+
+
+def _delete_a_share_set(conn):
+    one = _one_partner(conn)
+    jy, jm, _ = to_jalali(today_local(conn))
+    line = [{"partner_id": one, "basis_points": 10000}]
+    partner_shares.set_partner_shares(conn, jy, jm, line)
+    later = next_month(jy, jm)
+    partner_shares.delete_share_set(conn, partner_shares.set_partner_shares(conn, *later, line))
 
 
 CASES = {
@@ -159,11 +170,30 @@ CASES = {
         lambda c: categories.create_category(c, "PRODUCT", "Audit Category"), {"categories"},
     ),
     "set_setting": (lambda c: settings.set_setting(c, "postage_estimate_window", 4), {"settings"}),
-    "record_profit_distribution": (
-        lambda c: (_two_partners(c), distributions.record_profit_distribution(
-            c, "2026-01-01", "2026-01-31", 1000, distribution_date="2026-02-01", allow_exceeding=True
-        )),
-        {"profit_distributions", "distribution_shares"},
+    "set_partner_shares": (
+        lambda c: partner_shares.set_partner_shares(c, 1405, 1, [], new_partners=[{"name": "Audit Share", "basis_points": 10000}]),
+        {"partners", "partner_share_sets", "partner_share_lines"},
+    ),
+    "delete_share_set": (lambda c: _delete_a_share_set(c), {"partner_share_sets", "partner_share_lines"}),
+    "record_partner_movement": (
+        lambda c: partner_money.record_partner_movement(c, _one_partner(c), "WITHDRAWAL", 1000, "2026-01-01"),
+        {"partner_movements"},
+    ),
+    "update_partner_movement": (
+        lambda c: partner_money.update_partner_movement(
+            c, partner_money.record_partner_movement(c, _one_partner(c), "DEPOSIT", 1000, "2026-01-01"), amount=2000),
+        {"partner_movements"},
+    ),
+    "delete_partner_movement": (
+        lambda c: partner_money.delete_partner_movement(
+            c, partner_money.record_partner_movement(c, _one_partner(c), "DEPOSIT", 1000, "2026-01-01")),
+        {"partner_movements"},
+    ),
+    "deactivate_partner": (lambda c: partners.deactivate_partner(c, _one_partner(c)), {"partners"}),
+    "close_period": (lambda c: (_order(c), closings.close_period(c, today_local(c).isoformat())), {"period_closings"}),
+    "reopen_closing": (
+        lambda c: (_order(c), closings.reopen_closing(c, closings.close_period(c, today_local(c).isoformat()))),
+        {"period_closings"},
     ),
 }
 

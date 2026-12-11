@@ -130,8 +130,8 @@ def test_a_made_to_order_product_without_a_recipe_cannot_be_added(test_db, shop)
 
 def test_a_closed_day_does_not_refuse_the_edit_of_a_waiting_order(test_db, shop):
     order_id = _wait(test_db, shop, order_date="2026-11-20")
-    test_db.execute("INSERT INTO profit_distributions (period_start, period_end, total_profit_available, "
-                    "total_amount_distributed) VALUES ('2026-11-01', '2026-11-30', 0, 0)")
+    test_db.execute("INSERT INTO period_closings (period_start, period_end, net_profit_at_closing) "
+                    "VALUES ('2026-11-01', '2026-11-30', 0)")
     test_db.commit()
     edit_order(test_db, order_id, shipping_charge=1, order_date="2026-11-25")
     assert order_row(test_db, order_id)["shipping_charge"] == 1

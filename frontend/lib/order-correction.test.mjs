@@ -64,7 +64,7 @@ test("voidRefusal: each code with its details", () => {
   assert.deepEqual(e("ORDER_HAS_RETURN", { status: "REFUNDED" }), { kind: "returned", status: "REFUNDED" })
   assert.deepEqual(e("ORDER_NOT_COMMITTED", { status: "DRAFT" }), { kind: "draft" })
   assert.deepEqual(e("ORDER_ALREADY_SETTLED", { settlement_id: 3 }), { kind: "settled", settlementId: 3 })
-  assert.deepEqual(e("PERIOD_ALREADY_DISTRIBUTED", { period_end: "2026-09-30", date: "2026-09-12" }), {
+  assert.deepEqual(e("PERIOD_CLOSED", { period_end: "2026-09-30", date: "2026-09-12" }), {
     kind: "closed", periodEnd: "2026-09-30", date: "2026-09-12",
   })
   assert.deepEqual(e("STOCKTAKE_AFTER_SALE", { item_name: "کاغذ", stocktake_date: "2026-10-15" }), {
@@ -83,7 +83,7 @@ test("voidRefusal: each code with its details", () => {
 test("voidRefusal: anything else is not a void refusal", () => {
   assert.equal(voidRefusal({ status: 409, code: "CONFLICT", details: {} }), null)
   assert.equal(voidRefusal({ status: 422, code: "ORDER_HAS_RETURN", details: {} }), null)
-  assert.equal(voidRefusal({ status: 409, code: "PERIOD_ALREADY_DISTRIBUTED", details: {} }), null)
+  assert.equal(voidRefusal({ status: 409, code: "PERIOD_CLOSED", details: {} }), null)
 })
 
 test("blockerRefusal reads a void-preview blocker like the 409", () => {

@@ -8,7 +8,6 @@ from api.main import app
 from db import packaging, postage
 from db.adjustments import record_stock_adjustment
 from db.connection import get_connection, init_db
-from db.distributions import record_profit_distribution
 from db.expenses import add_expense, add_expense_category
 from db.materials import add_material
 from db.orders import record_order
@@ -18,7 +17,7 @@ from db.purchases import record_material_purchase, record_product_purchase
 from db.recipes import add_recipe_item
 from db.reports import get_profit_and_loss, get_purchases_summary, get_shipping_summary
 from db.suppliers import add_supplier
-from tests.helpers import cat, sale_method
+from tests.helpers import cat, sale_method, old_payout
 
 
 @pytest.fixture
@@ -85,9 +84,7 @@ def seeded(api):
     )
 
     partner_id = add_partner(conn, "Alex", 100)
-    distribution_id = record_profit_distribution(
-        conn, "2020-01-01", "2020-01-31", 0, allow_exceeding=True
-    )
+    distribution_id = old_payout(conn, "2020-01-01", "2020-01-31", 0)
 
     material_invoice_id = conn.execute(
         "SELECT purchase_invoice_id FROM material_purchases WHERE material_id = ?", (material_id,)
@@ -341,11 +338,11 @@ def test_partners_totals_and_payouts(seeded):
     assert listed.status_code == 200
     assert any(p["id"] == partner_id for p in listed.json())
 
-    totals = client.get("/partners/totals")
-    assert totals.status_code == 200
+    balances = client.get("/partners/balances")
+    assert balances.status_code == 200
 
-    payouts = client.get(f"/partners/{partner_id}/payouts")
-    assert payouts.status_code == 200
+    detail = client.get(f"/partners/{partner_id}/ledger")
+    assert detail.status_code == 200
 
 
 def test_distributions_list_detail_and_undistributed(seeded):
@@ -397,7 +394,7 @@ def test_404_manual_check_getter(seeded):
 
 def test_404_partner_payouts_manual_check(seeded):
     client = seeded["client"]
-    resp = client.get("/partners/999999/payouts")
+    resp = client.get("/partners/999999/ledger")
     assert resp.status_code == 404
 
 

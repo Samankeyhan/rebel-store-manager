@@ -49,9 +49,9 @@ export const RowActions = {
 }
 
 /**
- * The refusal for a change or delete on a day closed by a profit payout (409 PERIOD_ALREADY_DISTRIBUTED).
- * `periodEnd` is a formatted Jalali day. No way out is promised: there is no undo for a payout.
+ * The refusal for a change or delete on a closed day (409 PERIOD_CLOSED).
+ * `periodEnd` is a formatted Jalali day. Reopening the latest closing («شرکا» → «بستن دوره») moves the lock back.
  */
 export function closedDayMessage(periodEnd: string): string {
-  return `این روز با تقسیم سود تا تاریخ ${periodEnd} بسته شده است؛ مبلغ یا تاریخ آن را نمی‌شود تغییر داد و خودِ ردیف را هم نمی‌شود حذف کرد.` // NEW
+  return `این روز در دورهٔ بسته‌شده تا تاریخ ${periodEnd} است؛ مبلغ یا تاریخ آن را نمی‌شود تغییر داد و خودِ ردیف را هم نمی‌شود حذف کرد.` // NEW
 }

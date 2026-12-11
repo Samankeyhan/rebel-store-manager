@@ -574,7 +574,7 @@ export interface paths {
          *     (stock moves with them), 409 RECIPE_CHANGED_SINCE_SALE when made units would go back by a recipe changed since the
          *     sale, 422 INSUFFICIENT_STOCK, PRODUCT_INACTIVE, PRODUCT_NO_UNIT_COST, PRODUCT_NO_RECIPE, ORDER_DUPLICATE_ITEM.
          *     409 ORDER_ALREADY_VOIDED, ORDER_EDIT_NOT_ALLOWED, ORDER_NOT_PAID, ORDER_ALREADY_SETTLED (postage_cost and the text
-         *     fields are still allowed), PERIOD_ALREADY_DISTRIBUTED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value.
+         *     fields are still allowed), PERIOD_CLOSED, MONTH_ALREADY_SETTLED; 422 for an empty body or a bad value.
          */
         patch: operations["edit_orders__order_id__patch"];
         trace?: never;
@@ -1474,7 +1474,7 @@ export interface paths {
         post?: never;
         /**
          * Remove Expense
-         * @description Hard delete (the audit log keeps the old row). 409 PERIOD_ALREADY_DISTRIBUTED on a closed day.
+         * @description Hard delete (the audit log keeps the old row). 409 PERIOD_CLOSED on a closed day.
          */
         delete: operations["remove_expense_expenses__expense_id__delete"];
         options?: never;
@@ -1644,7 +1644,7 @@ export interface paths {
         post?: never;
         /**
          * Remove Postage Batch
-         * @description Hard delete (the audit log keeps the old row). 409 PERIOD_ALREADY_DISTRIBUTED on a closed day.
+         * @description Hard delete (the audit log keeps the old row). 409 PERIOD_CLOSED on a closed day.
          */
         delete: operations["remove_postage_batch_postage_batches__batch_id__delete"];
         options?: never;
@@ -1674,15 +1674,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/partners/totals": {
+    "/partners/balances": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read Partner Totals */
-        get: operations["read_partner_totals_partners_totals_get"];
+        /**
+         * Read Partner Balances
+         * @description Every partner (inactive included): earned, withdrawn, deposited and balance through today (section 11).
+         */
+        get: operations["read_partner_balances_partners_balances_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1691,38 +1694,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/partners/{partner_id}/payouts": {
+    "/partners/{partner_id}/ledger": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read Partner Payouts */
-        get: operations["read_partner_payouts_partners__partner_id__payouts_get"];
+        /** Read Partner Ledger */
+        get: operations["read_partner_ledger_partners__partner_id__ledger_get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/partners/{partner_id}/percentage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Patch Partner Percentage */
-        patch: operations["patch_partner_percentage_partners__partner_id__percentage_patch"];
         trace?: never;
     };
     "/partners/{partner_id}/deactivate": {
@@ -1734,12 +1720,112 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deactivate */
+        /**
+         * Deactivate
+         * @description 409 PARTNER_HAS_SHARE while the partner has a share this month or later.
+         */
         post: operations["deactivate_partners__partner_id__deactivate_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/partner-shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Share Sets */
+        get: operations["read_share_sets_partner_shares_get"];
+        put?: never;
+        /**
+         * Save Share Set
+         * @description Save the shares in force from the first day of a Jalali month (replacing that month's set); may add partners.
+         */
+        post: operations["save_share_set_partner_shares_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-shares/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Share Set */
+        delete: operations["remove_share_set_partner_shares__set_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Movements */
+        get: operations["read_movements_partner_movements_get"];
+        put?: never;
+        /** Create Movement */
+        post: operations["create_movement_partner_movements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-movements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Movement
+         * @description The balance before and after; an advance is a warning, never a refusal. Writes nothing.
+         */
+        post: operations["preview_movement_partner_movements_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-movements/{movement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Movement */
+        delete: operations["remove_movement_partner_movements__movement_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Movement
+         * @description Only the sent fields change; `note: null` clears the note.
+         */
+        patch: operations["edit_movement_partner_movements__movement_id__patch"];
         trace?: never;
     };
     "/distributions": {
@@ -1752,15 +1838,7 @@ export interface paths {
         /** Read Distributions */
         get: operations["read_distributions_distributions_get"];
         put?: never;
-        /**
-         * Create Distribution
-         * @description Record a profit payout to the active partners, split by ownership.
-         *
-         *     If total_amount_distributed exceeds the undistributed profit as of
-         *     period_end, this returns 422 with field "total_amount_distributed" unless
-         *     allow_exceeding is true (the UI's "distribute anyway" confirmation).
-         */
-        post: operations["create_distribution_distributions_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1801,7 +1879,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/distributions/preview": {
+    "/closings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Closings
+         * @description Latest period first, each with its profit now and the change since the closing (section 11).
+         */
+        get: operations["read_closings_closings_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_closings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/closings/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -1810,13 +1909,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Preview Distribution
-         * @description The shares POST /distributions would store for the same body; writes
-         *     nothing. Same errors as create, except that exceeding the undistributed
-         *     profit is returned as exceeds_undistributed (allow_exceeding is ignored).
-         */
-        post: operations["preview_distribution_distributions_preview_post"];
+        /** Preview */
+        post: operations["preview_closings_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/closings/{closing_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen */
+        post: operations["reopen_closings__closing_id__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3386,6 +3497,104 @@ export interface components {
             /** Default Payment Method Id */
             default_payment_method_id?: number | null;
         };
+        /** ClosingCreate */
+        ClosingCreate: {
+            /** Period End */
+            period_end: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** ClosingEndDetails */
+        ClosingEndDetails: {
+            /** Period End */
+            period_end: string;
+        };
+        /** ClosingNotLatestDetails */
+        ClosingNotLatestDetails: {
+            /** Closing Id */
+            closing_id: number;
+            /** Latest Id */
+            latest_id: number;
+        };
+        /** ClosingOut */
+        ClosingOut: {
+            /** Id */
+            id: number;
+            /** Period Start */
+            period_start: string;
+            /** Period End */
+            period_end: string;
+            /** Closed At */
+            closed_at: string;
+            /**
+             * Net Profit At Closing
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            net_profit_at_closing: number;
+            /** Distributable At Closing */
+            distributable_at_closing: number | null;
+            /** Note */
+            note: string | null;
+            /** Reopened At */
+            reopened_at: string | null;
+            /** Reopen Note */
+            reopen_note: string | null;
+            /** Distribution Id */
+            distribution_id: number | null;
+            /** Paid Amount */
+            paid_amount: number | null;
+            /**
+             * Net Profit Now
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            net_profit_now: number;
+            /**
+             * Change Since Closing
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            change_since_closing: number;
+            /**
+             * Distributable Now
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_now: number;
+            /** Distributable Change */
+            distributable_change: number | null;
+            /** Can Reopen */
+            can_reopen: number;
+        };
+        /** ClosingPreviewIn */
+        ClosingPreviewIn: {
+            /** Period End */
+            period_end: string;
+        };
+        /** ClosingPreviewOut */
+        ClosingPreviewOut: {
+            /** Period Start */
+            period_start: string;
+            /** Period End */
+            period_end: string;
+            /**
+             * Net Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            net_profit: number;
+            /**
+             * Distributable Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_profit: number;
+        };
+        /** ClosingRefDetails */
+        ClosingRefDetails: {
+            /** Closing Id */
+            closing_id: number;
+        };
+        /** ClosingReopen */
+        ClosingReopen: {
+            /** Note */
+            note?: string | null;
+        };
         /** ConsigneeCreate */
         ConsigneeCreate: {
             /** Name */
@@ -3941,27 +4150,6 @@ export interface components {
             /** Today */
             today: string;
         };
-        /** DistributionCreate */
-        DistributionCreate: {
-            /** Period Start */
-            period_start: string;
-            /** Period End */
-            period_end: string;
-            /**
-             * Total Amount Distributed
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            total_amount_distributed: number;
-            /** Distribution Date */
-            distribution_date?: string | null;
-            /** Notes */
-            notes?: string | null;
-            /**
-             * Allow Exceeding
-             * @default false
-             */
-            allow_exceeding?: boolean;
-        };
         /** DistributionDetailOut */
         DistributionDetailOut: {
             /** Id */
@@ -4019,55 +4207,6 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             change_since_distribution: number;
-        };
-        /** DistributionOverlapDetails */
-        DistributionOverlapDetails: {
-            /** Distribution Id */
-            distribution_id: number;
-            /** Period Start */
-            period_start: string;
-            /** Period End */
-            period_end: string;
-        };
-        /** DistributionPreviewOut */
-        DistributionPreviewOut: {
-            /** Period Start */
-            period_start: string;
-            /** Period End */
-            period_end: string;
-            /**
-             * Total Amount Distributed
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            total_amount_distributed: number;
-            /**
-             * Total Profit Available
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            total_profit_available: number;
-            /**
-             * Undistributed Profit
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            undistributed_profit: number;
-            /** Exceeds Undistributed */
-            exceeds_undistributed: boolean;
-            /** Shares */
-            shares: components["schemas"]["DistributionPreviewShareOut"][];
-        };
-        /** DistributionPreviewShareOut */
-        DistributionPreviewShareOut: {
-            /** Partner Id */
-            partner_id: number;
-            /** Partner Name */
-            partner_name: string;
-            /** Percentage At Time */
-            percentage_at_time: number;
-            /**
-             * Amount
-             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
-             */
-            amount: number;
         };
         /** DistributionShareOut */
         DistributionShareOut: {
@@ -4146,6 +4285,51 @@ export interface components {
              */
             code: "CATEGORY_IN_USE";
             details: components["schemas"]["CategoryInUseDetails"];
+        };
+        /** ErrorBodyClosingEnd */
+        ErrorBodyClosingEnd: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CLOSING_NOT_AFTER_LAST";
+            details: components["schemas"]["ClosingEndDetails"];
+        };
+        /** ErrorBodyClosingNotLatest */
+        ErrorBodyClosingNotLatest: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CLOSING_NOT_LATEST";
+            details: components["schemas"]["ClosingNotLatestDetails"];
+        };
+        /** ErrorBodyClosingRef */
+        ErrorBodyClosingRef: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "CLOSING_ALREADY_REOPENED";
+            details: components["schemas"]["ClosingRefDetails"];
         };
         /** ErrorBodyConsigneeInactive */
         ErrorBodyConsigneeInactive: {
@@ -4387,21 +4571,6 @@ export interface components {
             code: "DATE_IN_FUTURE";
             details: components["schemas"]["DateInFutureDetails"];
         };
-        /** ErrorBodyDistributionOverlap */
-        ErrorBodyDistributionOverlap: {
-            /** Type */
-            type: string;
-            /** Message */
-            message: string;
-            /** Field */
-            field?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "DISTRIBUTION_PERIOD_OVERLAP";
-            details: components["schemas"]["DistributionOverlapDetails"];
-        };
         /** ErrorBodyEmpty */
         ErrorBodyEmpty: {
             /** Type */
@@ -4414,7 +4583,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_PERIOD_ORDER" | "NOT_FOUND" | "ORDER_NOT_SHORT" | "PAID_DATE_NOT_ALLOWED" | "PAYMENT_METHOD_REQUIRED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "VOID_REASON_REQUIRED";
+            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "NOT_FOUND" | "ORDER_NOT_SHORT" | "PAID_DATE_NOT_ALLOWED" | "PAYMENT_METHOD_REQUIRED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "VOID_REASON_REQUIRED";
             details: components["schemas"]["NoDetails"];
         };
         /** ErrorBodyFulfilDateBeforeOrder */
@@ -4474,7 +4643,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            code: "SETTLEMENT_NOTHING_PENDING";
+            code: "SETTLEMENT_NOTHING_PENDING" | "SHARE_MONTH_PAST";
             details: components["schemas"]["JalaliMonthDetails"];
         };
         /** ErrorBodyKitRef */
@@ -4717,6 +4886,36 @@ export interface components {
             code: "ORDER_ALREADY_VOIDED";
             details: components["schemas"]["OrderVoidedDetails"];
         };
+        /** ErrorBodyPartnerMovement */
+        ErrorBodyPartnerMovement: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "PARTNER_MOVEMENT_FROM_PAYOUT";
+            details: components["schemas"]["PartnerMovementDetails"];
+        };
+        /** ErrorBodyPartnerRef */
+        ErrorBodyPartnerRef: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "PARTNER_HAS_SHARE";
+            details: components["schemas"]["PartnerRefDetails"];
+        };
         /** ErrorBodyPaymentBeforePurchase */
         ErrorBodyPaymentBeforePurchase: {
             /** Type */
@@ -4747,8 +4946,8 @@ export interface components {
             code: "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_NOT_FOUND";
             details: components["schemas"]["PaymentMethodRefDetails"];
         };
-        /** ErrorBodyPeriodDistributed */
-        ErrorBodyPeriodDistributed: {
+        /** ErrorBodyPeriodClosed */
+        ErrorBodyPeriodClosed: {
             /** Type */
             type: string;
             /** Message */
@@ -4759,8 +4958,8 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            code: "PERIOD_ALREADY_DISTRIBUTED";
-            details: components["schemas"]["PeriodDistributedDetails"];
+            code: "PERIOD_CLOSED";
+            details: components["schemas"]["PeriodClosedDetails"];
         };
         /** ErrorBodyProductInactive */
         ErrorBodyProductInactive: {
@@ -5002,6 +5201,36 @@ export interface components {
             code: "SERVICE_PURCHASE_NEEDS_TOTAL";
             details: components["schemas"]["ServicePurchaseNeedsTotalDetails"];
         };
+        /** ErrorBodyShareSetRef */
+        ErrorBodyShareSetRef: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "SHARE_SET_NOT_DELETABLE";
+            details: components["schemas"]["ShareSetRefDetails"];
+        };
+        /** ErrorBodyShareSum */
+        ErrorBodyShareSum: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "SHARE_SUM";
+            details: components["schemas"]["ShareSumDetails"];
+        };
         /** ErrorBodyStocktakeAfterHandover */
         ErrorBodyStocktakeAfterHandover: {
             /** Type */
@@ -5140,7 +5369,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyDistributionOverlap"] | components["schemas"]["ErrorBodyPeriodDistributed"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyBackupFailed"];
         };
         /**
          * ErrorItem
@@ -5244,7 +5473,7 @@ export interface components {
          * ExpenseUpdate
          * @description Only the fields present in the body change. `description: null` clears it; null on any other field is a 422.
          *     A new `expense_date` after today is a 422 DATE_IN_FUTURE; a change of `amount` or `expense_date` on a closed day
-         *     (on or before the latest profit distribution's period_end) is a 409 PERIOD_ALREADY_DISTRIBUTED.
+         *     (on or before the latest closing's period_end) is a 409 PERIOD_CLOSED.
          */
         ExpenseUpdate: {
             /** Expense Category Id */
@@ -6116,6 +6345,13 @@ export interface components {
             /** Existing Id */
             existing_id: number | null;
         };
+        /** NewPartnerShareIn */
+        NewPartnerShareIn: {
+            /** Name */
+            name: string;
+            /** Basis Points */
+            basis_points: number;
+        };
         /**
          * NoDetails
          * @description The code carries no details: `details` is {}.
@@ -6805,6 +7041,66 @@ export interface components {
             /** Replaced By Order Id */
             replaced_by_order_id: number | null;
         };
+        /** PartnerBalanceOut */
+        PartnerBalanceOut: {
+            /**
+             * Earned
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            earned: number;
+            /**
+             * Earned Accrual
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            earned_accrual: number;
+            /**
+             * Withdrawn
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            withdrawn: number;
+            /**
+             * Deposited
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposited: number;
+            /**
+             * Balance
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            balance: number;
+            /** Partner Id */
+            partner_id: number;
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: number;
+            /** Share Bp */
+            share_bp: number;
+            /** Leaving */
+            leaving: number;
+            /** Has History */
+            has_history: number;
+        };
+        /** PartnerBalancesOut */
+        PartnerBalancesOut: {
+            /** Today */
+            today: string;
+            /** Partners */
+            partners: components["schemas"]["PartnerBalanceOut"][];
+            total: components["schemas"]["PartnerTotalsOut"];
+            /**
+             * Unallocated
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unallocated: number;
+            /**
+             * Available
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            available: number;
+            /** Has Share Set */
+            has_share_set: number;
+        };
         /** PartnerCreate */
         PartnerCreate: {
             /** Name */
@@ -6817,6 +7113,207 @@ export interface components {
             email?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** PartnerDetailOut */
+        PartnerDetailOut: {
+            /**
+             * Earned
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            earned: number;
+            /**
+             * Earned Accrual
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            earned_accrual: number;
+            /**
+             * Withdrawn
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            withdrawn: number;
+            /**
+             * Deposited
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposited: number;
+            /**
+             * Balance
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            balance: number;
+            /** Partner Id */
+            partner_id: number;
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: number;
+            /** Share Bp */
+            share_bp: number;
+            /** Leaving */
+            leaving: number;
+            /** Has History */
+            has_history: number;
+            /** Today */
+            today: string;
+            /** Months */
+            months: components["schemas"]["PartnerMonthOut"][];
+            /** Movements */
+            movements: components["schemas"]["PartnerMovementOut"][];
+        };
+        /**
+         * PartnerMonthOut
+         * @description `balance` is the running balance at the end of the month.
+         */
+        PartnerMonthOut: {
+            /**
+             * Earned
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            earned: number;
+            /**
+             * Earned Accrual
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            earned_accrual: number;
+            /**
+             * Withdrawn
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            withdrawn: number;
+            /**
+             * Deposited
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposited: number;
+            /**
+             * Balance
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            balance: number;
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Start Date */
+            start_date: string;
+            /** End Date */
+            end_date: string;
+            /**
+             * Distributable Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_profit: number;
+            /** Share Bp */
+            share_bp: number;
+        };
+        /** PartnerMovementCreate */
+        PartnerMovementCreate: {
+            /** Partner Id */
+            partner_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "WITHDRAWAL" | "DEPOSIT";
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Movement Date */
+            movement_date: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** PartnerMovementDetails */
+        PartnerMovementDetails: {
+            /** Movement Id */
+            movement_id: number;
+            /** Distribution Id */
+            distribution_id: number;
+        };
+        /** PartnerMovementOut */
+        PartnerMovementOut: {
+            /** Id */
+            id: number;
+            /** Partner Id */
+            partner_id: number;
+            /** Partner Name */
+            partner_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "WITHDRAWAL" | "DEPOSIT";
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Movement Date */
+            movement_date: string;
+            /** Day */
+            day: string;
+            /** Note */
+            note: string | null;
+            /** Distribution Share Id */
+            distribution_share_id: number | null;
+            /** Distribution Id */
+            distribution_id: number | null;
+            /** From Payout */
+            from_payout: number;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** PartnerMovementPreviewIn */
+        PartnerMovementPreviewIn: {
+            /** Partner Id */
+            partner_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "WITHDRAWAL" | "DEPOSIT";
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Exclude Movement Id */
+            exclude_movement_id?: number | null;
+        };
+        /** PartnerMovementPreviewOut */
+        PartnerMovementPreviewOut: {
+            /**
+             * Balance Before
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            balance_before: number;
+            /**
+             * Balance After
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            balance_after: number;
+            /**
+             * Advance After
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            advance_after: number;
+            /** Makes Or Deepens Advance */
+            makes_or_deepens_advance: number;
+        };
+        /** PartnerMovementUpdate */
+        PartnerMovementUpdate: {
+            /** Kind */
+            kind?: ("WITHDRAWAL" | "DEPOSIT") | null;
+            /** Amount */
+            amount?: number | null;
+            /** Movement Date */
+            movement_date?: string | null;
+            /** Note */
+            note?: string | null;
         };
         /** PartnerOut */
         PartnerOut: {
@@ -6839,38 +7336,38 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
-        /** PartnerPayoutOut */
-        PartnerPayoutOut: {
-            /** Percentage At Time */
-            percentage_at_time: number;
+        /** PartnerRefDetails */
+        PartnerRefDetails: {
+            /** Partner Id */
+            partner_id: number;
+        };
+        /** PartnerTotalsOut */
+        PartnerTotalsOut: {
             /**
-             * Amount
+             * Earned
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
-            amount: number;
-            /** Period Start */
-            period_start: string;
-            /** Period End */
-            period_end: string;
-            /** Distribution Date */
-            distribution_date: string;
-        };
-        /** PartnerPercentageUpdate */
-        PartnerPercentageUpdate: {
-            /** Current Percentage */
-            current_percentage: number;
-        };
-        /** PartnerTotalOut */
-        PartnerTotalOut: {
-            /** Partner Name */
-            partner_name: string;
+            earned: number;
             /**
-             * Total Received
+             * Earned Accrual
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
-            total_received: number;
-            /** Distribution Count */
-            distribution_count: number;
+            earned_accrual: number;
+            /**
+             * Withdrawn
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            withdrawn: number;
+            /**
+             * Deposited
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposited: number;
+            /**
+             * Balance
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            balance: number;
         };
         /**
          * PayablesOut
@@ -7202,10 +7699,10 @@ export interface components {
             /** Payment Reference */
             payment_reference: string | null;
         };
-        /** PeriodDistributedDetails */
-        PeriodDistributedDetails: {
-            /** Distribution Id */
-            distribution_id: number;
+        /** PeriodClosedDetails */
+        PeriodClosedDetails: {
+            /** Closing Id */
+            closing_id: number;
             /** Period End */
             period_end: string;
             /** Date */
@@ -7247,7 +7744,7 @@ export interface components {
          * PostageBatchUpdate
          * @description Only the fields present in the body change. `notes: null` clears them; null on any other field is a 422.
          *     A new `paid_date` after today is a 422 DATE_IN_FUTURE; a change of `total_paid` or `paid_date` on a closed day is
-         *     a 409 PERIOD_ALREADY_DISTRIBUTED (`order_count` and `notes` are always allowed).
+         *     a 409 PERIOD_CLOSED (`order_count` and `notes` are always allowed).
          */
         PostageBatchUpdate: {
             /** Total Paid */
@@ -8672,6 +9169,78 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** ShareLineIn */
+        ShareLineIn: {
+            /** Partner Id */
+            partner_id: number;
+            /** Basis Points */
+            basis_points: number;
+        };
+        /** ShareLineOut */
+        ShareLineOut: {
+            /** Partner Id */
+            partner_id: number;
+            /** Partner Name */
+            partner_name: string;
+            /** Basis Points */
+            basis_points: number;
+        };
+        /** ShareSetCreate */
+        ShareSetCreate: {
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Lines */
+            lines: components["schemas"]["ShareLineIn"][];
+            /**
+             * New Partners
+             * @default []
+             */
+            new_partners?: components["schemas"]["NewPartnerShareIn"][];
+            /** Note */
+            note?: string | null;
+        };
+        /** ShareSetOut */
+        ShareSetOut: {
+            /** Id */
+            id: number;
+            /** Effective From */
+            effective_from: string;
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Note */
+            note: string | null;
+            /** Editable */
+            editable: number;
+            /** Deletable */
+            deletable: number;
+            /** Lines */
+            lines: components["schemas"]["ShareLineOut"][];
+        };
+        /** ShareSetRefDetails */
+        ShareSetRefDetails: {
+            /** Set Id */
+            set_id: number;
+        };
+        /** ShareSetsOut */
+        ShareSetsOut: {
+            /** Sets */
+            sets: components["schemas"]["ShareSetOut"][];
+            /** Current Set Id */
+            current_set_id: number | null;
+            /** Current Jalali Year */
+            current_jalali_year: number;
+            /** Current Jalali Month */
+            current_jalali_month: number;
+        };
+        /** ShareSumDetails */
+        ShareSumDetails: {
+            /** Total Basis Points */
+            total_basis_points: number;
+        };
         /** ShippingByChannelOut */
         ShippingByChannelOut: {
             /** Channel */
@@ -9408,13 +9977,16 @@ export interface components {
          *     SETTLEMENT_WHOLE_MONTHS_ONLY     -
          *     SETTLEMENT_ORDER_WRONG_METHOD    order_id
          *     SETTLEMENT_NOT_MONTHLY           -
-         *     DISTRIBUTION_PERIOD_OVERLAP      distribution_id, period_start, period_end
-         *     DISTRIBUTION_NO_ACTIVE_PARTNERS  -
-         *     DISTRIBUTION_PERCENT_SUM         -
-         *     DISTRIBUTION_EXCEEDS_UNDISTRIBUTED -
-         *     DISTRIBUTION_PERIOD_ORDER        -
-         *     PERIOD_ALREADY_DISTRIBUTED       distribution_id, period_end (the LATEST distribution's), date (the day that
-         *                                      hit it: on or before period_end)
+         *     PERIOD_CLOSED                    closing_id, period_end (the LATEST closing's), date (the day that hit it: on or
+         *                                      before period_end)
+         *     SHARE_SUM                        total_basis_points: the shares of a set do not add up to 100%
+         *     SHARE_MONTH_PAST                 jalali_year, jalali_month: the shares of an ended month cannot change
+         *     SHARE_SET_NOT_DELETABLE          set_id: the first share set, or one of a month that has started in the past
+         *     PARTNER_HAS_SHARE                partner_id: deactivating a partner who still has a share this month or later
+         *     PARTNER_MOVEMENT_FROM_PAYOUT     movement_id, distribution_id: a withdrawal made from an old payout is read-only
+         *     CLOSING_NOT_AFTER_LAST           period_end (the latest closing's): a closing must end after it
+         *     CLOSING_NOT_LATEST               closing_id, latest_id: only the latest closing can be reopened
+         *     CLOSING_ALREADY_REOPENED         closing_id
          *     CATEGORY_IN_USE                  item_count
          *     CATEGORY_HAS_SUBCATEGORIES       -
          *     CATEGORY_PARENT_INACTIVE         -
@@ -9531,7 +10103,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "DISTRIBUTION_PERIOD_OVERLAP" | "DISTRIBUTION_NO_ACTIVE_PARTNERS" | "DISTRIBUTION_PERCENT_SUM" | "DISTRIBUTION_EXCEEDS_UNDISTRIBUTED" | "DISTRIBUTION_PERIOD_ORDER" | "PERIOD_ALREADY_DISTRIBUTED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;
@@ -16173,7 +16745,7 @@ export interface operations {
             };
         };
     };
-    read_partner_totals_partners_totals_get: {
+    read_partner_balances_partners_balances_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -16188,7 +16760,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PartnerTotalOut"][];
+                    "application/json": components["schemas"]["PartnerBalancesOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -16229,7 +16801,7 @@ export interface operations {
             };
         };
     };
-    read_partner_payouts_partners__partner_id__payouts_get: {
+    read_partner_ledger_partners__partner_id__ledger_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -16246,69 +16818,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PartnerPayoutOut"][];
-                };
-            };
-            /** @description App error (see ErrorBody.code) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description App error (see ErrorBody.code) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description App error (see ErrorBody.code) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description App error (see ErrorBody.code) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    patch_partner_percentage_partners__partner_id__percentage_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                partner_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PartnerPercentageUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PartnerOut"];
+                    "application/json": components["schemas"]["PartnerDetailOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -16407,12 +16917,9 @@ export interface operations {
             };
         };
     };
-    read_distributions_distributions_get: {
+    read_share_sets_partner_shares_get: {
         parameters: {
-            query?: {
-                start_date?: string | null;
-                end_date?: string | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -16425,7 +16932,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DistributionListOut"][];
+                    "application/json": components["schemas"]["ShareSetsOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -16466,7 +16973,7 @@ export interface operations {
             };
         };
     };
-    create_distribution_distributions_post: {
+    save_share_set_partner_shares_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -16475,7 +16982,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DistributionCreate"];
+                "application/json": components["schemas"]["ShareSetCreate"];
             };
         };
         responses: {
@@ -16485,7 +16992,420 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DistributionDetailOut"];
+                    "application/json": components["schemas"]["ShareSetsOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remove_share_set_partner_shares__set_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareSetsOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_movements_partner_movements_get: {
+        parameters: {
+            query?: {
+                partner_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerMovementOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_movement_partner_movements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerMovementCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerMovementOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_movement_partner_movements_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerMovementPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerMovementPreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remove_movement_partner_movements__movement_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_movement_partner_movements__movement_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerMovementUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerMovementOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_distributions_distributions_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistributionListOut"][];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -16642,7 +17562,63 @@ export interface operations {
             };
         };
     };
-    preview_distribution_distributions_preview_post: {
+    read_closings_closings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_closings_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -16651,7 +17627,67 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DistributionCreate"];
+                "application/json": components["schemas"]["ClosingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_closings_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosingPreviewIn"];
             };
         };
         responses: {
@@ -16661,7 +17697,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DistributionPreviewOut"];
+                    "application/json": components["schemas"]["ClosingPreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reopen_closings__closing_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosingReopen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

@@ -13,7 +13,7 @@ import db.timeutil
 from api.main import app
 from db.cash_profit import get_cash_profit, get_money_to_come, reconcile
 from db.consignments import cancel_handover, consignee_figures, record_consignment_return, record_handover
-from db.distributions import list_profit_distributions, record_profit_distribution
+from db.closings import close_period, list_closings
 from db.errors import ErrorCode, ValidationError
 from db.expenses import add_expense, add_expense_category
 from db.partners import add_partner
@@ -198,18 +198,15 @@ def test_an_empty_shop(test_db):
     assert reconcile(test_db)["difference"] == 0
 
 
-def test_the_change_since_a_payout(shop):
+def test_the_change_since_a_closing(shop):
     conn, _ = shop
-    add_partner(conn, "شریک نمونه", 100)
-    record_profit_distribution(conn, "2026-10-23", "2026-11-21", 1000)
-    first = list_profit_distributions(conn)[0]
-    assert (first["total_profit_available"], first["period_net_profit_now"], first["change_since_distribution"]) == (
-        17310, 17310, 0)
-    # an expense recorded afterwards on a day of the paid-out period (not refused, section 11)
+    close_period(conn, "2026-11-21")
+    first = list_closings(conn)[0]
+    assert (first["net_profit_at_closing"], first["net_profit_now"], first["change_since_closing"]) == (17310, 17310, 0)
+    # an expense recorded afterwards on a day of the closed period (not refused, section 11)
     add_expense(conn, add_expense_category(conn, "دیرثبت نمونه"), 250, expense_date="2026-11-15")
-    after = list_profit_distributions(conn)[0]
-    assert (after["total_profit_available"], after["period_net_profit_now"], after["change_since_distribution"]) == (
-        17310, 17060, -250)
+    after = list_closings(conn)[0]
+    assert (after["net_profit_at_closing"], after["net_profit_now"], after["change_since_closing"]) == (17310, 17060, -250)
 
 
 def test_the_api(shop):

@@ -42,7 +42,7 @@ class ExpenseCreate(BaseModel):
 class ExpenseUpdate(BaseModel):
     """Only the fields present in the body change. `description: null` clears it; null on any other field is a 422.
     A new `expense_date` after today is a 422 DATE_IN_FUTURE; a change of `amount` or `expense_date` on a closed day
-    (on or before the latest profit distribution's period_end) is a 409 PERIOD_ALREADY_DISTRIBUTED."""
+    (on or before the latest closing's period_end) is a 409 PERIOD_CLOSED."""
 
     model_config = ConfigDict(extra="forbid")
 

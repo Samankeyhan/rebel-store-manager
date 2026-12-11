@@ -81,6 +81,6 @@ def patch_expense(
 
 @router.delete("/expenses/{expense_id}", status_code=204)
 def remove_expense(expense_id: int, conn: sqlite3.Connection = Depends(get_db)) -> Response:
-    """Hard delete (the audit log keeps the old row). 409 PERIOD_ALREADY_DISTRIBUTED on a closed day."""
+    """Hard delete (the audit log keeps the old row). 409 PERIOD_CLOSED on a closed day."""
     delete_expense(conn, expense_id)
     return Response(status_code=204)

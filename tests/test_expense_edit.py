@@ -5,8 +5,8 @@ from datetime import date
 import pytest
 
 from db import postage
+from db.closings import close_period
 from db.audit import list_audit_log
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.expenses import (
     add_expense,
@@ -18,7 +18,7 @@ from db.expenses import (
     update_expense,
 )
 from db.partners import add_partner
-from db.period_lock import latest_distribution
+from db.period_lock import latest_closing
 
 TODAY = date(2026, 10, 23)
 
@@ -39,11 +39,11 @@ def _expense(conn, category_id, day="2026-09-10", amount=1000, description="x"):
 
 def _distribute(conn, period_end, period_start="2026-01-01"):
     add_partner(conn, "Solo", 100.0)
-    return record_profit_distribution(conn, period_start, period_end, 0, allow_exceeding=True)
+    return close_period(conn, period_end)
 
 
 def _closed(exc_info):
-    assert exc_info.value.code == ErrorCode.PERIOD_ALREADY_DISTRIBUTED
+    assert exc_info.value.code == ErrorCode.PERIOD_CLOSED
     return exc_info.value.details
 
 
@@ -179,7 +179,7 @@ def test_a_refused_update_leaves_no_audit_row(test_db, category):
 
 
 def test_no_distribution_means_nothing_is_closed(test_db, category):
-    assert latest_distribution(test_db) is None
+    assert latest_closing(test_db) is None
     expense_id = _expense(test_db, category, day="2020-01-01")
     update_expense(test_db, expense_id, amount=5)
     delete_expense(test_db, expense_id)
@@ -193,7 +193,7 @@ def test_closed_day_boundary_period_end_blocked_next_day_allowed(test_db, catego
     with pytest.raises(ConflictError) as exc_info:
         update_expense(test_db, on_end, amount=1)
     assert _closed(exc_info) == {
-        "distribution_id": distribution_id, "period_end": "2026-09-30", "date": "2026-09-30",
+        "closing_id": distribution_id, "period_end": "2026-09-30", "date": "2026-09-30",
     }
     with pytest.raises(ConflictError):
         delete_expense(test_db, on_end)
@@ -225,8 +225,8 @@ def test_closed_day_covers_gaps_before_the_latest_period_end(test_db, category):
 
 def test_the_latest_period_end_decides(test_db, category):
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-06-01", "2026-06-30", 0, allow_exceeding=True)
-    record_profit_distribution(test_db, "2026-08-01", "2026-08-31", 0, allow_exceeding=True)
+    close_period(test_db, "2026-06-30")
+    close_period(test_db, "2026-08-31")
     july = _expense(test_db, category, day="2026-07-10")  # between the two periods
     with pytest.raises(ConflictError) as exc_info:
         delete_expense(test_db, july)
@@ -339,7 +339,7 @@ def test_postage_closed_day_rules(test_db):
     with pytest.raises(ConflictError) as exc_info:
         postage.update_postage_batch(test_db, on_end, total_paid=1)
     assert _closed(exc_info) == {
-        "distribution_id": distribution_id, "period_end": "2026-09-30", "date": "2026-09-30",
+        "closing_id": distribution_id, "period_end": "2026-09-30", "date": "2026-09-30",
     }
     with pytest.raises(ConflictError):
         postage.update_postage_batch(test_db, after, paid_date="2026-09-30")

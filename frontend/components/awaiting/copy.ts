@@ -109,7 +109,7 @@ export function refusalText(r: FulfilRefusal): string {
     case "beforeOrder":
       return `تاریخ ثبت در گزارش‌ها پیش از روز فروش ${r.orderDay ? formatJalali(r.orderDay, "yyyy/MM/dd") : ""} است.`
     case "closed":
-      return `این روز در تقسیم سود بسته شده است${r.periodEnd ? ` (تا ${formatJalali(r.periodEnd, "yyyy/MM/dd")})` : ""}؛ روزی پس از آن را انتخاب کنید.`
+      return `این روز در دورهٔ بسته‌شده است${r.periodEnd ? ` (تا ${formatJalali(r.periodEnd, "yyyy/MM/dd")})` : ""}؛ روزی پس از آن را انتخاب کنید.`
     case "noCost":
       return `بهای «${r.productName ?? ""}» ثبت نشده؛ ابتدا بها را وارد کنید.`
     case "noRecipe":

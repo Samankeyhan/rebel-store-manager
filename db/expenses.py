@@ -112,7 +112,7 @@ _EDITABLE = ("expense_category_id", "amount", "description", "expense_date")
 def update_expense(conn: sqlite3.Connection, expense_id: int, **fields) -> None:
     """Partial update: only the keys given change (`description=None` clears it; the others cannot be None).
     A new `expense_date` may not be after today (DATE_IN_FUTURE). A change of `amount` or `expense_date` is refused
-    on a day on or before the latest profit distribution's period_end, old or new (PERIOD_ALREADY_DISTRIBUTED);
+    on a day on or before the latest closing's period_end, old or new (PERIOD_CLOSED);
     category and description changes are always allowed."""
     unknown = sorted(set(fields) - set(_EDITABLE))
     if unknown:
@@ -166,7 +166,7 @@ def update_expense(conn: sqlite3.Connection, expense_id: int, **fields) -> None:
 @audited()
 def delete_expense(conn: sqlite3.Connection, expense_id: int) -> None:
     """Hard delete; the audit log keeps the whole old row. Refused on a day on or before the latest profit
-    distribution's period_end (PERIOD_ALREADY_DISTRIBUTED)."""
+    closing's period_end (PERIOD_CLOSED)."""
     old = get_expense(conn, expense_id)
     if old is None:
         raise NotFoundError(f"Expense with id {expense_id} does not exist")

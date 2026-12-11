@@ -12,9 +12,9 @@ import db.orders
 import db.settlements
 import db.timeutil
 from api.main import app
+from db.closings import close_period
 from db.audit import list_audit_log
 from db.connection import get_connection
-from db.distributions import record_profit_distribution
 from db.errors import ConflictError, ErrorCode, ValidationError
 from db.orders import bulk_update_order_status, get_order, record_order, update_order_status
 from db.packaging import add_kit_item, create_kit
@@ -130,7 +130,7 @@ def test_it_is_allowed_on_a_settled_order(test_db, shop):
 def test_it_is_allowed_on_a_closed_day(test_db, shop):
     order_id = _sell(test_db, shop, order_date="2026-10-05")
     add_partner(test_db, "Solo", 100.0)
-    record_profit_distribution(test_db, "2026-10-01", "2026-10-15", 0, allow_exceeding=True)
+    close_period(test_db, "2026-10-15")
     update_order_status(test_db, order_id, "PAID")
     assert _row(test_db, order_id)["status"] == "PAID"
 

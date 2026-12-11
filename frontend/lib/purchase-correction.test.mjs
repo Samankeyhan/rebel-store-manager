@@ -47,7 +47,7 @@ test("cancelRefusal reads every refusal by code and details, never the message",
   assert.deepEqual(cancelRefusal(err(409, "PURCHASE_HAS_PAYMENTS", { paid: 100, shared: 1, payment_ids: [3, "x", 4] })), {
     kind: "payments", paid: 100, shared: true, paymentIds: [3, 4],
   })
-  assert.deepEqual(cancelRefusal(err(409, "PERIOD_ALREADY_DISTRIBUTED", { period_end: "2026-10-05", date: "2026-10-04" })), {
+  assert.deepEqual(cancelRefusal(err(409, "PERIOD_CLOSED", { period_end: "2026-10-05", date: "2026-10-04" })), {
     kind: "closed", periodEnd: "2026-10-05", date: "2026-10-04",
   })
   assert.deepEqual(cancelRefusal(err(409, "PURCHASE_STOCK_USED", { item_name: "کاغذ", current_stock: 9, quantity_bought: 10 })), {

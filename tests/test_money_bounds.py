@@ -38,7 +38,7 @@ def world(tmp_path):
         "category": cat(conn, "VINYL"),
         "supplier": add_supplier(conn, "Bounds Supplier"),
     }
-    add_partner(conn, "Bounds Partner", 100)
+    ids["partner"] = add_partner(conn, "Bounds Partner", 100)
     order = record_order(
         conn, "WEBSITE", [{"product_id": ids["product"], "quantity": 1, "unit_price": 100_000}],
         shipping_charge=0, postage_cost=0, packaging_kit_id=None,
@@ -124,12 +124,9 @@ CASES = {
     "settlement.amount_received": ("post", lambda i: "/settlements",
                                    lambda i, v: {"payment_method_id": i["method"], "settled_date": "2026-01-01",
                                                  "amount_received": v, "order_ids": [i["order"]]}, "amount_received"),
-    "distribution.total_amount_distributed": ("post", lambda i: "/distributions",
-                                              lambda i, v: {"period_start": "2026-01-01", "period_end": "2026-01-31",
-                                                            "total_amount_distributed": v}, "total_amount_distributed"),
-    "distribution_preview.total_amount_distributed": ("post", lambda i: "/distributions/preview",
-                                                      lambda i, v: {"period_start": "2026-01-01", "period_end": "2026-01-31",
-                                                                    "total_amount_distributed": v}, "total_amount_distributed"),
+    "partner_movement.amount": ("post", lambda i: "/partner-movements",
+                                lambda i, v: {"partner_id": i["partner"], "kind": "WITHDRAWAL", "movement_date": "2026-01-01",
+                                              "amount": v}, "amount"),
     "setting.default_shipping_charge": ("put", lambda i: "/settings/default_shipping_charge",
                                         lambda i, v: {"value": v}, "value"),
     "setting.default_postage_estimate": ("put", lambda i: "/settings/default_postage_estimate",
@@ -162,7 +159,7 @@ def test_an_amount_below_minus_the_bound_is_422_amount_too_large(world, name):
     assert response.json()["error"]["code"] == "AMOUNT_TOO_LARGE"
 
 
-@pytest.mark.parametrize("name", [n for n in CASES if not n.startswith(("setting.", "distribution"))])
+@pytest.mark.parametrize("name", [n for n in CASES if not n.startswith("setting.")])
 def test_a_negative_amount_inside_the_bound_stays_a_per_field_422_from_db(world, name):
     """>= 0 is still decided in db/ (it runs before any write): 422 on the field, not the bound code."""
     client, ids, conn = world
