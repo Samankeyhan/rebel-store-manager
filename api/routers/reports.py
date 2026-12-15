@@ -10,6 +10,7 @@ from api.schemas.reports import (
     CategoryReportOut,
     ChannelBreakdownOut,
     ExpenseBreakdownOut,
+    MoneyPositionOut,
     MoneyToComeOut,
     PaymentMethodReportRowOut,
     ProductPerformanceOut,
@@ -24,6 +25,7 @@ from api.schemas.reports import (
 )
 from db.cash_profit import get_cash_profit, get_money_to_come, reconcile
 from db.distributions import get_distributable_by_month
+from db.money_position import get_money_position
 from db.orders import get_revenue_summary
 from db.reports import (
     get_category_performance,
@@ -196,3 +198,10 @@ def read_payment_method_report(
     settled_* cover settlements by settled_date."""
     rows = get_payment_method_report(conn, start_date=start_date, end_date=end_date)
     return [PaymentMethodReportRowOut.model_validate(r) for r in rows]
+
+
+@router.get("/money-position", response_model=MoneyPositionOut)
+def read_money_position(conn: sqlite3.Connection = Depends(get_db)) -> MoneyPositionOut:
+    """What the business has, owes and is worth at the end of each month with a saved bank balance, and why worth moved
+    since the previous one (accounting-rules section 26)."""
+    return MoneyPositionOut.model_validate(get_money_position(conn))

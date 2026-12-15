@@ -80,7 +80,6 @@ export const S = {
   staleBody: (n: number) =>
     `موجودی ${formatNumber(n)} کالا از زمان بارگذاری صفحه عوض شده. چیزی ثبت نشد؛ شمارش‌تان نگه داشته شده و ردیف‌ها علامت خورده‌اند. آن‌ها را دوباره بررسی کنید.`, // NEW
   applyFailed: "ثبت شمارش انجام نشد", // NEW
-  errorCode: "کد خطا", // NEW
 
   resultTitle: "شمارش ثبت شد", // NEW
   resultBody: (n: number, same: number) =>

@@ -121,6 +121,9 @@ export const S = {
   colRunning: "مانده", // NEW
   movementsTitle: "برداشت‌ها و واریزها", // NEW
   settle: "تسویه", // NEW
+  profitToCome: "سهم از سود در راه", // NEW
+  profitToComeCurrent: "پس از دریافت به شرکای فعلی می‌رسد", // NEW
+  profitToComeNew: "پس از دریافت با سهم جدید حساب می‌شود", // NEW
   settleHelp: "این شریک دیگر سهمی ندارد؛ «تسویه» برداشت یا واریز آخر را برای صفر شدن مانده آماده می‌کند.", // NEW
   deactivate: "غیرفعال‌سازی", // NEW
   deactivateTitle: (name: string) => `غیرفعال‌سازی ${name}`, // NEW

@@ -6,6 +6,7 @@ Balance = earned − withdrawals + deposits; the balances sum to what is availab
 import sqlite3
 from datetime import date, timedelta
 
+from db.cash_profit import get_money_to_come
 from db.distributions import compute_share_amounts, get_distributable_by_month
 from db.errors import NotFoundError
 from db.jalali import to_jalali
@@ -16,7 +17,7 @@ from db.partner_money import (
     list_partner_movements,
     signed_amount,
 )
-from db.partner_shares import has_current_or_later_share, load_share_sets, set_in_force
+from db.partner_shares import current_month_start, has_current_or_later_share, load_share_sets, set_in_force
 from db.partners import list_partners
 from db.reports import get_profit_and_loss
 from db.timeutil import parse_calendar_date
@@ -121,6 +122,44 @@ def get_partner_balances(conn: sqlite3.Connection) -> dict:
         "unallocated": ledger["unallocated"],
         "available": ledger["available"],
         "has_share_set": int(bool(load_share_sets(conn))),
+    }
+
+
+def get_profit_to_come_shares(conn: sqlite3.Connection) -> dict:
+    """For information (section 11): each partner's share, under the shares in force this month, of the profit still to come
+    (`cash_profit.get_money_to_come`, today). It goes to the partners of the month it arrives in, so a partner who leaves or
+    whose share drops before then does not receive it. `share_bp` / `amount` are under the set in force this month (0 for a
+    partner it leaves out); `last_share_bp` / `last_amount` are under the latest set up to this month that gave the partner
+    a share: what a partner who has left held, the gap section 11 shows. Changes no balance. {as_of, profit_to_come,
+    unknown_profit_cash, has_share_set, partners: [{partner_id, name, is_active, share_bp, amount, last_share_bp,
+    last_amount}]}."""
+    to_come = get_money_to_come(conn)
+    profit = to_come["total"]["profit"]
+    sets = load_share_sets(conn)
+    month_start = current_month_start(conn)
+    share_set = set_in_force(sets, month_start)
+    amounts = split_month(share_set, profit)
+    shares = {line["partner_id"]: line["basis_points"] for line in share_set["lines"]} if share_set else {}
+    # newest first: the latest set up to this month in which the partner has a share
+    started = [s for s in reversed(sets) if s["effective_from"] <= month_start] or sets[:1]
+
+    def last_share(partner_id: int) -> tuple[int, int]:
+        for s in started:
+            if any(line["partner_id"] == partner_id and line["basis_points"] > 0 for line in s["lines"]):
+                bp = next(line["basis_points"] for line in s["lines"] if line["partner_id"] == partner_id)
+                return bp, split_month(s, profit)[partner_id]
+        return 0, 0
+    return {
+        "as_of": to_come["as_of"],
+        "profit_to_come": profit,
+        "unknown_profit_cash": to_come["total"]["unknown_profit_cash"],
+        "has_share_set": int(share_set is not None),
+        "partners": [
+            {"partner_id": p["id"], "name": p["name"], "is_active": p["is_active"],
+             "share_bp": shares.get(p["id"], 0), "amount": amounts.get(p["id"], 0),
+             "last_share_bp": last_share(p["id"])[0], "last_amount": last_share(p["id"])[1]}
+            for p in list_partners(conn, active_only=False)
+        ],
     }
 
 

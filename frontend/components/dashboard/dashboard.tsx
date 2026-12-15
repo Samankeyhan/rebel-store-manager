@@ -10,6 +10,7 @@ import { JalaliDateRangePicker, type IsoDateRange } from "@/components/jalali-da
 import { btnClass } from "@/components/record-sale/primitives"
 import { formatJalali, wholeMonthLabel, type IsoRange } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
+import { BankReminder } from "@/components/cash-position/bank-reminder"
 import { D } from "./copy"
 import { AwaitingCard } from "./awaiting-card"
 import { ConsignmentCard } from "./consignment-card"
@@ -87,6 +88,8 @@ export function Dashboard() {
           </Link>
         </div>
       )}
+
+      <BankReminder mobile={mobile} />
 
       <KpiCards
         periodWord={periodWord}

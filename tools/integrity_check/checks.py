@@ -18,6 +18,7 @@ from db import cash_profit, jalali
 from db.consignments import get_consignment_summary
 from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_half_even
 from db.distributions import compute_share_amounts, get_distributable_by_month, get_profit_distribution
+from db.money_position import get_money_position
 from db.name_keys import find_name_collisions
 from db.order_lots import LOT_REASONS, replay
 from db.partner_balances import get_partner_balances
@@ -27,8 +28,9 @@ from db.payment_methods import compute_expected_settlement_date, compute_fee, ge
 from db.purchases import list_purchases
 from db.reports import get_profit_and_loss, get_purchases_summary
 from db.settlements import get_settlement
-from db.supplier_payments import get_payables
-from db.timeutil import local_day
+from db.stock_value import stock_value_as_of
+from db.supplier_payments import get_payables, payables_as_of, payables_outstanding
+from db.timeutil import local_day, today_local
 from tools.integrity_check.report import CheckResult, Row
 
 PAID_STATUSES = ("PAID", "COMPLETED")
@@ -1212,6 +1214,67 @@ def check_consignments(conn: sqlite3.Connection, schema: int) -> CheckResult:
     return result
 
 
+# ------------------------------------------------------------------ q. money position
+
+
+def check_money_position(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 26: each saved bank balance sits on the last day of its Jalali month and was valued after the month ended; per
+    month has − owes = worth with has and owes adding up from their parts; the change since the previous saved month is its
+    explained part plus the unexplained rest; and, as of today, payables and stock at cost equal what the payables list and
+    the current stock say."""
+    result = CheckResult("q", "Money position")
+    for entry in conn.execute("SELECT * FROM bank_balances ORDER BY jalali_year, jalali_month").fetchall():
+        last = jalali.month_range(entry["jalali_year"], entry["jalali_month"])[1].isoformat()
+        if entry["balance_day"] != last:
+            result.fails.append(Row("bank_balances", entry["id"], "balance_day", entry["balance_day"], last,
+                                    note="the last day of its Jalali month"))
+        if local_day(entry["stock_valued_at"], conn).isoformat() <= entry["balance_day"]:
+            result.fails.append(Row("bank_balances", entry["id"], "stock_valued_at", entry["stock_valued_at"],
+                                    f"after {entry['balance_day']}", note="the stock is valued once the month has ended"))
+
+    rows = get_money_position(conn)["rows"]
+    for row in rows:
+        month = f"{row['jalali_year']}-{row['jalali_month']:02d}"
+        parts = {
+            "has": row["bank_balance"] + row["to_come_cash"] + row["stock_at_cost"] + row["goods_out_at_cost"],
+            "owes": row["payables"] + row["advances"],
+            "stock_at_cost": row["stock_materials_at_cost"] + row["stock_products_at_cost"],
+            "worth": row["has"] - row["owes"],
+        }
+        for field, expected in parts.items():
+            if row[field] != expected:
+                result.fails.append(_money_row("money_position", month, field, row[field], expected, "its parts"))
+        change = row["change"]
+        if change is not None:
+            explained = (change["accrual_net_profit"] + change["settlement_differences"] - change["withdrawn"]
+                         + change["deposited"])
+            for field, stored, expected in (
+                ("expected", change["expected"], explained),
+                ("change", change["change"], change["expected"] + change["unexplained"]),
+            ):
+                if stored != expected:
+                    result.fails.append(_money_row("money_position", month, field, stored, expected, "explained + unexplained"))
+
+    today = today_local(conn)
+    if payables_as_of(conn, today) != payables_outstanding(conn):
+        result.fails.append(_money_row("supplier_payments", "today", "payables_as_of", payables_as_of(conn, today),
+                                       payables_outstanding(conn), "payables as of today = payables outstanding"))
+    stock_now = sum(
+        (round_half_even(_exact(r["current_stock"]) * r["unit_cost"])
+         for r in conn.execute("SELECT current_stock, unit_cost FROM materials WHERE type = 'STOCK' AND current_stock > 0")),
+        0,
+    ) + sum(
+        r["current_stock"] * r["unit_cost"]
+        for r in conn.execute("SELECT current_stock, unit_cost FROM products WHERE current_stock > 0 AND unit_cost IS NOT NULL")
+    )
+    stock_as_of = stock_value_as_of(conn, today)["total"]
+    if stock_as_of != stock_now:
+        result.fails.append(_money_row("stock", "today", "stock_value_as_of", stock_as_of, stock_now,
+                                       "stock at cost as of today = current stock × unit cost"))
+    result.summary = f"{len(rows)} saved months checked"
+    return result
+
+
 @dataclass(frozen=True)
 class Check:
     key: str
@@ -1240,6 +1303,7 @@ CHECKS = [
     Check("n", "Orders waiting for materials", 18, check_awaiting_orders, "ordered_at exists from migration 018"),
     Check("o", "Distributable profit (cash basis)", 19, check_cash_profit, "its figures subtract the withdrawals of migration 019"),
     Check("p", "Partner money", 19, check_partner_money, "withdrawals, share sets and closings exist from migration 019"),
+    Check("q", "Money position", 19, check_money_position, "bank balances exist from migration 019"),
 ]
 
 

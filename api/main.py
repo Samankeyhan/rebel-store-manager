@@ -18,6 +18,7 @@ from api.routers import (
     adjustments,
     audit,
     backups,
+    bank_balances,
     catalog,
     categories,
     closings,
@@ -177,6 +178,7 @@ app.include_router(postage.router)
 app.include_router(partners.router)
 app.include_router(distributions.router)
 app.include_router(closings.router)
+app.include_router(bank_balances.router)
 app.include_router(settings.router)
 app.include_router(reports.router)
 app.include_router(catalog.router)

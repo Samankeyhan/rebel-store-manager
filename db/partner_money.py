@@ -35,6 +35,20 @@ def net_withdrawn_through(conn: sqlite3.Connection, day: str | date) -> int:
     return row["total"]
 
 
+def movement_totals(conn: sqlite3.Connection, start_day: str | date, end_day: str | date) -> dict:
+    """{withdrawn, deposited}: the movements dated from the local day `start_day` through `end_day`."""
+    start_day = validate_calendar_date(start_day.isoformat() if isinstance(start_day, date) else start_day)
+    end_day = validate_calendar_date(end_day.isoformat() if isinstance(end_day, date) else end_day)
+    start_utc, end_utc = to_utc_range(start_day, end_day, conn)
+    row = conn.execute(
+        "SELECT COALESCE(SUM(CASE WHEN kind = 'WITHDRAWAL' THEN amount END), 0) AS withdrawn, "
+        "COALESCE(SUM(CASE WHEN kind = 'DEPOSIT' THEN amount END), 0) AS deposited FROM partner_movements "
+        "WHERE movement_date >= ? AND movement_date < ?",
+        (start_utc, end_utc),
+    ).fetchone()
+    return {"withdrawn": row["withdrawn"], "deposited": row["deposited"]}
+
+
 def _movement_row(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     movement = dict(row)
     movement["day"] = local_day(movement["movement_date"], conn).isoformat()

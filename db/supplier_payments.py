@@ -10,12 +10,13 @@ closed day (section 11) never refuses them. `record_purchase_payment` is the pur
 A supplier that has payments must not be deleted (there is no supplier delete; the foreign key refuses it too)."""
 
 import sqlite3
+from datetime import date
 
 from db.audit import audited
 from db.connection import transaction
 from db.costing import check_money
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
-from db.timeutil import local_day, normalize_record_date, refuse_future_day, to_utc_range
+from db.timeutil import local_day, normalize_record_date, refuse_future_day, to_utc_range, validate_calendar_date
 
 METHODS = ("CASH", "CARD", "BANK_TRANSFER", "CHEQUE", "OTHER")
 PAYMENT_MODES = ("FULL", "NONE", "PARTIAL")
@@ -305,6 +306,22 @@ def payables_outstanding(conn: sqlite3.Connection) -> int:
     """Everything owed to suppliers now: Σ (total − paid) over ACTIVE purchase invoices."""
     return conn.execute(
         f"SELECT COALESCE(SUM({total_sql()} - {paid_sql()}), 0) FROM purchase_invoices WHERE status = 'ACTIVE'"
+    ).fetchone()[0]
+
+
+def payables_as_of(conn: sqlite3.Connection, day: str | date) -> int:
+    """What was owed to suppliers at the end of the local day: Σ (total − paid) over the ACTIVE purchase invoices dated on or
+    before it, where paid counts only the payments dated on or before it (section 26). A purchase cancelled since is left out
+    (the cancel removed its payments), like the other as-of figures that read today's statuses."""
+    day = validate_calendar_date(day.isoformat() if isinstance(day, date) else day)
+    _, end_utc = to_utc_range(None, day, conn)
+    return conn.execute(
+        f"SELECT COALESCE(SUM(t.total - t.paid), 0) FROM ("
+        f"SELECT {total_sql()} AS total, (SELECT COALESCE(SUM(spa.amount), 0) FROM supplier_payment_allocations AS spa "
+        f"JOIN supplier_payments AS sp ON sp.id = spa.payment_id "
+        f"WHERE spa.purchase_invoice_id = purchase_invoices.id AND sp.payment_date < ?) AS paid "
+        f"FROM purchase_invoices WHERE status = 'ACTIVE' AND purchase_date < ?) AS t",
+        (end_utc, end_utc),
     ).fetchone()[0]
 
 

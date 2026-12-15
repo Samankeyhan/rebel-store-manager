@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Alert, Btn } from "@/components/record-sale/primitives"
 import { cn } from "@/lib/utils"
 import { P } from "./copy"
+import { ErrorCodeLine } from "@/components/common/error-code-line"
 
 /**
  * Edit/add panel (design 05 drawers): 460px, full height, pinned to the
@@ -102,12 +103,7 @@ export function SaveError({ message, code }: { message: string; code: string }) 
   return (
     <Alert tone="err" title={P.saveFailed}>
       <div dir="auto">{message}</div>
-      <div className="mt-1 text-xs text-text-3">
-        {P.errorCode}{" "}
-        <span dir="ltr" className="inline-block font-mono">
-          {code}
-        </span>
-      </div>
+      <ErrorCodeLine code={code} />
     </Alert>
   )
 }

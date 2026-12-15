@@ -70,6 +70,26 @@ class PartnerBalancesOut(_Out):
     has_share_set: int
 
 
+class ProfitToComeShareOut(_Out):
+    partner_id: int
+    name: str
+    is_active: int
+    share_bp: int
+    amount: Rial
+    last_share_bp: int
+    last_amount: Rial
+
+
+class ProfitToComeSharesOut(_Out):
+    """Each partner's share of the profit still to come, under today's shares (information; changes no balance)."""
+
+    as_of: str
+    profit_to_come: Rial
+    unknown_profit_cash: Rial
+    has_share_set: int
+    partners: list[ProfitToComeShareOut]
+
+
 class PartnerMovementOut(_Out):
     id: int
     partner_id: int

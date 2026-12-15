@@ -384,7 +384,6 @@ export const T = {
     `«${name}»: بعد از این فروش ${after} ${unit} می‌ماند و سفارش‌های در انتظار متریال ${waiting} ${unit} لازم دارند.`, // NEW
   warnNote: "موجودی رزرو نمی‌شود؛ این فقط یک هشدار است و فروش ثبت می‌شود.", // NEW
   saveFailedTitle: "ثبت سفارش انجام نشد",
-  errorCode: "کد خطا:",
 
   // success
   successTitle: "فروش ثبت شد",

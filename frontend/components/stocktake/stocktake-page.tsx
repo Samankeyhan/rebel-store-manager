@@ -33,6 +33,7 @@ import { buildRows, type StockRow } from "./figures"
 import { ResultCard } from "./result-card"
 import { ReviewDialog } from "./review-dialog"
 import { useStocktakeData } from "./use-stocktake-data"
+import { ErrorCodeLine } from "@/components/common/error-code-line"
 
 function browserStorage(): StorageLike | null {
   try {
@@ -343,12 +344,7 @@ export function StocktakePage() {
         <Alert tone={banner.tone} title={banner.title}>
           {banner.body && <div dir="auto">{banner.body}</div>}
           {banner.code && (
-            <div className="mt-1 text-xs text-text-3">
-              {S.errorCode}{" "}
-              <span dir="ltr" className="inline-block font-mono">
-                {banner.code}
-              </span>
-            </div>
+            <ErrorCodeLine code={banner.code} />
           )}
         </Alert>
       )}

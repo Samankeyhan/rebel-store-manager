@@ -4,7 +4,7 @@ import * as React from "react"
 import { Loader2, UserPlus, X } from "lucide-react"
 import { DrawerShell, SaveError, textInputClass } from "@/components/products/drawer-shell"
 import { Btn, Help, InlineMessage, Label } from "@/components/record-sale/primitives"
-import { ApiError, saveShareSet, type PartnerBalance, type ShareSets } from "@/lib/api"
+import { ApiError, getProfitToComeShares, saveShareSet, type PartnerBalance, type ProfitToComeShares, type ShareSets } from "@/lib/api"
 import { jalaliMonthName } from "@/lib/jalali"
 import {
   HUNDRED_PERCENT,
@@ -19,11 +19,19 @@ import {
 } from "@/lib/partners"
 import { cn } from "@/lib/utils"
 import { S, percentErrorText } from "./copy"
+import { ProfitToComeLine } from "./profit-to-come-line"
 import { errorText } from "./shared"
 
 type NewRow = { key: number; name: string; pct: string }
 
 const monthValue = (m: MonthKey) => `${m.year}-${m.month}`
+
+/** The profit-to-come line under a partner whose share this save would change or drop (nothing otherwise). */
+function GapLine({ toCome, partnerId, newBp }: { toCome: ProfitToComeShares; partnerId: number; newBp: number }) {
+  const now = toCome.partners.find((p) => p.partner_id === partnerId)
+  if (!now || now.share_bp === newBp || now.amount <= 0) return null
+  return <ProfitToComeLine amount={now.amount} becomes={newBp === 0 ? "current" : "new"} />
+}
 
 /**
  * «تغییر سهم‌ها»: the whole set of shares from one Jalali month on, new
@@ -52,6 +60,19 @@ export function ShareDialog({
   const [busy, setBusy] = React.useState(false)
   const [saveError, setSaveError] = React.useState<{ message: string; code: string } | null>(null)
   const nextKey = React.useRef(0)
+  // For information only: what each partner's current share of the profit still to come is (null while loading or on failure).
+  const [toCome, setToCome] = React.useState<ProfitToComeShares | null>(null)
+  React.useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    getProfitToComeShares().then(
+      (d) => !cancelled && setToCome(d),
+      () => !cancelled && setToCome(null)
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   const active = partners.filter((p) => p.is_active === 1)
   const prefill = (at: MonthKey) => {
@@ -196,6 +217,7 @@ export function ShareDialog({
                 {percentInput(id, p.name, texts[p.partner_id] ?? "", (t) => setTexts((x) => ({ ...x, [p.partner_id]: t })), !!r?.error)}
               </div>
               {r?.error && <InlineMessage severity="error">{percentErrorText(r.error)}</InlineMessage>}
+              {!r?.error && r && toCome && <GapLine toCome={toCome} partnerId={p.partner_id} newBp={r.bp} />}
             </div>
           )
         })}

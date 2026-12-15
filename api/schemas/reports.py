@@ -430,3 +430,63 @@ class ReconciliationOut(BaseModel):
     settlement_differences: Rial
     difference: Rial
     advances: Rial
+
+
+class MoneyPositionChangeOut(BaseModel):
+    """How worth moved since the previous saved month: accrual_net_profit + settlement_differences − withdrawn + deposited =
+    expected; change = expected + unexplained."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    previous_balance_day: str
+    previous_worth: Rial
+    change: Rial
+    accrual_net_profit: Rial
+    settlement_differences: Rial
+    withdrawn: Rial
+    deposited: Rial
+    expected: Rial
+    unexplained: Rial
+    distributable_profit: Rial
+    net_withdrawn: Rial
+    withdrawn_over_profit: Rial
+
+
+class MoneyPositionRowOut(BaseModel):
+    """has = bank_balance + to_come_cash + stock_at_cost + goods_out_at_cost; owes = payables + advances; worth = has − owes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    jalali_year: int
+    jalali_month: int
+    balance_day: str
+    note: str | None
+    bank_balance: Rial
+    to_come_cash: Rial
+    to_come_unknown_cash: Rial
+    stock_materials_at_cost: Rial
+    stock_products_at_cost: Rial
+    stock_at_cost: Rial
+    stock_valued_at: str
+    goods_out_at_cost: Rial
+    has: Rial
+    payables: Rial
+    advances: Rial
+    owes: Rial
+    worth: Rial
+    change: MoneyPositionChangeOut | None
+
+
+class MissingMonthOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    jalali_year: int
+    jalali_month: int
+    balance_day: str
+
+
+class MoneyPositionOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rows: list[MoneyPositionRowOut]
+    missing_month: MissingMonthOut | None

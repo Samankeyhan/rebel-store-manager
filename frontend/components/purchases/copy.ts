@@ -110,7 +110,6 @@ export const U = {
   serviceTotal: "مبلغ خدمت باید بیشتر از صفر باشد؛ بهای هر واحد خدمت از همین مبلغ ساخته می‌شود.", // NEW
   totalZero: "مبلغ صفر است؛ میانگین بهای این کالا پایین می‌آید.", // NEW
   saveFailed: "ثبت نشد", // NEW
-  errorCode: "کد خطا:", // NEW
 
   // preview (one per line)
   previewTitle: "پیش‌نمایش بهای تمام‌شده",

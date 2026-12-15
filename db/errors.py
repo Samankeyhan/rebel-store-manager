@@ -41,6 +41,7 @@ class ErrorCode(StrEnum):
     CLOSING_NOT_AFTER_LAST           period_end (the latest closing's): a closing must end after it
     CLOSING_NOT_LATEST               closing_id, latest_id: only the latest closing can be reopened
     CLOSING_ALREADY_REOPENED         closing_id
+    BANK_MONTH_NOT_ENDED             jalali_year, jalali_month, month_end: a bank balance is saved only for a month that has ended
     CATEGORY_IN_USE                  item_count
     CATEGORY_HAS_SUBCATEGORIES       -
     CATEGORY_PARENT_INACTIVE         -
@@ -198,6 +199,7 @@ class ErrorCode(StrEnum):
     CLOSING_NOT_AFTER_LAST = "CLOSING_NOT_AFTER_LAST"
     CLOSING_NOT_LATEST = "CLOSING_NOT_LATEST"
     CLOSING_ALREADY_REOPENED = "CLOSING_ALREADY_REOPENED"
+    BANK_MONTH_NOT_ENDED = "BANK_MONTH_NOT_ENDED"
 
     # Categories
     CATEGORY_IN_USE = "CATEGORY_IN_USE"

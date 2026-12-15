@@ -13,11 +13,17 @@ from api.schemas.partners import (
     PartnerMovementPreviewOut,
     PartnerMovementUpdate,
     PartnerOut,
+    ProfitToComeSharesOut,
     ShareSetCreate,
     ShareSetsOut,
 )
 from db.errors import NotFoundError
-from db.partner_balances import get_partner_balances, get_partner_detail, preview_partner_movement
+from db.partner_balances import (
+    get_partner_balances,
+    get_partner_detail,
+    get_profit_to_come_shares,
+    preview_partner_movement,
+)
 from db.partner_money import (
     delete_partner_movement,
     get_partner_movement,
@@ -36,6 +42,12 @@ def read_partners(
     active_only: bool = True, conn: sqlite3.Connection = Depends(get_db)
 ) -> list[PartnerOut]:
     return [PartnerOut.model_validate(p) for p in list_partners(conn, active_only)]
+
+
+@router.get("/partners/profit-to-come", response_model=ProfitToComeSharesOut)
+def read_profit_to_come_shares(conn: sqlite3.Connection = Depends(get_db)) -> ProfitToComeSharesOut:
+    """For information: each partner's share of the profit still to come (section 11). Changes no balance."""
+    return ProfitToComeSharesOut.model_validate(get_profit_to_come_shares(conn))
 
 
 @router.get("/partners/balances", response_model=PartnerBalancesOut)

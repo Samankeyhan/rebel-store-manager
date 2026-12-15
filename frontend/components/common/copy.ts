@@ -14,6 +14,7 @@ export const M = {
   },
   tooLarge: "این مبلغ بیش از حد بزرگ است", // NEW
   reenter: "این مبلغ را دوباره وارد کنید.", // NEW
+  errorCode: "کد خطا:", // NEW
 }
 
 /** The message under a MoneyInput whose text gives no exact Rial amount. */

@@ -13,8 +13,10 @@ import {
   ApiError,
   deactivatePartner,
   getPartnerLedger,
+  getProfitToComeShares,
   listShareSets,
   type PartnerDetail,
+  type ProfitToComeShares,
   type ShareSets,
 } from "@/lib/api"
 import { bpText, settlementOf } from "@/lib/partners"
@@ -24,13 +26,14 @@ import { Figures } from "./balances-tab"
 import { S } from "./copy"
 import { MovementDialog, type MovementMode } from "./movement-dialog"
 import { MovementsList } from "./movements-list"
+import { ProfitToComeLine } from "./profit-to-come-line"
 import { Balance, ConfirmDialog, errorText, monthName } from "./shared"
 
 type Data =
   | { status: "loading" }
   | { status: "error" }
   | { status: "missing" }
-  | { status: "ready"; partner: PartnerDetail; shares: ShareSets }
+  | { status: "ready"; partner: PartnerDetail; shares: ShareSets; toCome: ProfitToComeShares | null }
 
 /** One partner: balance, month by month, withdrawals and deposits, share history, «تسویه» and deactivation. */
 export function PartnerView() {
@@ -49,8 +52,9 @@ export function PartnerView() {
 
   React.useEffect(() => {
     let cancelled = false
-    Promise.all([getPartnerLedger(id), listShareSets()]).then(
-      ([partner, shares]) => !cancelled && setData({ status: "ready", partner, shares }),
+    // The profit-to-come line is information: when it fails to load the page shows without it.
+    Promise.all([getPartnerLedger(id), listShareSets(), getProfitToComeShares().catch(() => null)]).then(
+      ([partner, shares, toCome]) => !cancelled && setData({ status: "ready", partner, shares, toCome }),
       (e: unknown) => !cancelled && setData({ status: e instanceof ApiError && e.status === 404 ? "missing" : "error" })
     )
     return () => {
@@ -87,8 +91,9 @@ export function PartnerView() {
       </div>
     )
 
-  const { partner, shares } = data
+  const { partner, shares, toCome } = data
   const settlement = partner.leaving ? settlementOf(partner.balance) : null
+  const gap = settlement ? toCome?.partners.find((p) => p.partner_id === partner.partner_id) : undefined
   const size = mobile ? "lg" : "md"
   const months = [...partner.months].reverse()
 
@@ -154,6 +159,7 @@ export function PartnerView() {
         )}
       </div>
       {settlement && <Help>{S.settleHelp}</Help>}
+      {gap && gap.last_amount > 0 && <ProfitToComeLine amount={gap.last_amount} becomes="current" />}
 
       {months.length > 0 && (
         <section className="flex flex-col gap-2">

@@ -48,6 +48,7 @@ import { useCurrency } from "@/lib/use-currency"
 import { ConsignmentOrderView } from "@/components/consignment/order-view"
 import { AwaitingBanner } from "@/components/awaiting/order-banner"
 import { A as AwaitingCopy } from "@/components/awaiting/copy"
+import { ErrorCodeLine } from "@/components/common/error-code-line"
 
 
 type Load =
@@ -232,7 +233,7 @@ export function OrderDetail() {
       tone: "err",
       title: D.actionFailed,
       text: error.message,
-      code: error.status === 0 ? "NET_TIMEOUT" : `ORDERS_${error.status}`,
+      code: error.status === 0 ? "NET_TIMEOUT" : (error.code ?? `ORDERS_${error.status}`),
     })
   }
 
@@ -357,12 +358,7 @@ export function OrderDetail() {
     >
       <div dir="auto">{banner.text}</div>
       {banner.code && (
-        <div className="mt-1 text-xs text-text-3">
-          {L.errorCode}{" "}
-          <span dir="ltr" className="inline-block font-mono">
-            {banner.code}
-          </span>
-        </div>
+        <ErrorCodeLine code={banner.code} />
       )}
     </Alert>
   )
@@ -547,12 +543,7 @@ function NotFound({
           </Link>
         </div>
         {code && !mobile && (
-          <div className="text-xs text-text-3">
-            {L.errorCode}{" "}
-            <span dir="ltr" className="inline-block font-mono">
-              {code}
-            </span>
-          </div>
+          <ErrorCodeLine code={code} className="text-xs text-text-3" />
         )}
       </div>
     </section>

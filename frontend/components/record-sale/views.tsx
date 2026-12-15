@@ -13,6 +13,7 @@ import type { Banner } from "./derive"
 import { AwaitingBadge } from "@/components/common/status"
 import { Alert, Btn, ChannelBadge, StatusBadge, btnClass, cardClass } from "./primitives"
 import type { ServerIssue } from "./state"
+import { ErrorCodeLine } from "@/components/common/error-code-line"
 
 // ── Blocking / soft banners at the top of the form ──────────────────────
 
@@ -119,12 +120,7 @@ export function ServerAlert({
     return (
       <Alert tone="err" title={T.saveFailedTitle}>
         <div dir="auto">{issue.message}</div>
-        <div className="mt-1 text-xs text-text-3">
-          {T.errorCode}{" "}
-          <span dir="ltr" className="inline-block font-mono">
-            {issue.code}
-          </span>
-        </div>
+        <ErrorCodeLine code={issue.code} />
       </Alert>
     )
   }
@@ -381,12 +377,7 @@ export function LoadErrorView({ code, onRetry, mobile }: { code: string; onRetry
     <div className="flex flex-col gap-5">
       <Alert tone="err" icon={<CloudOff className="size-5" />} title={T.loadErrorTitle} action={retry}>
         {T.loadErrorBody}
-        <div className="mt-1 text-xs text-text-3">
-          {T.errorCode}{" "}
-          <span dir="ltr" className="inline-block font-mono">
-            {code}
-          </span>
-        </div>
+        <ErrorCodeLine code={code} />
       </Alert>
       <section role="group" className={cn(cardClass, "opacity-55")} aria-disabled="true">
         <div className="border-b border-border px-5 py-4">

@@ -1674,6 +1674,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partners/profit-to-come": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Profit To Come Shares
+         * @description For information: each partner's share of the profit still to come (section 11). Changes no balance.
+         */
+        get: operations["read_profit_to_come_shares_partners_profit_to_come_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/partners/balances": {
         parameters: {
             query?: never;
@@ -1928,6 +1948,47 @@ export interface paths {
         put?: never;
         /** Reopen */
         post: operations["reopen_closings__closing_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank-balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bank Balances
+         * @description Every ended month from the first with any activity, with its saved bank balance (or null), and the month whose
+         *     balance is missing, if the one that just ended has none (accounting-rules section 26).
+         */
+        get: operations["read_bank_balances_bank_balances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank-balances/{jalali_year}/{jalali_month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Bank Balance
+         * @description Save (or change) the bank balance of an ended month; the stock value is frozen when the month is first saved.
+         */
+        put: operations["put_bank_balance_bank_balances__jalali_year___jalali_month__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2269,6 +2330,27 @@ export interface paths {
          *     settled_* cover settlements by settled_date.
          */
         get: operations["read_payment_method_report_reports_payment_methods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/money-position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Money Position
+         * @description What the business has, owes and is worth at the end of each month with a saved bank balance, and why worth moved
+         *     since the previous one (accounting-rules section 26).
+         */
+        get: operations["read_money_position_reports_money_position_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3023,6 +3105,74 @@ export interface components {
             last: components["schemas"]["BackupStatus"] | null;
             /** Items */
             items: components["schemas"]["BackupItem"][];
+        };
+        /** BankBalanceOut */
+        BankBalanceOut: {
+            /** Id */
+            id: number;
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Balance Day */
+            balance_day: string;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /**
+             * Materials Value At Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            materials_value_at_cost: number;
+            /**
+             * Products Value At Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            products_value_at_cost: number;
+            /**
+             * Stock Value At Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            stock_value_at_cost: number;
+            /** Stock Valued At */
+            stock_valued_at: string;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** BankBalanceSave */
+        BankBalanceSave: {
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Note */
+            note?: string | null;
+        };
+        /** BankBalancesOut */
+        BankBalancesOut: {
+            /** Months */
+            months: components["schemas"]["BankMonthOut"][];
+            missing_month: components["schemas"]["MissingBankMonthOut"] | null;
+        };
+        /**
+         * BankMonthOut
+         * @description One ended month; `entry` is its saved bank balance, or null.
+         */
+        BankMonthOut: {
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Balance Day */
+            balance_day: string;
+            entry: components["schemas"]["BankBalanceOut"] | null;
         };
         /**
          * BlockerOut
@@ -4703,7 +4853,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            code: "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_MONTH_NOT_ENDED";
+            code: "BANK_MONTH_NOT_ENDED" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_MONTH_NOT_ENDED";
             details: components["schemas"]["MonthEndDetails"];
         };
         /** ErrorBodyMonthSettled */
@@ -6298,6 +6448,15 @@ export interface components {
             /** Min Stock */
             min_stock?: number | null;
         };
+        /** MissingBankMonthOut */
+        MissingBankMonthOut: {
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Balance Day */
+            balance_day: string;
+        };
         /**
          * MissingMaterialOut
          * @description A recipe material whose cost is 0 ("not entered"): why a recipe cost is incomplete.
@@ -6307,6 +6466,162 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** MissingMonthOut */
+        MissingMonthOut: {
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Balance Day */
+            balance_day: string;
+        };
+        /**
+         * MoneyPositionChangeOut
+         * @description How worth moved since the previous saved month: accrual_net_profit + settlement_differences − withdrawn + deposited =
+         *     expected; change = expected + unexplained.
+         */
+        MoneyPositionChangeOut: {
+            /** Previous Balance Day */
+            previous_balance_day: string;
+            /**
+             * Previous Worth
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            previous_worth: number;
+            /**
+             * Change
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            change: number;
+            /**
+             * Accrual Net Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            accrual_net_profit: number;
+            /**
+             * Settlement Differences
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            settlement_differences: number;
+            /**
+             * Withdrawn
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            withdrawn: number;
+            /**
+             * Deposited
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposited: number;
+            /**
+             * Expected
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            expected: number;
+            /**
+             * Unexplained
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unexplained: number;
+            /**
+             * Distributable Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            distributable_profit: number;
+            /**
+             * Net Withdrawn
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            net_withdrawn: number;
+            /**
+             * Withdrawn Over Profit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            withdrawn_over_profit: number;
+        };
+        /** MoneyPositionOut */
+        MoneyPositionOut: {
+            /** Rows */
+            rows: components["schemas"]["MoneyPositionRowOut"][];
+            missing_month: components["schemas"]["MissingMonthOut"] | null;
+        };
+        /**
+         * MoneyPositionRowOut
+         * @description has = bank_balance + to_come_cash + stock_at_cost + goods_out_at_cost; owes = payables + advances; worth = has − owes.
+         */
+        MoneyPositionRowOut: {
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Balance Day */
+            balance_day: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Bank Balance
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            bank_balance: number;
+            /**
+             * To Come Cash
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            to_come_cash: number;
+            /**
+             * To Come Unknown Cash
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            to_come_unknown_cash: number;
+            /**
+             * Stock Materials At Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            stock_materials_at_cost: number;
+            /**
+             * Stock Products At Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            stock_products_at_cost: number;
+            /**
+             * Stock At Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            stock_at_cost: number;
+            /** Stock Valued At */
+            stock_valued_at: string;
+            /**
+             * Goods Out At Cost
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            goods_out_at_cost: number;
+            /**
+             * Has
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            has: number;
+            /**
+             * Payables
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            payables: number;
+            /**
+             * Advances
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            advances: number;
+            /**
+             * Owes
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            owes: number;
+            /**
+             * Worth
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            worth: number;
+            change: components["schemas"]["MoneyPositionChangeOut"] | null;
         };
         /** MoneyToComeOut */
         MoneyToComeOut: {
@@ -8111,6 +8426,51 @@ export interface components {
             net_profit: number;
             /** Order Count */
             order_count: number;
+        };
+        /** ProfitToComeShareOut */
+        ProfitToComeShareOut: {
+            /** Partner Id */
+            partner_id: number;
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: number;
+            /** Share Bp */
+            share_bp: number;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Last Share Bp */
+            last_share_bp: number;
+            /**
+             * Last Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            last_amount: number;
+        };
+        /**
+         * ProfitToComeSharesOut
+         * @description Each partner's share of the profit still to come, under today's shares (information; changes no balance).
+         */
+        ProfitToComeSharesOut: {
+            /** As Of */
+            as_of: string;
+            /**
+             * Profit To Come
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            profit_to_come: number;
+            /**
+             * Unknown Profit Cash
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unknown_profit_cash: number;
+            /** Has Share Set */
+            has_share_set: number;
+            /** Partners */
+            partners: components["schemas"]["ProfitToComeShareOut"][];
         };
         /** PurchaseAlreadyCancelledDetails */
         PurchaseAlreadyCancelledDetails: {
@@ -9987,6 +10347,7 @@ export interface components {
          *     CLOSING_NOT_AFTER_LAST           period_end (the latest closing's): a closing must end after it
          *     CLOSING_NOT_LATEST               closing_id, latest_id: only the latest closing can be reopened
          *     CLOSING_ALREADY_REOPENED         closing_id
+         *     BANK_MONTH_NOT_ENDED             jalali_year, jalali_month, month_end: a bank balance is saved only for a month that has ended
          *     CATEGORY_IN_USE                  item_count
          *     CATEGORY_HAS_SUBCATEGORIES       -
          *     CATEGORY_PARENT_INACTIVE         -
@@ -10103,7 +10464,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;
@@ -16745,6 +17106,62 @@ export interface operations {
             };
         };
     };
+    read_profit_to_come_shares_partners_profit_to_come_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitToComeSharesOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     read_partner_balances_partners_balances_get: {
         parameters: {
             query?: never;
@@ -17760,6 +18177,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosingOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_bank_balances_bank_balances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankBalancesOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_bank_balance_bank_balances__jalali_year___jalali_month__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jalali_year: number;
+                jalali_month: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankBalanceSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankBalanceOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -18879,6 +19415,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentMethodReportRowOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_money_position_reports_money_position_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyPositionOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

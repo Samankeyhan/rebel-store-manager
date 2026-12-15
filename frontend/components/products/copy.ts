@@ -163,7 +163,6 @@ export const P = {
   save: "ذخیره",
   cancel: "انصراف",
   saveFailed: "ذخیره انجام نشد", // NEW
-  errorCode: "کد خطا:",
 
   // material drawer
   addMaterialTitle: "اضافه کردن متریال", // NEW

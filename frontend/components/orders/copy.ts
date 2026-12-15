@@ -153,7 +153,6 @@ export const L = {
   errorBody: "سرور پاسخ نداد. فیلترهای شما حفظ شده‌اند؛ دوباره تلاش کنید.",
   errorBodyMobile: "سرور پاسخ نداد. فیلترهای شما حفظ شده‌اند.",
   retry: "تلاش دوباره",
-  errorCode: "کد خطا:",
 } as const
 
 export const D = {

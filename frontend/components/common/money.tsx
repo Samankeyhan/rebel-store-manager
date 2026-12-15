@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils"
  * text surrounds it. The unit is small and muted by default (dense tables);
  * `plainUnit` makes it inherit the text's own size/weight/colour; pass
  * `unitClassName` to adjust it, or `unit={false}` only where the unit already
- * sits right next to the figure.
+ * sits right next to the figure. `plus` writes «+» before a positive figure (a difference, such as a change in worth),
+ * inside the same isolated number, so it sits on the digits' left like the minus.
  */
 export function Money({
   value,
@@ -20,10 +21,12 @@ export function Money({
   className,
   unitClassName,
   plainUnit = false,
+  plus = false,
 }: {
   value: number
   unit?: boolean
   plainUnit?: boolean
+  plus?: boolean
   className?: string
   unitClassName?: string
 }) {
@@ -31,6 +34,7 @@ export function Money({
   return (
     <span className={cn("whitespace-nowrap", className)}>
       <span dir="ltr" className="tabular-nums">
+        {plus && value > 0 ? "\u200E+" : ""}
         {formatMoneyNumber(value, currency)}
       </span>
       {unit && (

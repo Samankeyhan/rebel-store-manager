@@ -10,6 +10,127 @@ import type { components } from "./api-types.ts"
 
 export type ErrorCode = components["schemas"]["ErrorCode"]
 
+/**
+ * Every code the backend can send. `Record<ErrorCode, true>` makes the compiler fail when a code is added to
+ * db/errors.py (and `npm run gen:api` run) without being listed here, so "known" cannot drift from the backend.
+ */
+export const ERROR_CODES: Record<ErrorCode, true> = {
+  APP_ERROR: true,
+  NOT_FOUND: true,
+  VALIDATION_FAILED: true,
+  CONFLICT: true,
+  INSUFFICIENT_STOCK: true,
+  MONTH_ALREADY_SETTLED: true,
+  ORDER_NOT_PAID: true,
+  ORDER_ALREADY_SETTLED: true,
+  DATE_IN_FUTURE: true,
+  PAYMENT_METHOD_INACTIVE: true,
+  PAYMENT_METHOD_REQUIRED: true,
+  PAYMENT_METHOD_NOT_FOUND: true,
+  PAYMENT_METHOD_RULE_PENDING: true,
+  PAYMENT_METHOD_DUPLICATE_NAME: true,
+  SETTLEMENT_MONTH_NOT_ENDED: true,
+  SETTLEMENT_NOTHING_PENDING: true,
+  SETTLEMENT_RACED: true,
+  SETTLEMENT_CONFLICT: true,
+  SETTLEMENT_DATE_BEFORE_MONTH_END: true,
+  SETTLEMENT_DATE_BEFORE_PAID: true,
+  SETTLEMENT_WHOLE_MONTHS_ONLY: true,
+  SETTLEMENT_ORDER_WRONG_METHOD: true,
+  SETTLEMENT_NOT_MONTHLY: true,
+  PERIOD_CLOSED: true,
+  SHARE_SUM: true,
+  SHARE_MONTH_PAST: true,
+  SHARE_SET_NOT_DELETABLE: true,
+  PARTNER_HAS_SHARE: true,
+  PARTNER_MOVEMENT_FROM_PAYOUT: true,
+  CLOSING_NOT_AFTER_LAST: true,
+  CLOSING_NOT_LATEST: true,
+  CLOSING_ALREADY_REOPENED: true,
+  BANK_MONTH_NOT_ENDED: true,
+  CATEGORY_IN_USE: true,
+  CATEGORY_HAS_SUBCATEGORIES: true,
+  CATEGORY_PARENT_INACTIVE: true,
+  CATEGORY_DUPLICATE_NAME: true,
+  PRODUCT_NO_RECIPE: true,
+  PRODUCT_NO_UNIT_COST: true,
+  COST_ALREADY_SET: true,
+  MATERIAL_NO_UNIT_COST: true,
+  SUPPLIER_NOT_FOUND: true,
+  NAME_DUPLICATE: true,
+  AMOUNT_TOO_LARGE: true,
+  QUANTITY_NOT_WHOLE: true,
+  QUANTITY_OUT_OF_RANGE: true,
+  PAID_DATE_NOT_ALLOWED: true,
+  PACKAGING_KIT_NOT_FOUND: true,
+  PACKAGING_KIT_INACTIVE: true,
+  STOCKTAKE_STALE: true,
+  ORDER_ALREADY_VOIDED: true,
+  ORDER_HAS_RETURN: true,
+  ORDER_NOT_COMMITTED: true,
+  STOCKTAKE_AFTER_SALE: true,
+  VOID_REASON_REQUIRED: true,
+  ORDER_BULK_NOT_ELIGIBLE: true,
+  ORDER_EDIT_NOT_ALLOWED: true,
+  ORDER_DUPLICATE_ITEM: true,
+  RECIPE_CHANGED_SINCE_SALE: true,
+  PRODUCT_INACTIVE: true,
+  ORDER_RETURN_NOT_ALLOWED: true,
+  SUPPLIER_REQUIRED_FOR_CREDIT: true,
+  SUPPLIER_PAYMENT_EXCEEDS_DUE: true,
+  SUPPLIER_PAYMENT_EXCEEDS_BALANCE: true,
+  SUPPLIER_PAYMENT_SUPPLIER_MISMATCH: true,
+  SUPPLIER_PAYMENT_ALLOCATION_MISMATCH: true,
+  SUPPLIER_PAYMENT_BEFORE_PURCHASE: true,
+  SUPPLIER_PAYMENT_NOT_FOUND: true,
+  PURCHASE_NOT_FOUND: true,
+  PURCHASE_DUPLICATE_ITEM: true,
+  SERVICE_PURCHASE_NEEDS_TOTAL: true,
+  PURCHASE_ALREADY_CANCELLED: true,
+  PURCHASE_HAS_PAYMENTS: true,
+  PURCHASE_STOCK_USED: true,
+  STOCKTAKE_AFTER_PURCHASE: true,
+  PURCHASE_COST_CHANGED_SINCE: true,
+  PURCHASE_COST_HISTORY_UNKNOWN: true,
+  PURCHASE_CORRECTION_BELOW_PAID: true,
+  CONSIGNEE_INACTIVE: true,
+  CONSIGNMENT_DUPLICATE_ITEM: true,
+  CONSIGNMENT_ALREADY_CANCELLED: true,
+  CONSIGNMENT_HAS_ACTIVITY: true,
+  STOCKTAKE_AFTER_HANDOVER: true,
+  CONSIGNMENT_LINE_MISMATCH: true,
+  CONSIGNMENT_QUANTITY_EXCEEDS_OUT: true,
+  CONSIGNMENT_DATE_BEFORE_HANDOVER: true,
+  CONSIGNMENT_ORDER_LOCKED: true,
+  CONSIGNMENT_SALE_HAS_PAYMENTS: true,
+  CONSIGNEE_PAYMENT_EXCEEDS_BALANCE: true,
+  CONSIGNEE_PAYMENT_EXCEEDS_DUE: true,
+  CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH: true,
+  CONSIGNEE_PAYMENT_ORDER_MISMATCH: true,
+  CONSIGNEE_PAYMENT_BEFORE_SALE: true,
+  ORDER_NOT_SHORT: true,
+  ORDER_AWAITING_MATERIALS: true,
+  ORDER_NOT_AWAITING: true,
+  FULFIL_STOCK_SHORT: true,
+  FULFIL_DATE_BEFORE_ORDER: true,
+  BACKUP_FAILED: true,
+}
+
+/** APP_ERROR is the backend's catch-all (an unhandled 500 is sent as APP_ERROR "Internal error"): nobody expected it. */
+const UNEXPECTED_CODES: readonly string[] = ["APP_ERROR"]
+
+/**
+ * Whether an error display shows «کد خطا: …» under its message. Only for what nobody planned for: a code the backend
+ * does not know (the screens' own labels for a network failure, a timeout, an HTTP status or `UNKNOWN`), or the 500
+ * catch-all. A known, expected refusal (PERIOD_CLOSED, VALIDATION_FAILED, a share that does not add up…) already has
+ * its Persian message, and a code beside it only confuses.
+ */
+export function showsErrorCode(code: string | null | undefined): boolean {
+  if (!code) return false
+  if (UNEXPECTED_CODES.includes(code)) return true
+  return !Object.hasOwn(ERROR_CODES, code)
+}
+
 /** The ApiError fields the classifiers read (lib/api.ts ApiError fits). */
 export type CodedError = {
   status: number

@@ -9,6 +9,7 @@ import type { StocktakeResult } from "@/lib/api"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
+import { ErrorCodeLine } from "@/components/common/error-code-line"
 
 /**
  * The confirmation step: every correction (item, old, new, difference, cost, value) exactly as the API's preview
@@ -97,12 +98,7 @@ export function ReviewDialog({
           {error && (
             <Alert tone="err" title={S.applyFailed}>
               <div dir="auto">{error.message}</div>
-              <div className="mt-1 text-xs text-text-3">
-                {S.errorCode}{" "}
-                <span dir="ltr" className="inline-block font-mono">
-                  {error.code}
-                </span>
-              </div>
+              <ErrorCodeLine code={error.code} />
             </Alert>
           )}
         </div>

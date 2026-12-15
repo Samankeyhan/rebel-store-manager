@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Btn, btnClass, cardClass } from "@/components/record-sale/primitives"
 import { cn } from "@/lib/utils"
 import { L } from "../copy"
+import { ErrorCodeLine } from "@/components/common/error-code-line"
 
 const sk = "rounded-md bg-surface-2"
 
@@ -54,12 +55,7 @@ export function ErrorState({ code, onRetry, mobile }: { code: string; onRetry: (
           {L.retry}
         </Btn>
         {!mobile && (
-          <div className="text-xs text-text-3">
-            {L.errorCode}{" "}
-            <span dir="ltr" className="inline-block font-mono">
-              {code}
-            </span>
-          </div>
+          <ErrorCodeLine code={code} className="text-xs text-text-3" />
         )}
       </div>
     </section>

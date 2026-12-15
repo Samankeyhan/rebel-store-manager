@@ -6,6 +6,7 @@ import {
   HandCoins,
   Hourglass,
   Handshake,
+  Landmark,
   LayoutDashboard,
   Mail,
   Package,
@@ -39,6 +40,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/stocktake", title: "شمارش موجودی", icon: ClipboardList },
   { href: "/expenses", title: "هزینه‌ها", icon: Wallet },
   { href: "/reports", title: "گزارش‌ها", icon: ChartColumn },
+  { href: "/cash-position", title: "نقدینگی", icon: Landmark }, // NEW
   { href: "/partners", title: "شرکا", icon: Users },
   { href: "/suppliers", title: "تأمین‌کنندگان", icon: Store },
   { href: "/settings", title: "تنظیمات", icon: Settings },

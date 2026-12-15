@@ -124,3 +124,20 @@ test("backupFailureReason reads BACKUP_FAILED and nothing else", async () => {
   assert.equal(backupFailureReason({ status: 500, code: "BACKUP_FAILED", details: {} }), "unknown")
   assert.equal(backupFailureReason({ status: 500, code: "APP_ERROR" }), null)
 })
+
+test("showsErrorCode: a known refusal shows its message only; unexpected failures keep the code", async () => {
+  const { showsErrorCode, ERROR_CODES } = await import("./error-codes.ts")
+  // expected refusals the backend names
+  for (const code of ["PERIOD_CLOSED", "VALIDATION_FAILED", "CONFLICT", "NOT_FOUND", "SHARE_SUM", "BANK_MONTH_NOT_ENDED"]) {
+    assert.equal(showsErrorCode(code), false, code)
+  }
+  // 500 catch-all, a code nobody knows, and the screens' own labels for network and HTTP failures
+  for (const code of ["APP_ERROR", "NET_TIMEOUT", "UNKNOWN", "ORDERS_502", "STOCKTAKE_500", "SOMETHING_NEW"]) {
+    assert.equal(showsErrorCode(code), true, code)
+  }
+  assert.equal(showsErrorCode(null), false)
+  assert.equal(showsErrorCode(""), false)
+  // inherited object keys are not codes
+  assert.equal(showsErrorCode("toString"), true)
+  assert.ok(Object.keys(ERROR_CODES).length > 90)
+})

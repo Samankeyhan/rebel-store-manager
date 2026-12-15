@@ -87,7 +87,6 @@ export const R = {
   toastRun: (n: number, name: string, unitCost: number) =>
     `تولید ${formatNumber(n)} عدد «${name}» ثبت شد — بهای هر عدد: ${formatMoney(unitCost)}`, // NEW
   saveFailed: "ثبت نشد", // NEW
-  errorCode: "کد خطا:", // NEW
 
   // multi-line run
   linesTitle: "تولیدهای این نوبت", // NEW

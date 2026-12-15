@@ -952,6 +952,38 @@ export function getReconciliation(asOf: string | null): Promise<Reconciliation> 
   return apiFetch<Reconciliation>(`/reports/reconciliation${asOfQuery(asOf)}`)
 }
 
+export type BankBalances = Schemas["BankBalancesOut"]
+export type BankMonth = Schemas["BankMonthOut"]
+export type BankBalance = Schemas["BankBalanceOut"]
+export type MissingBankMonth = Schemas["MissingBankMonthOut"]
+export type MoneyPosition = Schemas["MoneyPositionOut"]
+export type MoneyPositionRow = Schemas["MoneyPositionRowOut"]
+
+/** Every ended month with its bank balance (or none), and the month that has just ended if it has none (accounting-rules §26). */
+export function getBankBalances(): Promise<BankBalances> {
+  return apiFetch<BankBalances>("/bank-balances")
+}
+
+/** Saves (or changes) the bank balance of an ended month; `amount` is integer Rial. Refused for a month that has not ended. */
+export function saveBankBalance(jalaliYear: number, jalaliMonth: number, amount: number, note: string | null): Promise<BankBalance> {
+  return apiFetch<BankBalance>(`/bank-balances/${jalaliYear}/${jalaliMonth}`, {
+    method: "PUT",
+    body: JSON.stringify({ amount, note }),
+  })
+}
+
+/** What the business has, owes and is worth at the end of each month with a bank balance, and how worth moved. */
+export function getMoneyPosition(): Promise<MoneyPosition> {
+  return apiFetch<MoneyPosition>("/reports/money-position")
+}
+
+export type ProfitToComeShares = Schemas["ProfitToComeSharesOut"]
+
+/** Each partner's share of the profit still to come under today's shares (information only, accounting-rules §11). */
+export function getProfitToComeShares(): Promise<ProfitToComeShares> {
+  return apiFetch<ProfitToComeShares>("/partners/profit-to-come")
+}
+
 export type CategoryReport = Schemas["CategoryReportOut"]
 export type CategoryNode = Schemas["CategoryNodeOut"]
 export type CategoryProduct = Schemas["CategoryProductOut"]

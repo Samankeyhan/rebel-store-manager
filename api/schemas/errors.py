@@ -527,6 +527,7 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.CLOSING_NOT_AFTER_LAST: ClosingEndDetails,
     C.CLOSING_NOT_LATEST: ClosingNotLatestDetails,
     C.CLOSING_ALREADY_REOPENED: ClosingRefDetails,
+    C.BANK_MONTH_NOT_ENDED: MonthEndDetails,
     C.CATEGORY_IN_USE: CategoryInUseDetails,
     C.PRODUCT_NO_RECIPE: ProductRefDetails,
     C.PRODUCT_NO_UNIT_COST: ProductRefDetails,
