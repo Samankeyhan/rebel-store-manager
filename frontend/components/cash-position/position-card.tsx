@@ -48,12 +48,10 @@ export function MissingMonthRow({ month, onEnter, mobile }: { month: BankMonth; 
 /** One saved month: has / owes / worth, then the change since the previous saved month and what explains it. */
 export function PositionCard({
   row,
-  month,
   onEdit,
   mobile,
 }: {
   row: MoneyPositionRow
-  month: BankMonth
   onEdit: () => void
   mobile: boolean
 }) {

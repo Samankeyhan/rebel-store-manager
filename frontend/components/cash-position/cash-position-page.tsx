@@ -36,30 +36,33 @@ export function CashPositionPage() {
   const [editing, setEditing] = React.useState<BankMonth | null>(null)
   const [toast, setToast] = React.useState<string | null>(null)
   const closeToast = React.useCallback(() => setToast(null), [])
+  // The reminder's link (?enter=1405-8): that month's entry opens once, when the data first arrives.
+  const enterRef = React.useRef(params.get("enter"))
 
   React.useEffect(() => {
     let cancelled = false
     Promise.all([getBankBalances(), getMoneyPosition()]).then(
-      ([banks, position]) => !cancelled && setData({ status: "ready", banks, position }),
+      ([banks, position]) => {
+        if (cancelled) return
+        setData({ status: "ready", banks, position })
+        const enter = enterRef.current
+        if (enter) {
+          enterRef.current = null
+          const month = banks.months.find((m) => monthKey(m) === enter.replace(/^(\d+)-0?(\d+)$/, "$1-$2"))
+          if (month) setEditing(month)
+          router.replace(pathname, { scroll: false })
+        }
+      },
       () => !cancelled && setData({ status: "error" })
     )
     return () => {
       cancelled = true
     }
-  }, [reloadKey])
+  }, [reloadKey, pathname, router])
   const reload = () => {
     if (data.status === "error") setData({ status: "loading" })
     setReloadKey((k) => k + 1)
   }
-
-  // The reminder's link: open that month's entry once, then take the parameter off the address.
-  const enter = params.get("enter")
-  React.useEffect(() => {
-    if (!enter || data.status !== "ready") return
-    const month = data.banks.months.find((m) => monthKey(m) === enter.replace(/^(\d+)-0?(\d+)$/, "$1-$2"))
-    if (month) setEditing(month)
-    router.replace(pathname, { scroll: false })
-  }, [enter, data, pathname, router])
 
   if (data.status === "loading") return <LoadingBlock mobile={mobile} label={C.loadingAria} />
   if (data.status === "error")
@@ -104,7 +107,7 @@ export function CashPositionPage() {
         months.map((m) => {
           const row = rows.get(monthKey(m))
           return row && m.entry ? (
-            <PositionCard key={monthKey(m)} row={row} month={m} onEdit={() => setEditing(m)} mobile={mobile} />
+            <PositionCard key={monthKey(m)} row={row} onEdit={() => setEditing(m)} mobile={mobile} />
           ) : (
             <MissingMonthRow key={monthKey(m)} month={m} onEnter={() => setEditing(m)} mobile={mobile} />
           )
