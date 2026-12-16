@@ -2,6 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
+from api.schemas.closings import ClosingSpanOut
 from api.schemas.common import DateStr, Money, Rial, WholeQuantity
 
 
@@ -336,6 +337,7 @@ class ReturnPreviewOut(BaseModel):
     blockers: list[VoidBlockerOut]
     products: list[ReturnProductOut]
     materials: list[ReturnMaterialOut]
+    closing: ClosingSpanOut | None
 
 
 class OrderEditItem(BaseModel):

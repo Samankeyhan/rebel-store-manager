@@ -17,7 +17,7 @@ from pathlib import Path
 
 from db.backup import absolute_db_path, backups_dir_for, make_backup
 from db.connection import get_connection, transaction
-from db.consignment_convert import convert_order_to_consignment, plan_conversion, stock_figures
+from db.consignment_convert import closed_period_warning, convert_order_to_consignment, plan_conversion, stock_figures
 from db.consignments import consignee_figures
 from db.currency import format_display_number
 from db.errors import AppError, BackupError
@@ -98,7 +98,9 @@ def describe_plan(plan: dict, out) -> None:
             f"{closed['period_end']}). The conversion takes this order out of that period anyway, so its profit changes; "
             "the closing's own snapshot is not changed.")
     else:
-        out(f"The order's day {plan['order_day']} is not in a paid-out period.")
+        out(f"The order's day {plan['order_day']} is not a closed day.")
+    if plan["closing"]:
+        out(closed_period_warning(plan["closing"]))
 
 
 def describe_result(report: dict, out, applied: bool) -> None:

@@ -87,7 +87,7 @@ export function SupplierDrawer({
       } else {
         setError(
           e instanceof ApiError
-            ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `SUPPLIERS_${e.status}` }
+            ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `SUPPLIERS_${e.status}`) }
             : { message: String(e), code: "UNKNOWN" }
         )
         if (e instanceof ApiError && e.status === 404) onGone()

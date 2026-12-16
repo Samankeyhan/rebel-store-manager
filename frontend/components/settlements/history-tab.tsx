@@ -39,7 +39,7 @@ type Detail = { status: "loading" } | { status: "error" } | { status: "ready"; s
 const short = (iso: string) => formatJalali(iso, "yyyy/MM/dd")
 
 function errorCode(e: unknown): string {
-  return e instanceof ApiError && e.status > 0 ? `SETTLEMENTS_${e.status}` : "NET_TIMEOUT"
+  return e instanceof ApiError && e.status > 0 ? (e.code ?? `SETTLEMENTS_${e.status}`) : "NET_TIMEOUT"
 }
 
 function periodText(s: SettlementListItem): string {

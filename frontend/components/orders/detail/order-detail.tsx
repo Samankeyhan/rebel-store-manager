@@ -114,7 +114,7 @@ export function OrderDetail() {
         else
           setLoad({
             status: "error",
-            code: error instanceof ApiError && error.status > 0 ? `ORDERS_${error.status}` : "NET_TIMEOUT",
+            code: error instanceof ApiError && error.status > 0 ? (error.code ?? `ORDERS_${error.status}`) : "NET_TIMEOUT",
           })
       }
     )

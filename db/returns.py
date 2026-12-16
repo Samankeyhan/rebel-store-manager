@@ -2,6 +2,7 @@
 `plan_return` (read-only) lists what a cancel or a refund would put back and every rule that refuses it now; a cancel's products come from the same open-lot summary (`order_lots.summarize_returns`) the plan lists, so the screen announces what is written."""
 
 import sqlite3
+from datetime import date
 
 from db.audit import audited
 from db.connection import transaction
@@ -15,8 +16,9 @@ from db.orders import (
     refuse_consignment_order,
     replaced_by_order_id as _replaced_by,
 )
+from db.period_lock import closing_for_day
 from db.products import get_product
-from db.timeutil import now_utc
+from db.timeutil import local_day, now_utc, today_local
 
 RETURN_STATUSES = ("CANCELLED", "REFUNDED")
 
@@ -74,6 +76,7 @@ def _refuse_status(conn: sqlite3.Connection, order: sqlite3.Row, new_status: str
 def plan_return(conn: sqlite3.Connection, order_id: int, new_status: str) -> dict:
     """Read-only: what cancelling (CANCELLED) or refunding (REFUNDED) the order would put back, and every rule that
     refuses it now (`blockers`: the code and details the write would answer with; empty when it may be done).
+    `closing` is the closing whose profit the cancel or refund would change (a warning, never a blocker), or None.
     A cancel lists the order's open lots: products back to stock, and materials (made at the sale, packaging) with
     the reason. A refund lists the line products only (packaging and materials are used up). A DRAFT put nothing out,
     so a cancel of it lists nothing. Nothing is listed while the status refuses."""
@@ -104,6 +107,7 @@ def plan_return(conn: sqlite3.Connection, order_id: int, new_status: str) -> dic
                 {"item_id": item["product_id"], "name": item["product_name"], "quantity": item["quantity"]}
                 for item in _fetch_order_items(conn, order_id)
             ]
+    day = None if blockers else _profit_day(conn, order, new_status)
     return {
         "order_id": order_id,
         "invoice_number": order["invoice_number"],
@@ -112,7 +116,18 @@ def plan_return(conn: sqlite3.Connection, order_id: int, new_status: str) -> dic
         "blockers": blockers,
         "products": products,
         "materials": materials,
+        "closing": closing_for_day(conn, day) if day is not None else None,
     }
+
+
+def _profit_day(conn: sqlite3.Connection, order: sqlite3.Row, new_status: str) -> date | None:
+    """The local day whose profit a cancel or a refund changes: a committed sale leaves (or turns into a loss on) its own
+    day; a paid order that waited for materials books its fee as a loss today; anything else is in no figure."""
+    if order["stock_committed"]:
+        return local_day(order["order_date"], conn)
+    if new_status == "CANCELLED" and order["status"] != "DRAFT" and order["paid_date"] is not None:
+        return today_local(conn)
+    return None
 
 
 @audited()

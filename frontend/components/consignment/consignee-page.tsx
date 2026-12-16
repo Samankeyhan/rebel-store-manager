@@ -57,7 +57,7 @@ export function ConsigneePage() {
       (e: unknown) => {
         if (cancelled) return
         if (e instanceof ApiError && e.status === 404) setLoad({ status: "missing" })
-        else setLoad({ status: "error", code: e instanceof ApiError && e.status > 0 ? `CONSIGNEE_${e.status}` : "NET_TIMEOUT" })
+        else setLoad({ status: "error", code: e instanceof ApiError && e.status > 0 ? (e.code ?? `CONSIGNEE_${e.status}`) : "NET_TIMEOUT" })
       }
     )
     return () => {

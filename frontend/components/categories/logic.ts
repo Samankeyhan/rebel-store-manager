@@ -82,6 +82,6 @@ export function refusalOf(e: unknown): Refusal {
 
 export function errorInfo(e: unknown): { kind: "other"; message: string; code: string } {
   return e instanceof ApiError
-    ? { kind: "other", message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `CATEGORIES_${e.status}` }
+    ? { kind: "other", message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `CATEGORIES_${e.status}`) }
     : { kind: "other", message: String(e), code: "UNKNOWN" }
 }

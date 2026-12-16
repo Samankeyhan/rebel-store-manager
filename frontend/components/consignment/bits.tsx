@@ -100,8 +100,8 @@ export function QtyStepper({
 }
 
 /** The Persian message of a failed save (the API's message and a code), shown when it is not a known refusal. */
-export function codeOf(e: { status: number }, prefix: string): string {
-  return e.status === 0 ? "NET_TIMEOUT" : `${prefix}_${e.status}`
+export function codeOf(e: { status: number; code?: string | null }, prefix: string): string {
+  return e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `${prefix}_${e.status}`)
 }
 
 const METHOD_ITEMS: PickerItem[] = METHOD_ORDER.map((m, i) => ({ id: i + 1, name: METHOD_LABELS[m] }))

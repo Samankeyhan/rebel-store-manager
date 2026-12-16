@@ -7,6 +7,18 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ClosingSpanOut(_Model):
+    id: int
+    period_start: str
+    period_end: str
+
+
+class ClosingForDayOut(_Model):
+    """The closing (not reopened) whose period contains the day, or null. For a warning only: it refuses nothing."""
+
+    closing: ClosingSpanOut | None
+
+
 class ClosingPreviewIn(_Model):
     period_end: DateStr
 

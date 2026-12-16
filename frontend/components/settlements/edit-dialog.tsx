@@ -84,7 +84,7 @@ export function EditDialog({
       } else {
         setSaveError(
           e instanceof ApiError
-            ? { message: e.message, code: `SETTLEMENTS_${e.status}` }
+            ? { message: e.message, code: (e.code ?? `SETTLEMENTS_${e.status}`) }
             : { message: String(e), code: "UNKNOWN" }
         )
       }

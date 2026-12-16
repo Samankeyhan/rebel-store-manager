@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { ChevronLeft, Loader2, Minus, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
+import { ClosedDayWarning } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
 import { ItemPicker, type PickerItem } from "@/components/common/item-picker"
 import { Segment } from "@/components/common/segment"
@@ -212,13 +213,13 @@ export const AdjustmentForm = React.forwardRef<
         setFieldErrors({ cost: e.message })
       } else if (e instanceof ApiError && (e.status === 404 || (e.status === 422 && (e.field == null || e.field === "material_id") && e.type === "ValidationError"))) {
         // Deactivated, deleted or turned into a service since the list loaded.
-        setError({ message: e.message, code: `ADJ_${e.status}` })
+        setError({ message: e.message, code: (e.code ?? `ADJ_${e.status}`) })
         setItemId(null)
         onItemsStale()
       } else {
         setError(
           e instanceof ApiError
-            ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `ADJ_${e.status}` }
+            ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `ADJ_${e.status}`) }
             : { message: String(e), code: "UNKNOWN" }
         )
       }
@@ -479,6 +480,7 @@ export const AdjustmentForm = React.forwardRef<
         todayLabel={A.today}
         mobile={mobile}
       />
+      {isService && <ClosedDayWarning day={pickedDate ?? today} />}
     </div>
   )
 

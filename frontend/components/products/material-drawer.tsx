@@ -127,7 +127,7 @@ export function MaterialDrawer({
     }
     setError(
       e instanceof ApiError
-        ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `MATERIALS_${e.status}` }
+        ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `MATERIALS_${e.status}`) }
         : { message: String(e), code: "UNKNOWN" }
     )
   }

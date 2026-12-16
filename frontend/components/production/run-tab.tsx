@@ -67,7 +67,7 @@ function toLineError(e: unknown, unitOf: (name: string) => string): LineError {
   }
   if (e instanceof ApiError && e.status === 422 && e.code === "PRODUCT_NO_RECIPE") return { type: "noRecipe" }
   return e instanceof ApiError
-    ? { type: "other", message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `PRODUCTION_${e.status}` }
+    ? { type: "other", message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `PRODUCTION_${e.status}`) }
     : { type: "other", message: String(e), code: "UNKNOWN" }
 }
 

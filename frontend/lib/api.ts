@@ -10,6 +10,7 @@
 import { apiBase, apiUrl } from "@/lib/api-base"
 import type { components } from "@/lib/api-types"
 import type { ErrorCode } from "@/lib/error-codes"
+import { refusalMessage } from "@/lib/refusal-text"
 
 export type Schemas = components["schemas"]
 export type Catalog = Schemas["CatalogOut"]
@@ -47,7 +48,8 @@ type FastApiErrorBody = {
 function toApiError(status: number, body: unknown): ApiError {
   if (body && typeof body === "object" && "error" in body) {
     const e = (body as AppErrorBody).error
-    return new ApiError(e.message, status, e.type, e.field ?? null, e.details ?? {}, e.code)
+    // A known refusal carries its Persian text from here on; the screens show `message` where they have no wording of their own.
+    return new ApiError(refusalMessage(e.code, e.details, e.message), status, e.type, e.field ?? null, e.details ?? {}, e.code)
   }
   if (body && typeof body === "object" && "detail" in body) {
     const detail = (body as FastApiErrorBody).detail
@@ -1179,6 +1181,13 @@ export function deletePartnerMovement(movementId: number): Promise<void> {
 }
 
 /** Newest first, each with the profit of its period now and the change since closing. */
+export type ClosingSpan = Schemas["ClosingSpanOut"]
+
+/** The closing whose period contains the local day, or null: for the closed-day warning. */
+export function getClosingForDay(day: string): Promise<Schemas["ClosingForDayOut"]> {
+  return apiFetch<Schemas["ClosingForDayOut"]>(`/closings/for-day?date=${day}`)
+}
+
 export function listClosings(): Promise<Closing[]> {
   return apiFetch<Closing[]>("/closings")
 }

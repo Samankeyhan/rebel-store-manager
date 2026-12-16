@@ -62,7 +62,7 @@ export function HandoverPage() {
       (e: unknown) => {
         if (cancelled) return
         if (e instanceof ApiError && e.status === 404) setLoad({ status: "missing" })
-        else setLoad({ status: "error", code: e instanceof ApiError && e.status > 0 ? `HANDOVER_${e.status}` : "NET_TIMEOUT" })
+        else setLoad({ status: "error", code: e instanceof ApiError && e.status > 0 ? (e.code ?? `HANDOVER_${e.status}`) : "NET_TIMEOUT" })
       }
     )
     return () => {

@@ -16,6 +16,20 @@ def latest_closing(conn: sqlite3.Connection) -> dict | None:
     return dict(row) if row is not None else None
 
 
+def closing_for_day(conn: sqlite3.Connection, day: date | str) -> dict | None:
+    """{id, period_start, period_end} of the closing (not reopened) whose period contains the local day, both ends included, or
+    None. Read-only, for the warning before something is recorded on that day (section 11): it refuses nothing. Unlike
+    `refuse_closed_day` it needs the day to be INSIDE a period: a day before the first closing, or in a gap, is in none, so no
+    closing's profit would change."""
+    iso = day.isoformat() if isinstance(day, date) else day
+    row = conn.execute(
+        "SELECT id, period_start, period_end FROM period_closings "
+        "WHERE reopened_at IS NULL AND period_start <= ? AND period_end >= ? ORDER BY period_end DESC, id DESC LIMIT 1",
+        (iso, iso),
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
 def refuse_closed_day(conn: sqlite3.Connection, day: date) -> None:
     """ConflictError PERIOD_CLOSED when `day` is on or before the latest closing's period_end."""
     latest = latest_closing(conn)

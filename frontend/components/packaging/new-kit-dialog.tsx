@@ -52,7 +52,7 @@ export function NewKitDialog({
       else
       setError(
         e instanceof ApiError
-          ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `PACKAGING_${e.status}` }
+          ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `PACKAGING_${e.status}`) }
           : { message: String(e), code: "UNKNOWN" }
       )
     } finally {

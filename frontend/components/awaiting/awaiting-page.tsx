@@ -25,7 +25,7 @@ type Tab = "orders" | "shopping"
 type Load<T> = { status: "loading" } | { status: "error"; code: string } | { status: "ready"; data: T }
 
 const unitName = (unit: string) => (unit === "piece" ? "عدد" : unit)
-const errCode = (e: unknown) => (e instanceof ApiError && e.status > 0 ? `ORDERS_${e.status}` : "NET_TIMEOUT")
+const errCode = (e: unknown) => (e instanceof ApiError && e.status > 0 ? (e.code ?? `ORDERS_${e.status}`) : "NET_TIMEOUT")
 
 /**
  * «در انتظار متریال» (accounting-rules section 25): the orders recorded and paid whose stock is not taken yet, the

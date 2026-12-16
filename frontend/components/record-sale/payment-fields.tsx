@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ClosedDayWarning } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
 import { Money } from "@/components/common/money"
 import { PM, feeText } from "@/components/payment-methods/copy"
@@ -294,6 +295,7 @@ export function SaleDateField({ state, dispatch, payment, mobile }: Props) {
       />
       {serverError ? <InlineMessage severity="error">{serverError}</InlineMessage> : null}
       {day !== today ? <Help>{T.orderDateBackdatedHint}</Help> : null}
+      {state.editOf == null && state.status !== "DRAFT" ? <ClosedDayWarning day={day} /> : null}
     </div>
   )
 }

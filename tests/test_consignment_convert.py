@@ -198,6 +198,7 @@ def test_a_closed_day_does_not_stop_the_conversion_but_it_does_stop_a_void(test_
     assert info.value.code == ErrorCode.PERIOD_CLOSED
     plan = plan_conversion(test_db, INVOICE, shop["consignee"])
     assert plan["closed_day"] == {"closing_id": distribution, "period_end": "2026-11-10", "day": DAY}
+    assert plan["closing"]["id"] == distribution and plan["closing"]["period_end"] == "2026-11-10"
     convert_order_to_consignment(test_db, INVOICE, shop["consignee"])
     assert get_order(test_db, shop["order"])["order"]["status"] == "VOIDED"
     assert [tuple(r) for r in test_db.execute("SELECT * FROM profit_distributions")] == snapshot  # the payout is untouched

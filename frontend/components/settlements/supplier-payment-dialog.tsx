@@ -213,7 +213,7 @@ export function SupplierPaymentDialog({
         else setAlert(r.text)
       } else {
         setSaveError(
-          e instanceof ApiError ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `PAYABLES_${e.status}` } : { message: String(e), code: "UNKNOWN" }
+          e instanceof ApiError ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `PAYABLES_${e.status}`) } : { message: String(e), code: "UNKNOWN" }
         )
       }
     } finally {
@@ -399,7 +399,7 @@ export function SupplierPaymentEditDialog({
         else setAlert(r.text)
       } else {
         setSaveError(
-          e instanceof ApiError ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `PAYABLES_${e.status}` } : { message: String(e), code: "UNKNOWN" }
+          e instanceof ApiError ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `PAYABLES_${e.status}`) } : { message: String(e), code: "UNKNOWN" }
         )
       }
     } finally {

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { ChevronLeft } from "lucide-react"
+import { ClosedDayWarning } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
 import { badgeBase } from "@/components/common/status"
 import { SaveError } from "@/components/products/drawer-shell"
@@ -83,7 +84,7 @@ export const PaymentForm = React.forwardRef<
     } catch (e) {
       setError(
         e instanceof ApiError
-          ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `POSTAGE_${e.status}` }
+          ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `POSTAGE_${e.status}`) }
           : { message: String(e), code: "UNKNOWN" }
       )
     } finally {
@@ -117,6 +118,7 @@ export const PaymentForm = React.forwardRef<
           todayLabel={T.today}
           mobile={mobile}
         />
+        <ClosedDayWarning day={pickedDate ?? today} />
       </div>
       <div className={cn("grid gap-3", mobile ? "grid-cols-1" : "grid-cols-2")}>
         <div className="flex min-w-0 flex-col gap-1.5">

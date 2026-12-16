@@ -49,6 +49,16 @@ export const RowActions = {
   deleteNote: "حذف دائمی است و برگرداندن ندارد؛ فقط سابقهٔ آن در گزارش تغییرات می‌ماند.", // NEW
 }
 
+/** The warning while the chosen day is inside a closed period (accounting-rules section 11). Days are formatted Jalali days. */
+export function closedPeriodWarning(start: string, end: string): string {
+  return `این روز در دورهٔ بسته‌شدهٔ ${start} تا ${end} است؛ ثبت آن سود آن دوره را تغییر می‌دهد` // NEW
+}
+
+/** The same for a consignment sale, which is refused on a closed day (section 24). */
+export function closedPeriodSaleMessage(start: string, end: string): string {
+  return `این روز در دورهٔ بسته‌شدهٔ ${start} تا ${end} است؛ فروش امانی در روز بسته‌شده ثبت نمی‌شود. روز دیگری انتخاب کنید.` // NEW
+}
+
 /**
  * The refusal for a change or delete on a closed day (409 PERIOD_CLOSED).
  * `periodEnd` is a formatted Jalali day. Reopening the latest closing («شرکا» → «بستن دوره») moves the lock back.

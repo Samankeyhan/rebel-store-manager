@@ -1920,6 +1920,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/closings/for-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * For Day
+         * @description The closing whose period contains the day, for the closed-day warning of the forms (section 11).
+         */
+        get: operations["for_day_closings_for_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/closings/preview": {
         parameters: {
             query?: never;
@@ -3659,6 +3679,13 @@ export interface components {
             /** Period End */
             period_end: string;
         };
+        /**
+         * ClosingForDayOut
+         * @description The closing (not reopened) whose period contains the day, or null. For a warning only: it refuses nothing.
+         */
+        ClosingForDayOut: {
+            closing: components["schemas"]["ClosingSpanOut"] | null;
+        };
         /** ClosingNotLatestDetails */
         ClosingNotLatestDetails: {
             /** Closing Id */
@@ -3744,6 +3771,15 @@ export interface components {
         ClosingReopen: {
             /** Note */
             note?: string | null;
+        };
+        /** ClosingSpanOut */
+        ClosingSpanOut: {
+            /** Id */
+            id: number;
+            /** Period Start */
+            period_start: string;
+            /** Period End */
+            period_end: string;
         };
         /** ConsigneeCreate */
         ConsigneeCreate: {
@@ -9168,6 +9204,7 @@ export interface components {
             products: components["schemas"]["ReturnProductOut"][];
             /** Materials */
             materials: components["schemas"]["ReturnMaterialOut"][];
+            closing: components["schemas"]["ClosingSpanOut"] | null;
         };
         /** ReturnProductOut */
         ReturnProductOut: {
@@ -18055,6 +18092,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosingOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    for_day_closings_for_day_get: {
+        parameters: {
+            query: {
+                /** @description A local day, YYYY-MM-DD */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingForDayOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

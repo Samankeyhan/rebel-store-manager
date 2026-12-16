@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { ChevronDown, Loader2, Plus, X } from "lucide-react"
+import { ClosedDayWarning } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import {
@@ -145,7 +146,7 @@ export function ExpenseDialog({
       } else {
         setError(
           e instanceof ApiError
-            ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `EXPENSES_${e.status}` }
+            ? { message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `EXPENSES_${e.status}`) }
             : { message: String(e), code: "UNKNOWN" }
         )
       }
@@ -212,6 +213,7 @@ export function ExpenseDialog({
           {categoryError && <InlineMessage severity="error">{categoryError}</InlineMessage>}
         </div>
       </div>
+      {open && !expense && <ClosedDayWarning day={date} />}
       {categories.length === 0 && <Help>{E.noCategoriesYet}</Help>}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="et" optional>

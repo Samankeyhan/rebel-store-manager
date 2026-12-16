@@ -38,7 +38,7 @@ const isMonthGroup = (g: PendingGroup): g is PendingMonthGroup => isMonthLike(g)
 const groupKey = (g: PendingGroup) => (isMonthGroup(g) ? `m${g.jalali_year}-${g.jalali_month}` : `d${g.expected_date}`)
 
 function errorCode(e: unknown): string {
-  return e instanceof ApiError && e.status > 0 ? `SETTLEMENTS_${e.status}` : "NET_TIMEOUT"
+  return e instanceof ApiError && e.status > 0 ? (e.code ?? `SETTLEMENTS_${e.status}`) : "NET_TIMEOUT"
 }
 
 /**

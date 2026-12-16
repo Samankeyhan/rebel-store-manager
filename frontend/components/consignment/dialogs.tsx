@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Loader2 } from "lucide-react"
+import { ClosedDayWarning } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
 import { Money } from "@/components/common/money"
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog"
@@ -158,6 +159,7 @@ export function LinesDialog({
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="ld-day">{sale ? C.saleDay : C.returnDay}</Label>
         <DateField id="ld-day" value={day} today={today} onChange={setDay} todayLabel={C.today} mobile={mobile} />
+        {sale && <ClosedDayWarning day={day} consignmentSale />}
       </div>
       <section className="flex flex-col rounded-[10px] border border-border px-3">
         <Help className="pt-3 pb-1">{C.pickLines}</Help>

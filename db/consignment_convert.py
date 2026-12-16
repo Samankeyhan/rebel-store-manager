@@ -21,7 +21,10 @@ product twice with a different price or cost; a consignee that is missing or not
 
 import sqlite3
 from collections import defaultdict
+from datetime import date
 from fractions import Fraction
+
+from db import jalali
 
 from db.audit import audited
 from db.connection import next_counter, transaction
@@ -30,10 +33,21 @@ from db.consignments import default_unit_price
 from db.costing import check_money, exact_quantity
 from db.errors import ConflictError, ErrorCode
 from db.orders import CONSIGNMENT_CHANNEL, get_order
-from db.period_lock import latest_closing
+from db.period_lock import closing_for_day, latest_closing
 from db.timeutil import local_day, now_utc
 
 CONVERTIBLE_STATUS = "PENDING"
+_PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def closed_period_warning(closing: dict) -> str:
+    """The warning the screens show for a day inside a closed period (section 11), for the tool to print."""
+    def day(iso: str) -> str:
+        jy, jm, jd = jalali.to_jalali(date.fromisoformat(iso))
+        return f"{jy}/{jm:02d}/{jd:02d}".translate(_PERSIAN_DIGITS)
+
+    return (f"این روز در دورهٔ بسته‌شدهٔ {day(closing['period_start'])} تا {day(closing['period_end'])} است؛ "
+            "ثبت آن سود آن دوره را تغییر می‌دهد")
 NOTE_PREFIX = "تبدیل‌شده از سفارش"
 REASON_PREFIX = "تبدیل به تحویل امانی"
 
@@ -44,8 +58,8 @@ def _refuse(message: str, reason: str, **details) -> ConflictError:
 
 def plan_conversion(conn: sqlite3.Connection, invoice_number: str, consignee_id: int, discount_bps: int | None = None) -> dict:
     """Read-only: what converting the order would create, or the first rule that refuses it (module docstring). The result:
-    order and consignee facts, the hand-over lines, the totals, the movements to re-point and `closed_day` (the closing
-    that closes the order's day, or None)."""
+    order and consignee facts, the hand-over lines, the totals, the movements to re-point, `closed_day` (the closing
+    that closes the order's day, or None) and `closing` (the closing whose period contains that day, or None)."""
     order = conn.execute("SELECT * FROM orders WHERE invoice_number = ?", (invoice_number,)).fetchone()
     if order is None:
         raise _refuse(f"There is no order {invoice_number}.", "order_not_found", invoice_number=invoice_number)
@@ -152,6 +166,7 @@ def plan_conversion(conn: sqlite3.Connection, invoice_number: str, consignee_id:
         "total_cost": sum(line["quantity"] * line["unit_cost"] for line in lines),
         "movement_ids": [m["id"] for m in movements],
         "closed_day": closed,
+        "closing": closing_for_day(conn, day),
     }
 
 

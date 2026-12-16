@@ -235,7 +235,7 @@ export function PaymentMethodDrawer({
         return
       }
     }
-    setError({ message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : `PAYMENT_METHODS_${e.status}` })
+    setError({ message: e.message, code: e.status === 0 ? "NET_TIMEOUT" : (e.code ?? `PAYMENT_METHODS_${e.status}`) })
   }
 
   const pickRule = (rule: SettlementRule) => set({ rule, days: DEFAULT_DAYS[rule] }, "settlement_rule")

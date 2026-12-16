@@ -85,7 +85,7 @@ type Load =
   | { status: "ready"; rows: OrderListItem[]; storeHasOrders: boolean }
 
 function errorCode(error: unknown): string {
-  return error instanceof ApiError && error.status > 0 ? `ORDERS_${error.status}` : "NET_TIMEOUT"
+  return error instanceof ApiError && error.status > 0 ? (error.code ?? `ORDERS_${error.status}`) : "NET_TIMEOUT"
 }
 
 export function OrdersList() {

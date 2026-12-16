@@ -28,7 +28,7 @@ function errorOf(error: unknown): { message: string; code: string } {
   if (error instanceof ApiError) {
     return {
       message: error.message,
-      code: error.status === 0 ? "NET_TIMEOUT" : `PRODUCTS_${error.status}`,
+      code: error.status === 0 ? "NET_TIMEOUT" : (error.code ?? `PRODUCTS_${error.status}`),
     }
   }
   return { message: String(error), code: "UNKNOWN" }

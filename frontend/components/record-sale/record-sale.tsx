@@ -62,7 +62,7 @@ type Load =
   | { status: "ready"; catalog: Catalog; methods: PaymentMethod[] | null; edit: OrderDetail | null }
 
 function loadErrorCode(error: unknown): string {
-  if (error instanceof ApiError && error.status > 0) return `CATALOG_${error.status}`
+  if (error instanceof ApiError && error.status > 0) return (error.code ?? `CATALOG_${error.status}`)
   return "NET_TIMEOUT"
 }
 
@@ -120,7 +120,7 @@ function classifyOrderError(
       return { kind: error.field === "unit_cost" ? "noCost" : "noRecipe", productId: product.id, name: product.name }
     }
   }
-  const code = error.status === 0 ? "NET_TIMEOUT" : `ORDERS_${error.status}`
+  const code = error.status === 0 ? "NET_TIMEOUT" : (error.code ?? `ORDERS_${error.status}`)
   return { kind: "generic", message: error.message, code }
 }
 

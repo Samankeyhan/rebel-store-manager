@@ -91,6 +91,7 @@ def test_a_dry_run_rehearses_everything_and_does_not_touch_the_file(shop):
     assert backups(shop) == [] and not (shop["folder"] / "backups").exists()  # no backup either: nothing is written
     assert "dry run, changes nothing" in text and "Dry run only" in text
     assert "CLOSED DAY OVERRIDE" in text and "2026-11-02" in text  # the override is announced
+    assert "این روز در دورهٔ بسته‌شدهٔ" in text and "ثبت آن سود آن دوره را تغییر می‌دهد" in text  # the screens' warning
     assert "Rehearsed: hand-over CON-000001" in text
     assert "3 movements re-pointed" in text
     # goods out, the day's P&L delta and the stock proof, all printed

@@ -16,6 +16,7 @@ import {
   Wallet,
   CalendarCheck,
 } from "lucide-react"
+import { ClosedPeriodNotice } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
 import { InlineMessage, Label, Help } from "@/components/record-sale/primitives"
 import { statusName } from "@/components/common/status"
@@ -199,8 +200,9 @@ export function CancelDialog({
   // Waiting for materials (accounting-rules section 25): paid or pending, nothing taken from stock, in no report.
   const waiting = order.awaiting_materials === 1
   const [reason, setReason] = React.useState("")
-  // A draft took nothing out of stock: nothing to read. Else what the cancel puts back, from the order's open lots.
-  const load = useReturnPreview(order.id, "CANCELLED", p.open && committed)
+  // A draft took nothing out of stock: nothing to read. Else what the cancel puts back, from the order's open lots; a paid
+  // order waiting for materials reads it for the closed-day warning only (its fee becomes a loss today).
+  const load = useReturnPreview(order.id, "CANCELLED", p.open && (committed || (waiting && order.paid_date != null)))
   const refused = load.status === "ready" && load.preview.blockers.length > 0
   const localDay = utcToLocal(order.order_date, p.timeZone)
   const month = localDay ? formatJalali(localDay.iso, "MMMM") : ""
@@ -230,6 +232,7 @@ export function CancelDialog({
       onConfirm={() => onConfirm(committed && reason.trim() ? reason.trim() : null)}
     >
       <WhichAction>{D.cancelWrongEntry}</WhichAction>
+      {load.status === "ready" && <ClosedPeriodNotice closing={load.preview.closing} />}
       {committed ? (
         <>
           {load.status === "ready" && !refused ? (
@@ -329,6 +332,7 @@ export function RefundDialog({
       onConfirm={() => onConfirm(reason.trim() || null)}
       width={580}
     >
+      {load.status === "ready" && <ClosedPeriodNotice closing={load.preview.closing} />}
       {load.status === "ready" && !refused ? (
         <Effect tone="up" icon={PackageCheck} lead={D.effOnlyProductsLead}>
           {joinLines(load.preview.products.map((i) => `${formatNumber(i.quantity)} «${i.name}»`))}.
