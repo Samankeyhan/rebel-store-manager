@@ -18,6 +18,7 @@ from db import cash_profit, jalali
 from db.consignments import get_consignment_summary
 from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_half_even
 from db.distributions import compute_share_amounts, get_distributable_by_month, get_profit_distribution
+from db import loans as loans_db
 from db.money_position import get_money_position
 from db.name_keys import find_name_collisions
 from db.order_lots import LOT_REASONS, replay
@@ -1236,8 +1237,9 @@ def check_money_position(conn: sqlite3.Connection, schema: int) -> CheckResult:
     for row in rows:
         month = f"{row['jalali_year']}-{row['jalali_month']:02d}"
         parts = {
-            "has": row["bank_balance"] + row["to_come_cash"] + row["stock_at_cost"] + row["goods_out_at_cost"],
-            "owes": row["payables"] + row["advances"],
+            "has": row["bank_balance"] + row["to_come_cash"] + row["stock_at_cost"] + row["goods_out_at_cost"]
+            + row["loan_deposits_held"],
+            "owes": row["payables"] + row["advances"] + row["loan_principal_owed"],
             "stock_at_cost": row["stock_materials_at_cost"] + row["stock_products_at_cost"],
             "worth": row["has"] - row["owes"],
         }
@@ -1275,6 +1277,79 @@ def check_money_position(conn: sqlite3.Connection, schema: int) -> CheckResult:
     return result
 
 
+# ------------------------------------------------------------------ r. loans
+
+
+def check_loans(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 27: per loan, the remaining principal = principal − Σ principal parts and is not below 0; each payment's parts add
+    up to its amount; each interest part has exactly one linked expense (category «سود و کارمزد وام») with the same amount and
+    local day, and a payment with no interest has none; the up-front fee likewise on the received day; no expense is linked
+    twice; no payment or deposit release is before the received day; the installments repay at least the principal."""
+    result = CheckResult("r", "Loans")
+    category = conn.execute("SELECT value FROM settings WHERE key = 'loan_expense_category_id'").fetchone()
+    category_id = int(category[0]) if category is not None else None
+    linked: dict[int, str] = {}
+
+    def expense_matches(label: str, owner, expense_id, amount: int, day: str) -> None:
+        if expense_id is None:
+            if amount > 0:
+                result.fails.append(Row(label, owner, "expense", None, "one linked expense", note="an amount above 0 has no expense"))
+            return
+        if amount == 0:
+            result.fails.append(Row(label, owner, "expense", expense_id, None, note="no amount, yet a linked expense"))
+            return
+        if expense_id in linked:
+            result.fails.append(Row(label, owner, "expense", expense_id, "linked once", note=f"also linked from {linked[expense_id]}"))
+        linked[expense_id] = f"{label} {owner}"
+        expense = conn.execute("SELECT * FROM expenses WHERE id = ?", (expense_id,)).fetchone()
+        if expense is None:
+            result.fails.append(Row(label, owner, "expense", expense_id, "an existing expense", note="the linked expense is gone"))
+            return
+        if expense["amount"] != amount:
+            result.fails.append(_money_row("expenses", expense_id, "amount", expense["amount"], amount, f"{label} {owner}"))
+        if local_day(expense["expense_date"], conn).isoformat() != day:
+            result.fails.append(Row("expenses", expense_id, "expense_date", local_day(expense["expense_date"], conn).isoformat(),
+                                    day, note=f"the day of {label} {owner}"))
+        if category_id is not None and expense["expense_category_id"] != category_id:
+            result.fails.append(Row("expenses", expense_id, "expense_category_id", expense["expense_category_id"], category_id,
+                                    note="the loan expense category"))
+
+    loans = conn.execute("SELECT * FROM loans ORDER BY id").fetchall()
+    payment_count = 0
+    for loan in loans:
+        if loan["installment_count"] * loan["installment_amount"] < loan["principal"]:
+            result.fails.append(Row("loans", loan["id"], "installments", loan["installment_count"] * loan["installment_amount"],
+                                    f">= {loan['principal']}", note="the installments repay less than the principal"))
+        expense_matches("loan fee", loan["id"], loan["fee_expense_id"], loan["upfront_fee"], loan["received_day"])
+        if loan["deposit_released_day"] is not None and loan["deposit_released_day"] < loan["received_day"]:
+            result.fails.append(Row("loans", loan["id"], "deposit_released_day", loan["deposit_released_day"],
+                                    f">= {loan['received_day']}", note="released before it was received"))
+        payments = conn.execute("SELECT * FROM loan_payments WHERE loan_id = ? ORDER BY payment_day, id", (loan["id"],)).fetchall()
+        payment_count += len(payments)
+        for payment in payments:
+            if payment["amount"] != payment["principal_part"] + payment["interest_part"]:
+                result.fails.append(_money_row("loan_payments", payment["id"], "amount", payment["amount"],
+                                               payment["principal_part"] + payment["interest_part"], "principal + interest"))
+            if payment["payment_day"] < loan["received_day"]:
+                result.fails.append(Row("loan_payments", payment["id"], "payment_day", payment["payment_day"],
+                                        f">= {loan['received_day']}", note="paid before the loan was received"))
+            expense_matches("loan payment", payment["id"], payment["interest_expense_id"], payment["interest_part"],
+                            payment["payment_day"])
+        loan_state = loans_db.get_loan(conn, loan["id"])
+        expected = loan["principal"] - sum(p["principal_part"] for p in payments)
+        if loan_state["remaining_principal"] != expected or expected < 0:
+            result.fails.append(_money_row("loans", loan["id"], "remaining_principal", loan_state["remaining_principal"],
+                                           expected, "principal − Σ principal parts (not below 0)"))
+    stray = conn.execute(
+        "SELECT id FROM expenses WHERE expense_category_id = ?", (category_id,)
+    ).fetchall() if category_id is not None else []
+    for row in stray:  # an expense in the loan category that no loan owns is only a note: the owner may have typed one by hand
+        if row["id"] not in linked:
+            result.infos.append(f"expense {row['id']} is in the loan category but no loan owns it")
+    result.summary = f"{len(loans)} loans, {payment_count} payments"
+    return result
+
+
 @dataclass(frozen=True)
 class Check:
     key: str
@@ -1303,7 +1378,8 @@ CHECKS = [
     Check("n", "Orders waiting for materials", 18, check_awaiting_orders, "ordered_at exists from migration 018"),
     Check("o", "Distributable profit (cash basis)", 19, check_cash_profit, "its figures subtract the withdrawals of migration 019"),
     Check("p", "Partner money", 19, check_partner_money, "withdrawals, share sets and closings exist from migration 019"),
-    Check("q", "Money position", 19, check_money_position, "bank balances exist from migration 019"),
+    Check("q", "Money position", 20, check_money_position, "has and owes include loans from migration 020"),
+    Check("r", "Loans", 20, check_loans, "loans exist from migration 020"),
 ]
 
 

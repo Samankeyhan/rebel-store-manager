@@ -98,6 +98,11 @@ export function PositionCard({
           <Line label={C.goodsOut}>
             <Money value={row.goods_out_at_cost} />
           </Line>
+          {row.loan_deposits_held > 0 && (
+            <Line label={C.loanDeposit}>
+              <Money value={row.loan_deposits_held} />
+            </Line>
+          )}
           <Line label={C.has} strong>
             <Money value={row.has} />
           </Line>
@@ -111,6 +116,11 @@ export function PositionCard({
           <Line label={C.advances}>
             <Money value={row.advances} />
           </Line>
+          {row.loan_principal_owed > 0 && (
+            <Line label={C.loanOwed}>
+              <Money value={row.loan_principal_owed} />
+            </Line>
+          )}
           <Line label={C.owes} strong>
             <Money value={row.owes} />
           </Line>
@@ -146,6 +156,26 @@ export function PositionCard({
               <Line label={C.unexplained} help={C.unexplainedHelp} strong>
                 <Signed value={change.unexplained} />
               </Line>
+              {(change.loan_received > 0 || change.loan_principal_repaid > 0 || change.loan_interest_and_fees > 0) && (
+                <div className="flex flex-col gap-2 rounded-[10px] bg-card px-3 py-2.5">
+                  {change.loan_received > 0 && (
+                    <Line label={C.loanReceived}>
+                      <Money value={change.loan_received} />
+                    </Line>
+                  )}
+                  {change.loan_principal_repaid > 0 && (
+                    <Line label={C.loanRepaid}>
+                      <Money value={change.loan_principal_repaid} />
+                    </Line>
+                  )}
+                  {change.loan_interest_and_fees > 0 && (
+                    <Line label={C.loanInterest}>
+                      <Money value={change.loan_interest_and_fees} />
+                    </Line>
+                  )}
+                  <Help>{C.loanNoEffect}</Help>
+                </div>
+              )}
             </div>
             <p className="rounded-[10px] bg-card px-3 py-2.5 text-[13px] font-semibold text-heading">
               {change.withdrawn_over_profit > 0

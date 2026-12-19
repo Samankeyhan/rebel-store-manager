@@ -979,6 +979,44 @@ export function getMoneyPosition(): Promise<MoneyPosition> {
   return apiFetch<MoneyPosition>("/reports/money-position")
 }
 
+export type Loan = Schemas["LoanOut"]
+export type LoanSummary = Schemas["LoanSummaryOut"]
+export type LoanScheduleRow = Schemas["LoanScheduleRowOut"]
+export type LoanPayment = Schemas["LoanPaymentOut"]
+export type LoanPreview = Schemas["LoanPreviewOut"]
+export type LoanDue = Schemas["DueSoonOut"]
+export type LoanPaymentSuggestion = Schemas["PaymentSuggestOut"]
+export type LoanCreateBody = Schemas["LoanCreate"]
+export type LoanUpdateBody = Schemas["LoanUpdate"]
+export type LoanPaymentBody = Schemas["PaymentCreate"]
+export type LoanPaymentUpdateBody = Schemas["PaymentUpdate"]
+export type LoanPreviewBody = Schemas["LoanPreviewIn"]
+
+const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
+
+/** Loans with what was paid, what is still owed and the next installment (accounting-rules §27). */
+export const getLoans = (): Promise<LoanSummary[]> => apiFetch<LoanSummary[]>("/loans")
+export const getLoan = (id: number): Promise<Loan> => apiFetch<Loan>(`/loans/${id}`)
+/** Installments overdue or due within 3 days (the dashboard reminder). */
+export const getLoansDue = (): Promise<LoanDue[]> => apiFetch<LoanDue[]>("/loans/due-soon")
+/** Read-only: what the terms mean (received into the bank, total interest, schedule). All money is integer Rial. */
+export const previewLoan = (body: LoanPreviewBody): Promise<LoanPreview> => apiFetch<LoanPreview>("/loans/preview", json("POST", body))
+export const createLoan = (body: LoanCreateBody): Promise<Loan> => apiFetch<Loan>("/loans", json("POST", body))
+export const updateLoan = (id: number, body: LoanUpdateBody): Promise<Loan> => apiFetch<Loan>(`/loans/${id}`, json("PATCH", body))
+export const deleteLoan = (id: number): Promise<void> => apiFetch<void>(`/loans/${id}`, { method: "DELETE" })
+/** `day` null undoes the release. */
+export const releaseLoanDeposit = (id: number, day: string | null): Promise<Loan> =>
+  apiFetch<Loan>(`/loans/${id}/release-deposit`, json("POST", { day }))
+export const suggestLoanPayment = (
+  id: number,
+  body: { kind: "INSTALLMENT" | "EXTRA"; amount?: number | null; payment_day?: string | null }
+): Promise<LoanPaymentSuggestion> => apiFetch<LoanPaymentSuggestion>(`/loans/${id}/payments/suggest`, json("POST", body))
+export const createLoanPayment = (id: number, body: LoanPaymentBody): Promise<LoanPayment> =>
+  apiFetch<LoanPayment>(`/loans/${id}/payments`, json("POST", body))
+export const updateLoanPayment = (id: number, body: LoanPaymentUpdateBody): Promise<LoanPayment> =>
+  apiFetch<LoanPayment>(`/loan-payments/${id}`, json("PATCH", body))
+export const deleteLoanPayment = (id: number): Promise<void> => apiFetch<void>(`/loan-payments/${id}`, { method: "DELETE" })
+
 export type ProfitToComeShares = Schemas["ProfitToComeSharesOut"]
 
 /** Each partner's share of the profit still to come under today's shares (information only, accounting-rules §11). */

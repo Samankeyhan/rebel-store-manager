@@ -2015,6 +2015,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Loans
+         * @description Every loan, newest first, with what was paid, what is still owed and the next installment (accounting-rules section 27).
+         */
+        get: operations["read_loans_loans_get"];
+        put?: never;
+        /** Create Loan */
+        post: operations["create_loan_loans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/due-soon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Due Soon
+         * @description The next installment of every open loan that is overdue or due within 3 days (the dashboard reminder).
+         */
+        get: operations["read_due_soon_loans_due_soon_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Loan
+         * @description Read-only: the money that reaches the bank, the total interest, the implied rate and the schedule of these terms.
+         */
+        post: operations["preview_loan_loans_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/{loan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Loan */
+        get: operations["read_loan_loans__loan_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Loan
+         * @description Only a loan with no payments (409 LOAN_HAS_PAYMENTS); its fee expense goes with it.
+         */
+        delete: operations["remove_loan_loans__loan_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Loan */
+        patch: operations["patch_loan_loans__loan_id__patch"];
+        trace?: never;
+    };
+    "/loans/{loan_id}/release-deposit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release Loan Deposit */
+        post: operations["release_loan_deposit_loans__loan_id__release_deposit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/{loan_id}/payments/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Loan Payment
+         * @description Read-only: what recording this payment would write (the next installment as scheduled, or an amount split at the rate).
+         */
+        post: operations["suggest_loan_payment_loans__loan_id__payments_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/{loan_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Loan Payment
+         * @description The interest part becomes an expense on the payment day; a closed day is not refused (the screen warns).
+         */
+        post: operations["create_loan_payment_loans__loan_id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loan-payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Loan Payment */
+        delete: operations["remove_loan_payment_loan_payments__payment_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Loan Payment */
+        patch: operations["patch_loan_payment_loan_payments__payment_id__patch"];
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -4336,6 +4494,14 @@ export interface components {
             /** Today */
             today: string;
         };
+        /**
+         * DepositRelease
+         * @description `day` null undoes the release.
+         */
+        DepositRelease: {
+            /** Day */
+            day: string | null;
+        };
         /** DistributionDetailOut */
         DistributionDetailOut: {
             /** Id */
@@ -4411,6 +4577,26 @@ export interface components {
             amount: number;
             /** Partner Name */
             partner_name: string;
+        };
+        /** DueSoonOut */
+        DueSoonOut: {
+            /** Loan Id */
+            loan_id: number;
+            /** Lender */
+            lender: string;
+            /** Number */
+            number: number;
+            /** Due Day */
+            due_day: string;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Overdue */
+            overdue: boolean;
+            /** Days Left */
+            days_left: number;
         };
         /** ErrorBodyAllocationMismatch */
         ErrorBodyAllocationMismatch: {
@@ -4861,6 +5047,66 @@ export interface components {
              */
             code: "SETTLEMENT_DATE_BEFORE_PAID";
             details: components["schemas"]["LatestPaidDetails"];
+        };
+        /** ErrorBodyLoanHasPayments */
+        ErrorBodyLoanHasPayments: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "LOAN_HAS_PAYMENTS";
+            details: components["schemas"]["LoanHasPaymentsDetails"];
+        };
+        /** ErrorBodyLoanPrincipalExceeded */
+        ErrorBodyLoanPrincipalExceeded: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "LOAN_PRINCIPAL_EXCEEDED";
+            details: components["schemas"]["LoanPrincipalExceededDetails"];
+        };
+        /** ErrorBodyLoanReceived */
+        ErrorBodyLoanReceived: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "LOAN_PAYMENT_BEFORE_RECEIVED";
+            details: components["schemas"]["LoanReceivedDetails"];
+        };
+        /** ErrorBodyLoanRef */
+        ErrorBodyLoanRef: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "EXPENSE_FROM_LOAN";
+            details: components["schemas"]["LoanRefDetails"];
         };
         /** ErrorBodyMaterialRef */
         ErrorBodyMaterialRef: {
@@ -5555,7 +5801,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyBackupFailed"];
         };
         /**
          * ErrorItem
@@ -5654,6 +5900,8 @@ export interface components {
             description: string | null;
             /** Category Name */
             category_name: string;
+            /** Loan Id */
+            loan_id: number | null;
         };
         /**
          * ExpenseUpdate
@@ -6392,6 +6640,422 @@ export interface components {
             /** Latest Paid Date */
             latest_paid_date: string | null;
         };
+        /** LoanCreate */
+        LoanCreate: {
+            /**
+             * Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal: number;
+            /** Installment Count */
+            installment_count: number;
+            /**
+             * Installment Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            installment_amount: number;
+            /** First Due Day */
+            first_due_day: string;
+            /**
+             * Upfront Fee
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             * @default 0
+             */
+            upfront_fee?: number;
+            /**
+             * Deposit Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             * @default 0
+             */
+            deposit_amount?: number;
+            /** Lender */
+            lender: string;
+            /** Received Day */
+            received_day: string;
+            /** Rate Bps */
+            rate_bps?: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** LoanHasPaymentsDetails */
+        LoanHasPaymentsDetails: {
+            /** Loan Id */
+            loan_id: number;
+            /** Payment Count */
+            payment_count: number;
+        };
+        /** LoanOut */
+        LoanOut: {
+            /** Id */
+            id: number;
+            /** Lender */
+            lender: string;
+            /** Received Day */
+            received_day: string;
+            /**
+             * Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal: number;
+            /**
+             * Upfront Fee
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            upfront_fee: number;
+            /**
+             * Deposit Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposit_amount: number;
+            /** Deposit Released Day */
+            deposit_released_day: string | null;
+            /** Installment Count */
+            installment_count: number;
+            /**
+             * Installment Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            installment_amount: number;
+            /** First Due Day */
+            first_due_day: string;
+            /** Rate Bps */
+            rate_bps: number | null;
+            /** Fee Expense Id */
+            fee_expense_id: number | null;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+            /**
+             * Received Into Bank
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            received_into_bank: number;
+            /**
+             * Total Interest
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_interest: number;
+            /** Implied Annual Rate Bps */
+            implied_annual_rate_bps: number;
+            /**
+             * Principal Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal_paid: number;
+            /**
+             * Interest Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            interest_paid: number;
+            /**
+             * Total Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_paid: number;
+            /**
+             * Remaining Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            remaining_principal: number;
+            /**
+             * Deposit Held
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposit_held: number;
+            /** Installments Paid */
+            installments_paid: number;
+            /** Payment Count */
+            payment_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OPEN" | "PAID_OFF";
+            next_due: components["schemas"]["LoanScheduleRowOut"] | null;
+            /** Schedule */
+            schedule: components["schemas"]["LoanScheduleRowOut"][];
+            /** Payments */
+            payments: components["schemas"]["LoanPaymentOut"][];
+        };
+        /** LoanPaymentOut */
+        LoanPaymentOut: {
+            /** Id */
+            id: number;
+            /** Loan Id */
+            loan_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "INSTALLMENT" | "EXTRA";
+            /** Payment Day */
+            payment_day: string;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /**
+             * Principal Part
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal_part: number;
+            /**
+             * Interest Part
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            interest_part: number;
+            /** Interest Expense Id */
+            interest_expense_id: number | null;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** LoanPreviewIn */
+        LoanPreviewIn: {
+            /**
+             * Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal: number;
+            /** Installment Count */
+            installment_count: number;
+            /**
+             * Installment Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            installment_amount: number;
+            /** First Due Day */
+            first_due_day: string;
+            /**
+             * Upfront Fee
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             * @default 0
+             */
+            upfront_fee?: number;
+            /**
+             * Deposit Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             * @default 0
+             */
+            deposit_amount?: number;
+            /** Received Day */
+            received_day?: string | null;
+        };
+        /**
+         * LoanPreviewOut
+         * @description Read-only: what the terms mean. `total_interest` = installments × amount − principal, exactly.
+         */
+        LoanPreviewOut: {
+            /**
+             * Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal: number;
+            /**
+             * Received Into Bank
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            received_into_bank: number;
+            /**
+             * Total Interest
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_interest: number;
+            /**
+             * Total To Repay
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_to_repay: number;
+            /** Implied Annual Rate Bps */
+            implied_annual_rate_bps: number;
+            /** Schedule */
+            schedule: components["schemas"]["LoanScheduleRowOut"][];
+        };
+        /** LoanPrincipalExceededDetails */
+        LoanPrincipalExceededDetails: {
+            /** Loan Id */
+            loan_id: number;
+            /** Remaining */
+            remaining: number;
+        };
+        /** LoanReceivedDetails */
+        LoanReceivedDetails: {
+            /** Loan Id */
+            loan_id: number;
+            /** Received Day */
+            received_day: string;
+        };
+        /** LoanRefDetails */
+        LoanRefDetails: {
+            /** Loan Id */
+            loan_id: number;
+        };
+        /**
+         * LoanScheduleRowOut
+         * @description One installment. A PAID row shows what was really paid (`paid_day`, `payment_id`); the rows after it are derived from
+         *     the principal still owed, so a split typed by hand or an early repayment moves them (accounting-rules section 27).
+         */
+        LoanScheduleRowOut: {
+            /** Number */
+            number: number;
+            /** Due Day */
+            due_day: string;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /**
+             * Interest
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            interest: number;
+            /**
+             * Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal: number;
+            /**
+             * Remaining After
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            remaining_after: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PAID" | "OVERDUE" | "DUE_SOON" | "FUTURE";
+            /** Paid Day */
+            paid_day: string | null;
+            /** Payment Id */
+            payment_id: number | null;
+        };
+        /** LoanSummaryOut */
+        LoanSummaryOut: {
+            /** Id */
+            id: number;
+            /** Lender */
+            lender: string;
+            /** Received Day */
+            received_day: string;
+            /**
+             * Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal: number;
+            /**
+             * Upfront Fee
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            upfront_fee: number;
+            /**
+             * Deposit Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposit_amount: number;
+            /** Deposit Released Day */
+            deposit_released_day: string | null;
+            /** Installment Count */
+            installment_count: number;
+            /**
+             * Installment Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            installment_amount: number;
+            /** First Due Day */
+            first_due_day: string;
+            /** Rate Bps */
+            rate_bps: number | null;
+            /** Fee Expense Id */
+            fee_expense_id: number | null;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+            /**
+             * Received Into Bank
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            received_into_bank: number;
+            /**
+             * Total Interest
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_interest: number;
+            /** Implied Annual Rate Bps */
+            implied_annual_rate_bps: number;
+            /**
+             * Principal Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal_paid: number;
+            /**
+             * Interest Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            interest_paid: number;
+            /**
+             * Total Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total_paid: number;
+            /**
+             * Remaining Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            remaining_principal: number;
+            /**
+             * Deposit Held
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            deposit_held: number;
+            /** Installments Paid */
+            installments_paid: number;
+            /** Payment Count */
+            payment_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OPEN" | "PAID_OFF";
+            next_due: components["schemas"]["LoanScheduleRowOut"] | null;
+        };
+        /**
+         * LoanUpdate
+         * @description Only the fields sent change. The terms (everything but lender, note and rate_bps) only while the loan has no payments
+         *     (409 LOAN_HAS_PAYMENTS). A new fee amount or received day on a closed day is 409 PERIOD_CLOSED.
+         */
+        LoanUpdate: {
+            /** Lender */
+            lender?: string | null;
+            /** Received Day */
+            received_day?: string | null;
+            /** Principal */
+            principal?: number | null;
+            /** Upfront Fee */
+            upfront_fee?: number | null;
+            /** Deposit Amount */
+            deposit_amount?: number | null;
+            /** Installment Count */
+            installment_count?: number | null;
+            /** Installment Amount */
+            installment_amount?: number | null;
+            /** First Due Day */
+            first_due_day?: string | null;
+            /** Rate Bps */
+            rate_bps?: number | null;
+            /** Note */
+            note?: string | null;
+        };
         /** MadeToOrderUpdate */
         MadeToOrderUpdate: {
             /** Made To Order */
@@ -6575,6 +7239,21 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             withdrawn_over_profit: number;
+            /**
+             * Loan Received
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            loan_received: number;
+            /**
+             * Loan Principal Repaid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            loan_principal_repaid: number;
+            /**
+             * Loan Interest And Fees
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            loan_interest_and_fees: number;
         };
         /** MoneyPositionOut */
         MoneyPositionOut: {
@@ -6584,7 +7263,7 @@ export interface components {
         };
         /**
          * MoneyPositionRowOut
-         * @description has = bank_balance + to_come_cash + stock_at_cost + goods_out_at_cost; owes = payables + advances; worth = has − owes.
+         * @description has = bank_balance + to_come_cash + stock_at_cost + goods_out_at_cost + loan_deposits_held; owes = payables + advances + loan_principal_owed; worth = has − owes.
          */
         MoneyPositionRowOut: {
             /** Jalali Year */
@@ -6647,6 +7326,16 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             advances: number;
+            /**
+             * Loan Deposits Held
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            loan_deposits_held: number;
+            /**
+             * Loan Principal Owed
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            loan_principal_owed: number;
             /**
              * Owes
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -7795,6 +8484,29 @@ export interface components {
             /** Purchase Date */
             purchase_date: string;
         };
+        /**
+         * PaymentCreate
+         * @description Either both parts (the bank's own numbers), or `amount` alone (split at the contract rate; an EXTRA is all principal),
+         *     or nothing for an INSTALLMENT (the next installment as scheduled).
+         */
+        PaymentCreate: {
+            /** Payment Day */
+            payment_day: string;
+            /**
+             * Kind
+             * @default INSTALLMENT
+             * @enum {string}
+             */
+            kind?: "INSTALLMENT" | "EXTRA";
+            /** Amount */
+            amount?: number | null;
+            /** Principal Part */
+            principal_part?: number | null;
+            /** Interest Part */
+            interest_part?: number | null;
+            /** Note */
+            note?: string | null;
+        };
         /** PaymentMethodCreate */
         PaymentMethodCreate: {
             /** Name */
@@ -7921,6 +8633,71 @@ export interface components {
             fee_fixed?: number | null;
             /** Fee Cap */
             fee_cap?: number | null;
+        };
+        /** PaymentSuggestIn */
+        PaymentSuggestIn: {
+            /**
+             * Kind
+             * @default INSTALLMENT
+             * @enum {string}
+             */
+            kind?: "INSTALLMENT" | "EXTRA";
+            /** Amount */
+            amount?: number | null;
+            /** Payment Day */
+            payment_day?: string | null;
+        };
+        /** PaymentSuggestOut */
+        PaymentSuggestOut: {
+            /** Loan Id */
+            loan_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "INSTALLMENT" | "EXTRA";
+            /** Payment Day */
+            payment_day: string;
+            /** Number */
+            number: number | null;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /**
+             * Principal Part
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            principal_part: number;
+            /**
+             * Interest Part
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            interest_part: number;
+            /**
+             * Remaining Principal
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            remaining_principal: number;
+            /**
+             * Remaining After
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            remaining_after: number;
+        };
+        /** PaymentUpdate */
+        PaymentUpdate: {
+            /** Payment Day */
+            payment_day?: string | null;
+            /** Amount */
+            amount?: number | null;
+            /** Principal Part */
+            principal_part?: number | null;
+            /** Interest Part */
+            interest_part?: number | null;
+            /** Note */
+            note?: string | null;
         };
         /**
          * PendingDateGroupOut
@@ -10385,6 +11162,10 @@ export interface components {
          *     CLOSING_NOT_LATEST               closing_id, latest_id: only the latest closing can be reopened
          *     CLOSING_ALREADY_REOPENED         closing_id
          *     BANK_MONTH_NOT_ENDED             jalali_year, jalali_month, month_end: a bank balance is saved only for a month that has ended
+         *     EXPENSE_FROM_LOAN                loan_id: an expense made by a loan (its fee or an interest part) changes only through the loan
+         *     LOAN_HAS_PAYMENTS                loan_id, payment_count: a loan with payments cannot be deleted and its terms cannot change
+         *     LOAN_PRINCIPAL_EXCEEDED          loan_id, remaining: the principal part is more than the loan still owes
+         *     LOAN_PAYMENT_BEFORE_RECEIVED     loan_id, received_day: no payment or deposit release before the day the loan was received
          *     CATEGORY_IN_USE                  item_count
          *     CATEGORY_HAS_SUBCATEGORIES       -
          *     CATEGORY_PARENT_INACTIVE         -
@@ -10501,7 +11282,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;
@@ -18392,6 +19173,718 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankBalanceOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_loans_loans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanSummaryOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_loan_loans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_due_soon_loans_due_soon_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueSoonOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_loan_loans_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanPreviewOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_loan_loans__loan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remove_loan_loans__loan_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_loan_loans__loan_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    release_loan_deposit_loans__loan_id__release_deposit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepositRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    suggest_loan_payment_loans__loan_id__payments_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSuggestOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_loan_payment_loans__loan_id__payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanPaymentOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remove_loan_payment_loan_payments__payment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_loan_payment_loan_payments__payment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanPaymentOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

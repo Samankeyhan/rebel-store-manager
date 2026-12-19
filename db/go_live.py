@@ -35,7 +35,7 @@ CLEAR_ORDER = (
     "stock_movements", "order_items", "orders", "settlements",
     "consignment_lines", "consignments",
     "production_batch_materials", "production_batches",
-    "expenses", "postage_batches",
+    "loan_payments", "loans", "expenses", "postage_batches",
     "partner_movements", "period_closings", "bank_balances",
     "distribution_shares", "profit_distributions",
 )

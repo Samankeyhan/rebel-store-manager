@@ -232,9 +232,10 @@ def test_worth_and_its_explanation(clean):
         "accrual_net_profit": 2500,           # 3 000 − 400 cost − 100 expense
         "settlement_differences": 0, "withdrawn": 500, "deposited": 0,
         "expected": 2000, "unexplained": 0,
+        "loan_received": 0, "loan_principal_repaid": 0, "loan_interest_and_fees": 0,
         "distributable_profit": 2500, "net_withdrawn": 500, "withdrawn_over_profit": -2000,
     }
-    results = {r.key: r for r in run_checks(conn, 19)}
+    results = {r.key: r for r in run_checks(conn, 20)}
     assert results["q"].status == "PASS", results["q"].fails
 
 
@@ -309,7 +310,7 @@ def test_check_q_names_a_bank_balance_on_the_wrong_day(clean):
     conn, _ = clean
     save_bank_balance(conn, *ABAN, 1000)
     conn.execute("UPDATE bank_balances SET balance_day = '2026-11-20'")
-    result = next(r for r in run_checks(conn, 19) if r.key == "q")
+    result = next(r for r in run_checks(conn, 20) if r.key == "q")
     assert result.status == "FAIL" and result.fails[0].field == "balance_day"
 
 

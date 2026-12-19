@@ -1,4 +1,5 @@
 import {
+  Banknote,
   Box,
   ChartColumn,
   ClipboardList,
@@ -41,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/expenses", title: "هزینه‌ها", icon: Wallet },
   { href: "/reports", title: "گزارش‌ها", icon: ChartColumn },
   { href: "/cash-position", title: "نقدینگی", icon: Landmark }, // NEW
+  { href: "/loans", title: "وام‌ها", icon: Banknote }, // NEW
   { href: "/partners", title: "شرکا", icon: Users },
   { href: "/suppliers", title: "تأمین‌کنندگان", icon: Store },
   { href: "/settings", title: "تنظیمات", icon: Settings },

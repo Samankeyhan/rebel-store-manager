@@ -256,6 +256,19 @@ def _invoice_checks(before: dict, after: dict, failures: list[str], info: list[s
     info.append(f"purchase invoices created: {invoices['count']} (one per purchase)")
 
 
+def _loan_migration_rows(before: dict, after: dict, failures: list[str], info: list[str]) -> None:
+    """Migration 020 adds the expense category «سود و کارمزد وام» (none when a category of that name was already there) and the
+    settings row that names it (no audit row: the migration writes none); nothing else in an existing table may change. They are INFO and taken
+    out of the count comparison, so any other change still fails."""
+    for table, allowed in (("expense_categories", (0, 1)), ("settings", (1,))):
+        added = after.get(table, 0) - before.get(table, 0)
+        if added not in allowed:
+            failures.append(f"row count.{table}: {before.get(table)} -> {after.get(table)} (migration 020 adds {allowed[-1]} at most)")
+        else:
+            info.append(f"migration 020 added {added} row(s) to {table}")
+        after[table] = before.get(table, 0)
+
+
 def compare(before: dict, after: dict, new_files: list[str]) -> tuple[list[str], list[str]]:
     """(failures, info lines). `new_files` = migration files that were not applied before and exist now."""
     failures: list[str] = []
@@ -269,7 +282,10 @@ def compare(before: dict, after: dict, new_files: list[str]) -> tuple[list[str],
         failures.append(f"table {name} disappeared")
     for name in sorted(set(after["counts"]) - set(before["counts"])):
         info.append(f"new table {name}: {after['counts'][name]} rows")
-    _differences("row count", before["counts"], after["counts"], failures)
+    before_counts, after_counts = dict(before["counts"]), dict(after["counts"])
+    if "loans" in after_counts and "loans" not in before_counts:
+        _loan_migration_rows(before_counts, after_counts, failures, info)
+    _differences("row count", before_counts, after_counts, failures)
     _differences("counters", before.get("counters", {}), after.get("counters", {}), failures)
     _differences("profit and loss", before["profit_and_loss"], after["profit_and_loss"], failures)
     _differences("settlements", before["settlements"], after["settlements"], failures)

@@ -42,6 +42,10 @@ class ErrorCode(StrEnum):
     CLOSING_NOT_LATEST               closing_id, latest_id: only the latest closing can be reopened
     CLOSING_ALREADY_REOPENED         closing_id
     BANK_MONTH_NOT_ENDED             jalali_year, jalali_month, month_end: a bank balance is saved only for a month that has ended
+    EXPENSE_FROM_LOAN                loan_id: an expense made by a loan (its fee or an interest part) changes only through the loan
+    LOAN_HAS_PAYMENTS                loan_id, payment_count: a loan with payments cannot be deleted and its terms cannot change
+    LOAN_PRINCIPAL_EXCEEDED          loan_id, remaining: the principal part is more than the loan still owes
+    LOAN_PAYMENT_BEFORE_RECEIVED     loan_id, received_day: no payment or deposit release before the day the loan was received
     CATEGORY_IN_USE                  item_count
     CATEGORY_HAS_SUBCATEGORIES       -
     CATEGORY_PARENT_INACTIVE         -
@@ -200,6 +204,12 @@ class ErrorCode(StrEnum):
     CLOSING_NOT_LATEST = "CLOSING_NOT_LATEST"
     CLOSING_ALREADY_REOPENED = "CLOSING_ALREADY_REOPENED"
     BANK_MONTH_NOT_ENDED = "BANK_MONTH_NOT_ENDED"
+
+    # Loans
+    EXPENSE_FROM_LOAN = "EXPENSE_FROM_LOAN"
+    LOAN_HAS_PAYMENTS = "LOAN_HAS_PAYMENTS"
+    LOAN_PRINCIPAL_EXCEEDED = "LOAN_PRINCIPAL_EXCEEDED"
+    LOAN_PAYMENT_BEFORE_RECEIVED = "LOAN_PAYMENT_BEFORE_RECEIVED"
 
     # Categories
     CATEGORY_IN_USE = "CATEGORY_IN_USE"

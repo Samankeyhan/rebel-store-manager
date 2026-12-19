@@ -48,6 +48,8 @@ MONEY_SINCE_RIAL = {
     "partner_movements": ("amount",),  # 019
     "period_closings": ("net_profit_at_closing", "distributable_at_closing"),  # 019
     "bank_balances": ("amount", "materials_value_at_cost", "products_value_at_cost"),  # 019
+    "loans": ("principal", "upfront_fee", "deposit_amount", "installment_amount"),  # 020
+    "loan_payments": ("amount", "principal_part", "interest_part"),  # 020
 }
 
 OLD_STAMP = "2025-01-02 03:04:05"
@@ -325,6 +327,8 @@ def test_every_numeric_column_is_classified(tmp_path):
         "discount_bps", "default_discount_bps", "from_order_id",
         # 019 (partner money): links and shares in basis points
         "set_id", "basis_points", "distribution_share_id",
+        # 020 (loans): a count of installments, a rate in basis points, links
+        "installment_count", "rate_bps", "fee_expense_id", "loan_id", "interest_expense_id",
     }
     db_path = tmp_path / "shop.db"
     init_db(str(db_path))

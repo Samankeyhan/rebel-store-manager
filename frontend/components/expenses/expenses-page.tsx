@@ -17,6 +17,7 @@ import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog"
 import { closedDayMessage, RowActions } from "@/components/common/copy"
 import { RowMenu } from "@/components/common/row-menu"
+import { LoanLink } from "@/components/loans/loan-link"
 import { Toast } from "@/components/common/toast"
 import { DateRangePopover, rangeLabel } from "@/components/orders/list/date-range-popover"
 import { norm } from "@/components/products/figures"
@@ -326,7 +327,11 @@ export function ExpensesPage() {
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
                     <Money value={r.amount} className="text-sm font-bold" />
-                    <RowMenu onEdit={() => setEditing(r)} onDelete={() => setDeleting(r)} />
+                    {r.loan_id != null ? (
+                      <LoanLink id={r.loan_id} />
+                    ) : (
+                      <RowMenu onEdit={() => setEditing(r)} onDelete={() => setDeleting(r)} />
+                    )}
                   </span>
                 </li>
               ))}
@@ -444,7 +449,11 @@ export function ExpensesPage() {
                       <Money value={r.amount} />
                     </td>
                     <td className="w-12 px-2!">
-                      <RowMenu onEdit={() => setEditing(r)} onDelete={() => setDeleting(r)} />
+                      {r.loan_id != null ? (
+                        <LoanLink id={r.loan_id} />
+                      ) : (
+                        <RowMenu onEdit={() => setEditing(r)} onDelete={() => setDeleting(r)} />
+                      )}
                     </td>
                   </tr>
                 ))}

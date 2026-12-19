@@ -12,6 +12,7 @@ class ExpenseOut(BaseModel):
     amount: Rial
     description: str | None
     category_name: str
+    loan_id: int | None  # the loan whose fee or interest this is: read-only here (EXPENSE_FROM_LOAN)
 
 
 class ExpenseCategoryOut(NamedOut):

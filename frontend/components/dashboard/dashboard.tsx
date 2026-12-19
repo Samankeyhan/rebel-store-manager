@@ -11,6 +11,7 @@ import { btnClass } from "@/components/record-sale/primitives"
 import { formatJalali, wholeMonthLabel, type IsoRange } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 import { BankReminder } from "@/components/cash-position/bank-reminder"
+import { LoanReminder } from "@/components/loans/loan-reminder"
 import { D } from "./copy"
 import { AwaitingCard } from "./awaiting-card"
 import { ConsignmentCard } from "./consignment-card"
@@ -90,6 +91,7 @@ export function Dashboard() {
       )}
 
       <BankReminder mobile={mobile} />
+      <LoanReminder mobile={mobile} />
 
       <KpiCards
         periodWord={periodWord}

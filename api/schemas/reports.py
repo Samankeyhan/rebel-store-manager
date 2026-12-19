@@ -450,10 +450,13 @@ class MoneyPositionChangeOut(BaseModel):
     distributable_profit: Rial
     net_withdrawn: Rial
     withdrawn_over_profit: Rial
+    loan_received: Rial
+    loan_principal_repaid: Rial
+    loan_interest_and_fees: Rial
 
 
 class MoneyPositionRowOut(BaseModel):
-    """has = bank_balance + to_come_cash + stock_at_cost + goods_out_at_cost; owes = payables + advances; worth = has − owes."""
+    """has = bank_balance + to_come_cash + stock_at_cost + goods_out_at_cost + loan_deposits_held; owes = payables + advances + loan_principal_owed; worth = has − owes."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -472,6 +475,8 @@ class MoneyPositionRowOut(BaseModel):
     has: Rial
     payables: Rial
     advances: Rial
+    loan_deposits_held: Rial
+    loan_principal_owed: Rial
     owes: Rial
     worth: Rial
     change: MoneyPositionChangeOut | None

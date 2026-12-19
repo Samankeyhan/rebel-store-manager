@@ -14,7 +14,7 @@ from db.expenses import (
 
 def test_add_expense_category_happy_path(test_db):
     category_id = add_expense_category(test_db, "Ads")
-    categories = list_expense_categories(test_db)
+    categories = [c for c in list_expense_categories(test_db) if c["name"] != "سود و کارمزد وام"]  # 020 seeds the loan category
     assert len(categories) == 1
     assert categories[0]["id"] == category_id
     assert categories[0]["name"] == "Ads"
@@ -33,8 +33,8 @@ def test_deactivate_expense_category(test_db):
 
     deactivate_expense_category(test_db, category_id)
 
-    assert list_expense_categories(test_db) == []
-    inactive = list_expense_categories(test_db, active_only=False)
+    assert [c for c in list_expense_categories(test_db) if c["name"] != "سود و کارمزد وام"] == []  # 020 seeds the loan category
+    inactive = [c for c in list_expense_categories(test_db, active_only=False) if c["name"] != "سود و کارمزد وام"]
     assert len(inactive) == 1
     assert inactive[0]["is_active"] == 0
 

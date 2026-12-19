@@ -25,6 +25,7 @@ from api.routers import (
     consignments,
     distributions,
     expenses,
+    loans,
     materials,
     orders,
     packaging,
@@ -179,6 +180,7 @@ app.include_router(partners.router)
 app.include_router(distributions.router)
 app.include_router(closings.router)
 app.include_router(bank_balances.router)
+app.include_router(loans.router)
 app.include_router(settings.router)
 app.include_router(reports.router)
 app.include_router(catalog.router)

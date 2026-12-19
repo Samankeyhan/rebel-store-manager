@@ -58,6 +58,11 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   CLOSING_ALREADY_REOPENED: "این دوره قبلاً بازگشایی شده است.", // NEW
   BANK_MONTH_NOT_ENDED: "ماندهٔ بانک فقط برای ماهی ثبت می‌شود که تمام شده است.", // NEW
 
+  EXPENSE_FROM_LOAN: "این هزینه از یک وام آمده است؛ از صفحهٔ همان وام تغییر می‌کند.", // NEW
+  LOAN_HAS_PAYMENTS: "این وام پرداخت دارد؛ اول پرداخت‌هایش را حذف کنید.", // NEW
+  LOAN_PRINCIPAL_EXCEEDED: "بخش اصل از بدهی باقی‌ماندهٔ وام بیشتر است.", // NEW
+  LOAN_PAYMENT_BEFORE_RECEIVED: "تاریخ نمی‌تواند پیش از روز دریافت وام باشد.", // NEW
+
   CATEGORY_IN_USE: "این دسته هنوز محصول یا متریال دارد؛ اول آن‌ها را جابه‌جا کنید.", // NEW
   CATEGORY_HAS_SUBCATEGORIES: "این دسته زیردسته دارد.", // NEW
   CATEGORY_PARENT_INACTIVE: "دستهٔ بالاترِ این دسته بایگانی شده است؛ اول آن را فعال کنید.", // NEW

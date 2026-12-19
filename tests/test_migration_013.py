@@ -81,7 +81,7 @@ def test_upgrade_keeps_names_and_updated_at_logs_nothing_and_reports_collisions(
         assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == audit_before
         assert conn.execute("SELECT allow_purge FROM audit_control").fetchone()[0] == 0
         for table in NAME_TABLES:
-            after = _rows(conn, table)
+            after = [r for r in _rows(conn, table) if r["name"] != "سود و کارمزد وام"]  # 020 seeds the loan category
             assert len(after) == len(before[table])
             for old, new in zip(before[table], after):
                 assert {k: v for k, v in new.items() if k != "name_key"} == {

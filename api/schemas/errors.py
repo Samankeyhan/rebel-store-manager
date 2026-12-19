@@ -132,6 +132,25 @@ class ClosingRefDetails(_Details):
     closing_id: int
 
 
+class LoanRefDetails(_Details):
+    loan_id: int
+
+
+class LoanHasPaymentsDetails(_Details):
+    loan_id: int
+    payment_count: int
+
+
+class LoanPrincipalExceededDetails(_Details):
+    loan_id: int
+    remaining: int
+
+
+class LoanReceivedDetails(_Details):
+    loan_id: int
+    received_day: str
+
+
 class CategoryInUseDetails(_Details):
     item_count: int
 
@@ -528,6 +547,10 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.CLOSING_NOT_LATEST: ClosingNotLatestDetails,
     C.CLOSING_ALREADY_REOPENED: ClosingRefDetails,
     C.BANK_MONTH_NOT_ENDED: MonthEndDetails,
+    C.EXPENSE_FROM_LOAN: LoanRefDetails,
+    C.LOAN_HAS_PAYMENTS: LoanHasPaymentsDetails,
+    C.LOAN_PRINCIPAL_EXCEEDED: LoanPrincipalExceededDetails,
+    C.LOAN_PAYMENT_BEFORE_RECEIVED: LoanReceivedDetails,
     C.CATEGORY_IN_USE: CategoryInUseDetails,
     C.PRODUCT_NO_RECIPE: ProductRefDetails,
     C.PRODUCT_NO_UNIT_COST: ProductRefDetails,

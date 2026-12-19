@@ -6,7 +6,7 @@ import sqlite3
 from db.audit import audited
 from db.connection import transaction
 from db.costing import check_money
-from db.errors import ConflictError, NotFoundError, ValidationError
+from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.name_keys import duplicate_guard
 from db.names import name_key, stored_form
 from db.period_lock import refuse_closed_day
@@ -108,12 +108,39 @@ def add_expense(
 _EDITABLE = ("expense_category_id", "amount", "description", "expense_date")
 
 
+def loan_of_expense(conn: sqlite3.Connection, expense_id: int) -> int | None:
+    """The loan whose fee or interest part this expense is (docs/accounting-rules.md section 27), or None."""
+    row = conn.execute(
+        "SELECT id FROM loans WHERE fee_expense_id = ? "
+        "UNION ALL SELECT loan_id FROM loan_payments WHERE interest_expense_id = ? LIMIT 1",
+        (expense_id, expense_id),
+    ).fetchone()
+    return row[0] if row is not None else None
+
+
+def _refuse_if_from_loan(conn: sqlite3.Connection, expense_id: int) -> None:
+    loan_id = loan_of_expense(conn, expense_id)
+    if loan_id is not None:
+        raise ConflictError(
+            f"Expense {expense_id} belongs to loan {loan_id}; change it there",
+            code=ErrorCode.EXPENSE_FROM_LOAN,
+            details={"loan_id": loan_id},
+        )
+
+
 @audited()
 def update_expense(conn: sqlite3.Connection, expense_id: int, **fields) -> None:
-    """Partial update: only the keys given change (`description=None` clears it; the others cannot be None).
+    """An expense made by a loan is refused (EXPENSE_FROM_LOAN). Partial update: only the keys given change (`description=None` clears it; the others cannot be None).
     A new `expense_date` may not be after today (DATE_IN_FUTURE). A change of `amount` or `expense_date` is refused
     on a day on or before the latest closing's period_end, old or new (PERIOD_CLOSED);
     category and description changes are always allowed."""
+    _refuse_if_from_loan(conn, expense_id)
+    update_loan_expense(conn, expense_id, **fields)
+
+
+@audited()
+def update_loan_expense(conn: sqlite3.Connection, expense_id: int, **fields) -> None:
+    """`update_expense` without the loan guard: only `db/loans.py` calls it (the expense follows the loan's payment)."""
     unknown = sorted(set(fields) - set(_EDITABLE))
     if unknown:
         raise ValidationError(f"Cannot update: {', '.join(unknown)}", field=unknown[0])
@@ -166,7 +193,14 @@ def update_expense(conn: sqlite3.Connection, expense_id: int, **fields) -> None:
 @audited()
 def delete_expense(conn: sqlite3.Connection, expense_id: int) -> None:
     """Hard delete; the audit log keeps the whole old row. Refused on a day on or before the latest profit
-    closing's period_end (PERIOD_CLOSED)."""
+    closing's period_end (PERIOD_CLOSED). An expense made by a loan is refused (EXPENSE_FROM_LOAN)."""
+    _refuse_if_from_loan(conn, expense_id)
+    delete_loan_expense(conn, expense_id)
+
+
+@audited()
+def delete_loan_expense(conn: sqlite3.Connection, expense_id: int) -> None:
+    """`delete_expense` without the loan guard: only `db/loans.py` calls it."""
     old = get_expense(conn, expense_id)
     if old is None:
         raise NotFoundError(f"Expense with id {expense_id} does not exist")
@@ -180,7 +214,9 @@ def get_expense(conn: sqlite3.Connection, expense_id: int) -> dict | None:
         """
         SELECT
             expenses.*,
-            expense_categories.name AS category_name
+            expense_categories.name AS category_name,
+            COALESCE((SELECT l.id FROM loans AS l WHERE l.fee_expense_id = expenses.id),
+                     (SELECT p.loan_id FROM loan_payments AS p WHERE p.interest_expense_id = expenses.id)) AS loan_id
         FROM expenses
         JOIN expense_categories ON expense_categories.id = expenses.expense_category_id
         WHERE expenses.id = ?
@@ -199,7 +235,9 @@ def list_expenses(
     query = """
         SELECT
             expenses.*,
-            expense_categories.name AS category_name
+            expense_categories.name AS category_name,
+            COALESCE((SELECT l.id FROM loans AS l WHERE l.fee_expense_id = expenses.id),
+                     (SELECT p.loan_id FROM loan_payments AS p WHERE p.interest_expense_id = expenses.id)) AS loan_id
         FROM expenses
         JOIN expense_categories ON expense_categories.id = expenses.expense_category_id
         WHERE 1=1

@@ -70,6 +70,7 @@ def _snapshot(db_path: str) -> dict:
                 for name, key in (("orders", "id"), ("order_items", "id"), ("stock_movements", "id"), ("counters", "name"),
                                   ("products", "id"), ("payment_methods", "id"), ("settings", "key"),
                                   ("channel_settings", "channel"))}
+        snap["settings"] = [r for r in snap["settings"] if r["key"] != "loan_expense_category_id"]  # seeded by 020
         snap["seq"] = {r["name"]: r["seq"] for r in conn.execute("SELECT name, seq FROM sqlite_sequence")}
         snap["audit_log"] = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
         return snap
@@ -104,7 +105,7 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
 
     conn = get_connection(db_at_016)
     try:
-        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "019_partner_money.sql"
+        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "020_loans.sql"
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert stale_audit_tables(conn) == []

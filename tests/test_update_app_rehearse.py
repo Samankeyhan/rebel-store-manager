@@ -101,7 +101,7 @@ def test_a_migration_that_changes_a_cost_fails(lab):
 
 
 def test_a_migration_that_changes_a_row_count_fails(lab):
-    add_migration(lab, "DELETE FROM expenses;\n")
+    add_migration(lab, "DELETE FROM loan_payments;\nDELETE FROM loans;\nDELETE FROM expenses;\n")
     assert rehearse(lab.ctx, str(lab.source)) == 1
     assert "DIFF row count.expenses" in lab.ctx.text
 

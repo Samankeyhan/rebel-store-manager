@@ -2,7 +2,8 @@
 balance (docs/accounting-rules.md section 26). Read-only; nothing here is stored except the bank balance and the stock value
 `db/bank_balances.py` froze with it.
   has  = bank balance + money still to come (without orders not yet made) + stock at cost + goods a consignee holds, at cost
-  owes = what was owed to suppliers that day + money received for orders not yet made (advances)
+         + the deposit a bank holds on a loan
+  owes = what was owed to suppliers that day + money received for orders not yet made (advances) + the principal still owed on loans
   worth = has − owes
 Between two saved months the change in worth is explained: accrual net profit + settlement differences − withdrawals +
 deposits = expected; the rest is `unexplained` (spending not recorded, stocktake corrections, «ثبت بها», purchased
@@ -13,6 +14,7 @@ from datetime import date, timedelta
 
 from db.bank_balances import list_bank_balances, missing_last_month
 from db.cash_profit import load_ledger, money_to_come, statement
+from db.loans import deposits_held_as_of, movement_totals as loan_movement_totals, remaining_principal_as_of
 from db.partner_money import movement_totals
 from db.supplier_payments import payables_as_of
 
@@ -27,6 +29,7 @@ def _change(conn: sqlite3.Connection, ledger: dict, previous: dict, day: date, w
     expected = accrual + cash["settlement_difference"] - moves["withdrawn"] + moves["deposited"]
     change = worth - previous["worth"]
     net_withdrawn = moves["withdrawn"] - moves["deposited"]
+    loans = loan_movement_totals(conn, start, day)
     return {
         "previous_balance_day": previous["day"].isoformat(),
         "previous_worth": previous["worth"],
@@ -39,6 +42,11 @@ def _change(conn: sqlite3.Connection, ledger: dict, previous: dict, day: date, w
         "unexplained": change - expected,
         "distributable_profit": cash["distributable_profit"],
         "net_withdrawn": net_withdrawn,
+        # loans (section 27): they move what the business holds and owes by the same amount, so they are in neither `expected` nor
+        # `unexplained`; the interest and fees are expenses and already inside the accrual net profit.
+        "loan_received": loans["received"],
+        "loan_principal_repaid": loans["principal_repaid"],
+        "loan_interest_and_fees": loans["interest_paid"] + loans["fees"],
         "withdrawn_over_profit": net_withdrawn - cash["distributable_profit"],
     }
 
@@ -56,8 +64,10 @@ def get_money_position(conn: sqlite3.Connection) -> dict:
         goods_out = to_come["consignees"]["value_out_cost"]
         payables = payables_as_of(conn, day)
         advances = to_come["advances"]["cash"]
-        has = entry["amount"] + receivables + entry["stock_value_at_cost"] + goods_out
-        owes = payables + advances
+        deposits = deposits_held_as_of(conn, day)
+        loan_debt = remaining_principal_as_of(conn, day)
+        has = entry["amount"] + receivables + entry["stock_value_at_cost"] + goods_out + deposits
+        owes = payables + advances + loan_debt
         worth = has - owes
         row = {
             "jalali_year": entry["jalali_year"],
@@ -75,6 +85,8 @@ def get_money_position(conn: sqlite3.Connection) -> dict:
             "has": has,
             "payables": payables,
             "advances": advances,
+            "loan_deposits_held": deposits,
+            "loan_principal_owed": loan_debt,
             "owes": owes,
             "worth": worth,
             "change": None if previous is None else _change(conn, ledger, previous, day, worth),
