@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { PreviewError } from "@/components/common/preview-error"
 import { ArrowLeft, ClipboardCheck } from "lucide-react"
 import { InlineMessage } from "@/components/record-sale/primitives"
 import { ApiError, getEditPreview, type OrderEditBody, type OrderEditPreview, type PaymentMethod } from "@/lib/api"
@@ -151,7 +152,7 @@ export function EditReviewBody({
 }
 
 /** An error carries the specific reason when the server rejected the input (a future date, a duplicate line…). */
-type Load = { status: "loading" } | { status: "error"; reason: string | null } | { status: "ready"; preview: OrderEditPreview }
+type Load = { status: "loading" } | { status: "error"; reason: string | null; error: unknown } | { status: "ready"; preview: OrderEditPreview }
 
 /**
  * The review step of the full edit page: asks the server what `body` would do, shows it, and saves only when
@@ -182,7 +183,8 @@ export function EditReviewDialog({
   onSave: () => void
 }) {
   const [load, setLoad] = React.useState<Load>({ status: "loading" })
-  const key = open ? JSON.stringify(body) : null
+  const [attempt, setAttempt] = React.useState(0)
+  const key = open ? `${attempt}|${JSON.stringify(body)}` : null
   const [loadedKey, setLoadedKey] = React.useState<string | null>(null)
   if (key !== null && loadedKey !== key) {
     setLoadedKey(key)
@@ -191,12 +193,12 @@ export function EditReviewDialog({
   React.useEffect(() => {
     if (key === null) return
     let cancelled = false
-    getEditPreview(orderId, JSON.parse(key) as OrderEditBody).then(
+    getEditPreview(orderId, JSON.parse(key.slice(key.indexOf("|") + 1)) as OrderEditBody).then(
       (preview) => !cancelled && setLoad({ status: "ready", preview }),
       (error: unknown) => {
         if (cancelled) return
         const input = error instanceof ApiError ? editInputError(error) : null
-        setLoad({ status: "error", reason: input ? D.editInputText(input) : null })
+        setLoad({ status: "error", reason: input ? D.editInputText(input) : null, error })
       }
     )
     return () => {
@@ -224,7 +226,12 @@ export function EditReviewDialog({
       width={600}
     >
       {load.status === "loading" && <p className="text-[13px] text-text-3">{D.editLoading}</p>}
-      {load.status === "error" && <InlineMessage severity="error">{load.reason ?? D.editPreviewFailed}</InlineMessage>}
+      {load.status === "error" &&
+        (load.reason ? (
+          <InlineMessage severity="error">{load.reason}</InlineMessage>
+        ) : (
+          <PreviewError error={load.error} fallback={D.editPreviewFailed} onRetry={() => setAttempt((a) => a + 1)} />
+        ))}
       {load.status === "ready" && <EditReviewBody preview={load.preview} names={names} awaiting={awaiting} />}
     </ConfirmShell>
   )

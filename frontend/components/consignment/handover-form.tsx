@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { PreviewError } from "@/components/common/preview-error"
 import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -34,7 +35,7 @@ type Product = Catalog["products"][number]
 /** `touched`: the price was typed (null = the typed text is not an exact amount); untouched lines follow the default. */
 type Row = { key: number; productId: number; qty: number; touched: boolean; price: number | null }
 /** The preview answer for one request (its JSON key); an answer for an older request is ignored. */
-type PreviewResult = { key: string; data: HandoverPreview | null }
+type PreviewResult = { key: string; data: HandoverPreview | null; error?: unknown }
 
 const PREVIEW_DELAY_MS = 350
 
@@ -64,6 +65,7 @@ export function HandoverForm() {
   const [rows, setRows] = React.useState<Row[]>([])
   const nextKey = React.useRef(1)
   const [result, setResult] = React.useState<PreviewResult | null>(null)
+  const [previewAttempt, setPreviewAttempt] = React.useState(0)
   const [busy, setBusy] = React.useState(false)
   const [saveError, setSaveError] = React.useState<{ message: string; code: string } | null>(null)
   const [refusal, setRefusal] = React.useState<string | null>(null)
@@ -132,14 +134,14 @@ export function HandoverForm() {
     const timer = window.setTimeout(() => {
       previewHandover(JSON.parse(bodyKey) as HandoverCreate).then(
         (data) => !cancelled && setResult({ key: bodyKey, data }),
-        () => !cancelled && setResult({ key: bodyKey, data: null })
+        (error: unknown) => !cancelled && setResult({ key: bodyKey, data: null, error })
       )
     }, PREVIEW_DELAY_MS)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [bodyKey])
+  }, [bodyKey, previewAttempt])
 
   const current = bodyKey && result?.key === bodyKey ? result : null
   const preview = { idle: !bodyKey, loading: !!bodyKey && current === null, error: current !== null && current.data === null }
@@ -241,7 +243,7 @@ export function HandoverForm() {
     <section className={cn(cardClass, "flex flex-col gap-3 p-4")} aria-live="polite">
       {preview.idle && <Help>{C.formNoLines}</Help>}
       {preview.loading && <Help>{C.previewLoading}</Help>}
-      {preview.error && <Alert tone="err">{C.errorBody}</Alert>}
+      {preview.error && <PreviewError error={current?.error} onRetry={() => { setResult(null); setPreviewAttempt((a) => a + 1) }} />}
       {ready && (
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">

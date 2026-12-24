@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { PreviewError } from "@/components/common/preview-error"
 import { Box, Eraser, History, Wallet } from "lucide-react"
 import { ConfirmShell, Effect, Irreversible } from "@/components/orders/detail/confirm-shell"
 import { unitLabel } from "@/components/products/figures"
@@ -12,7 +13,7 @@ import { formatQuantity } from "@/lib/persian-numbers"
 import { blockerRefusal, cancelGate, cancelRefusal } from "@/lib/purchase-correction"
 import { C, METHOD_LABELS, refusalText } from "./copy"
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; preview: PurchaseCancelPreview }
+type Load = { status: "loading" } | { status: "error"; error: unknown } | { status: "ready"; preview: PurchaseCancelPreview }
 
 /** The blockers of a cancel-preview in Persian. The payments blocker is left to the tick unless a payment is shared. */
 export function blockerTexts(preview: PurchaseCancelPreview, timeZone: string, keepPayments: boolean): string[] {
@@ -60,6 +61,7 @@ export function PurchaseCancelDialog({
   onDone: (cancelled: PurchaseDetail, message: string) => void
 }) {
   const [load, setLoad] = React.useState<Load>({ status: "loading" })
+  const [attempt, setAttempt] = React.useState(0)
   const [reason, setReason] = React.useState("")
   const [ticked, setTicked] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
@@ -71,12 +73,12 @@ export function PurchaseCancelDialog({
     let cancelled = false
     getCancelPreview(detail.id).then(
       (preview) => !cancelled && setLoad({ status: "ready", preview }),
-      () => !cancelled && setLoad({ status: "error" })
+      (error: unknown) => !cancelled && setLoad({ status: "error", error })
     )
     return () => {
       cancelled = true
     }
-  }, [open, detail.id])
+  }, [open, detail.id, attempt])
 
   const gate = load.status === "ready" ? cancelGate(load.preview, ticked) : null
   const blockers = load.status === "ready" && gate ? blockerTexts(load.preview, timeZone, gate.shared) : []
@@ -122,7 +124,9 @@ export function PurchaseCancelDialog({
       width={600}
     >
       {load.status === "loading" && <p className="text-[13px] text-text-3">{C.cancelLoading}</p>}
-      {load.status === "error" && <InlineMessage severity="error">{C.cancelPreviewFailed}</InlineMessage>}
+      {load.status === "error" && (
+        <PreviewError error={load.error} fallback={C.cancelPreviewFailed} onRetry={() => { setLoad({ status: "loading" }); setAttempt((a) => a + 1) }} />
+      )}
       {error && <InlineMessage severity="error">{error}</InlineMessage>}
       {load.status === "ready" &&
         (blockers.length > 0 ? (

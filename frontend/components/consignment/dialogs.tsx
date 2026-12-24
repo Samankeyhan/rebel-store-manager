@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { PreviewError } from "@/components/common/preview-error"
 import { ItemName } from "@/components/common/item-name"
 import { Loader2 } from "lucide-react"
 import { ClosedDayWarning } from "@/components/common/closed-day-warning"
@@ -87,7 +88,8 @@ export function LinesDialog({
   const [refusal, setRefusal] = React.useState<string | null>(null)
   const [saveError, setSaveError] = React.useState<{ message: string; code: string } | null>(null)
   /** The preview answer for one request (its JSON key); an answer for an older request is ignored. */
-  const [result, setResult] = React.useState<{ key: string; preview: SalePreview | ConsigneeReturnPreview | null } | null>(null)
+  const [result, setResult] = React.useState<{ key: string; preview: SalePreview | ConsigneeReturnPreview | null; error?: unknown } | null>(null)
+  const [attempt, setAttempt] = React.useState(0)
 
   const chosen = lines.filter((l) => (qty[l.line_id] ?? 0) > 0)
   const bodyKey = chosen.length ? JSON.stringify({ day, lines: chosen.map((l) => [l.line_id, qty[l.line_id]]) }) : ""
@@ -101,14 +103,14 @@ export function LinesDialog({
       const request = sale ? previewConsigneeSale(consigneeId, body) : previewConsigneeReturn(consigneeId, body)
       request.then(
         (p) => !cancelled && setResult({ key: bodyKey, preview: p }),
-        () => !cancelled && setResult({ key: bodyKey, preview: null })
+        (error: unknown) => !cancelled && setResult({ key: bodyKey, preview: null, error })
       )
     }, PREVIEW_DELAY_MS)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [bodyKey, consigneeId, sale])
+  }, [bodyKey, consigneeId, sale, attempt])
 
   const current = bodyKey && result?.key === bodyKey ? result : null
   const preview = current?.preview ?? null
@@ -200,7 +202,7 @@ export function LinesDialog({
       </section>
       {bodyKey === "" && <Help>{C.noLinesChosen}</Help>}
       {bodyKey !== "" && preview === null && !previewFailed && <Help>{C.previewLoading}</Help>}
-      {previewFailed && <Alert tone="err">{C.errorBody}</Alert>}
+      {previewFailed && <PreviewError error={current?.error} onRetry={() => { setResult(null); setAttempt((a) => a + 1) }} />}
       {sale && salePreview && bodyKey && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[10px] bg-surface-2 px-4 py-3 text-[13px]">
           <dt className="text-text-3">{C.saleRevenue}</dt>

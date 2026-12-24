@@ -5,6 +5,9 @@
 import { currencyLabel, type MoneyInputError } from "../../lib/money.ts"
 
 export const M = {
+  previewNoConnection: "اتصال به سرور برقرار نشد. داده‌های شما سالم است؛ دوباره تلاش کنید.", // NEW
+  previewFailed: "پیش‌نمایش ساخته نشد. چیزی ذخیره نشده است؛ دوباره تلاش کنید.", // NEW
+  previewRetry: "تلاش دوباره", // NEW
   negative: "مبلغ منفی مجاز نیست", // NEW
   get tomanDecimals() {
     return `در ${currencyLabel("TOMAN")} حداکثر یک رقم اعشار مجاز است` // NEW

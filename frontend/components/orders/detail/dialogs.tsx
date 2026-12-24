@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { PreviewError } from "@/components/common/preview-error"
 import {
   Ban,
   Box,
@@ -141,18 +142,20 @@ export function StockBackEffects({ products, materials }: { products: BackProduc
   )
 }
 
-export type ReturnLoad = { status: "loading" } | { status: "error" } | { status: "ready"; preview: ReturnPreview }
+export type ReturnLoad = { status: "loading" } | { status: "error"; error: unknown; retry: () => void } | { status: "ready"; preview: ReturnPreview }
 
 /** The return-preview of an order while its dialog is open (read again each time it opens). */
 function useReturnPreview(orderId: number, target: "CANCELLED" | "REFUNDED", open: boolean): ReturnLoad {
   const [loaded, setLoaded] = React.useState<{ key: string; load: ReturnLoad } | null>(null)
-  const key = open ? `${orderId}|${target}` : null
+  const [attempt, setAttempt] = React.useState(0)
+  const key = open ? `${orderId}|${target}|${attempt}` : null
   React.useEffect(() => {
     if (key == null) return
     let cancelled = false
     getReturnPreview(orderId, target).then(
       (preview) => !cancelled && setLoaded({ key, load: { status: "ready", preview } }),
-      () => !cancelled && setLoaded({ key, load: { status: "error" } })
+      (error: unknown) =>
+        !cancelled && setLoaded({ key, load: { status: "error", error, retry: () => setAttempt((a) => a + 1) } })
     )
     return () => {
       cancelled = true
@@ -173,7 +176,7 @@ function returnBlockerTexts(preview: ReturnPreview): string[] {
 /** Loading, failure and refusal rows of a return-preview; null when it is ready and nothing refuses it. */
 function ReturnState({ load }: { load: ReturnLoad }) {
   if (load.status === "loading") return <p className="text-[13px] text-text-3">{D.returnLoading}</p>
-  if (load.status === "error") return <InlineMessage severity="error">{D.returnPreviewFailed}</InlineMessage>
+  if (load.status === "error") return <PreviewError error={load.error} fallback={D.returnPreviewFailed} onRetry={load.retry} />
   return (
     <>
       {returnBlockerTexts(load.preview).map((text) => (
@@ -391,7 +394,7 @@ function WhichAction({ children }: { children: React.ReactNode }) {
   )
 }
 
-export type PreviewLoad = { status: "loading" } | { status: "error" } | { status: "ready"; preview: VoidPreview }
+export type PreviewLoad = { status: "loading" } | { status: "error"; error: unknown; retry: () => void } | { status: "ready"; preview: VoidPreview }
 
 /** The effect rows of a void, all from the void-preview (what the server will do), nothing computed here. */
 export function VoidEffects({ preview }: { preview: VoidPreview }) {
@@ -477,7 +480,7 @@ export function VoidDialog({
     >
       <WhichAction>{D.voidFirstLine}</WhichAction>
       {load.status === "loading" && <p className="text-[13px] text-text-3">{D.voidLoading}</p>}
-      {load.status === "error" && <InlineMessage severity="error">{D.voidPreviewFailed}</InlineMessage>}
+      {load.status === "error" && <PreviewError error={load.error} fallback={D.voidPreviewFailed} onRetry={load.retry} />}
       {load.status === "ready" &&
         (blockers.length > 0 ? (
           blockers.map((text) => (

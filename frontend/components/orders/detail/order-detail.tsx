@@ -142,7 +142,9 @@ export function OrderDetail() {
     let cancelled = false
     getVoidPreview(id).then(
       (p) => !cancelled && setLoadedPreview({ key: previewKey, load: { status: "ready", preview: p } }),
-      () => !cancelled && setLoadedPreview({ key: previewKey, load: { status: "error" } })
+      (error: unknown) =>
+        !cancelled &&
+        setLoadedPreview({ key: previewKey, load: { status: "error", error, retry: () => setPreviewAttempt((a) => a + 1) } })
     )
     return () => {
       cancelled = true

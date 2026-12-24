@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { PreviewError } from "@/components/common/preview-error"
 import { Loader2 } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { Collapsible } from "@/components/common/collapsible"
@@ -64,7 +65,8 @@ export function LoanDialog({
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<{ message: string; code: string } | null>(null)
   const [preview, setPreview] = React.useState<LoanPreview | null>(null)
-  const [previewFailed, setPreviewFailed] = React.useState(false)
+  const [previewError, setPreviewError] = React.useState<{ error: unknown } | null>(null)
+  const [previewAttempt, setPreviewAttempt] = React.useState(0)
 
   const [shown, setShown] = React.useState(false)
   if (open && !shown) {
@@ -109,12 +111,12 @@ export function LoanDialog({
         (p) => {
           if (cancelled) return
           setPreview(p)
-          setPreviewFailed(false)
+          setPreviewError(null)
         },
-        () => {
+        (error: unknown) => {
           if (cancelled) return
           setPreview(null)
-          setPreviewFailed(true)
+          setPreviewError({ error })
         }
       )
     }, 350)
@@ -122,7 +124,7 @@ export function LoanDialog({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [open, termsReady, locked, principal, count, amount, firstDue, feeR, depR, received])
+  }, [open, termsReady, locked, principal, count, amount, firstDue, feeR, depR, received, previewAttempt])
 
   const bps = rateBps(rate)
   const lenderError = touched && lender.trim() === "" ? L.lenderRequired : null
@@ -275,7 +277,9 @@ export function LoanDialog({
           <Help>{L.previewNote}</Help>
         </div>
       )}
-      {!locked && previewFailed && <InlineMessage severity="warn">{L.invalidTerms}</InlineMessage>}
+      {!locked && previewError && (
+        <PreviewError error={previewError.error} onRetry={() => { setPreviewError(null); setPreviewAttempt((a) => a + 1) }} />
+      )}
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="loan-rate" optional>
