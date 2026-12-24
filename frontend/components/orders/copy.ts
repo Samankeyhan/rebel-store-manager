@@ -93,6 +93,7 @@ export const L = {
     `نمایش ${fa(from)} تا ${fa(to)} از ${fa(total)}`, // qty: row counts
   prevPage: "صفحه قبل",
   nextPage: "صفحه بعد",
+  pageSizeLabel: "تعداد در هر صفحه", // NEW
 
   // ── list: mobile ──
   mobileCount: (n: number) => `${fa(n)} سفارش`,

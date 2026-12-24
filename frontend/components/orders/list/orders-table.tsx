@@ -22,8 +22,7 @@ import { cn } from "@/lib/utils"
 import { L } from "../copy"
 import { REVENUE_ELIGIBLE, profitView } from "../order-figures"
 import { ProfitFigure, profitTone } from "../profit"
-
-export const PAGE_SIZE = 12
+import { PageSizePicker } from "./page-size-picker"
 
 export const orderHref = (id: number) => `/orders/view/?id=${id}`
 
@@ -65,6 +64,8 @@ export function OrdersTable({
   timeZone,
   onStatus,
   onPage,
+  pageSize,
+  onPageSize,
   onClearFilters,
   selected,
   onToggle,
@@ -78,6 +79,8 @@ export function OrdersTable({
   timeZone: string
   onStatus: (status: string) => void
   onPage: (page: number) => void
+  pageSize: number
+  onPageSize: (size: number) => void
   onClearFilters: () => void
   /** The ticked orders (all pages): the row checkboxes and the header's «select the rows shown». */
   selected: Selection
@@ -85,8 +88,8 @@ export function OrdersTable({
   onTogglePage: (ids: number[], on: boolean) => void
 }) {
   const router = useRouter()
-  const start = (page - 1) * PAGE_SIZE
-  const pageRows = rows.slice(start, start + PAGE_SIZE)
+  const start = (page - 1) * pageSize
+  const pageRows = rows.slice(start, start + pageSize)
   const totals = pageTotals(pageRows)
   const pageIds = pageRows.map((o) => o.id)
   const shown = pageState(selected, pageIds)
@@ -253,10 +256,11 @@ export function OrdersTable({
         )}
 
         {rows.length > 0 && (
-          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
             <span className="text-[13px] text-text-3">
               {L.pageRange(start + 1, start + pageRows.length, rows.length)}
             </span>
+            <PageSizePicker value={pageSize} onChange={onPageSize} />
             <nav className="flex items-center gap-1" aria-label={L.pageRange(start + 1, start + pageRows.length, rows.length)}>
               <Btn
                 size="sm"

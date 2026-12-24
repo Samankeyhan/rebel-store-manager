@@ -14,13 +14,16 @@ import { cn } from "@/lib/utils"
 import { L } from "../copy"
 import { profitView } from "../order-figures"
 import { ProfitFigure } from "../profit"
-import { PAGE_SIZE, orderHref, pageTotals } from "./orders-table"
+import { orderHref, pageTotals } from "./orders-table"
+import { PageSizePicker } from "./page-size-picker"
 
 /** Mobile list: one card per order (the whole card is the link), load-more paging. */
 export function OrderCards({
   rows,
   timeZone,
   resetKey,
+  pageSize,
+  onPageSize,
   onClearFilters,
   selected,
   onToggle,
@@ -30,14 +33,17 @@ export function OrderCards({
   timeZone: string
   /** Changes whenever the filters do, which resets the load-more count. */
   resetKey: string
+  /** The first cards shown and the «load more» step. */
+  pageSize: number
+  onPageSize: (size: number) => void
   onClearFilters: () => void
   /** The ticked orders (all pages); «انتخاب همه» ticks the cards shown. */
   selected: Selection
   onToggle: (id: number) => void
   onTogglePage: (ids: number[], on: boolean) => void
 }) {
-  const [shown, setShown] = React.useState({ key: resetKey, count: PAGE_SIZE })
-  const count = shown.key === resetKey ? shown.count : PAGE_SIZE
+  const [shown, setShown] = React.useState({ key: resetKey, count: pageSize })
+  const count = shown.key === resetKey ? shown.count : pageSize
   const visible = rows.slice(0, count)
   const remaining = rows.length - visible.length
   const totals = pageTotals(rows)
@@ -130,10 +136,11 @@ export function OrderCards({
         </div>
       ))}
       {remaining > 0 && (
-        <Btn className="h-11 w-full" onClick={() => setShown({ key: resetKey, count: count + PAGE_SIZE })}>
-          {L.mobileMore(Math.min(PAGE_SIZE, remaining))}
+        <Btn className="h-11 w-full" onClick={() => setShown({ key: resetKey, count: count + pageSize })}>
+          {L.mobileMore(Math.min(pageSize, remaining))}
         </Btn>
       )}
+      <PageSizePicker value={pageSize} onChange={onPageSize} mobile />
     </>
   )
 }

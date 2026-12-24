@@ -24,6 +24,7 @@ import { useStoreTimeZone } from "@/components/dashboard/use-dashboard-data"
 import { last30Range } from "@/lib/default-range"
 import { isoToDate, wholeMonthLabel, type IsoRange } from "@/lib/jalali"
 import { storeToday } from "@/lib/store-day"
+import { pageCountFor, readPageSize, DEFAULT_PAGE_SIZE } from "@/lib/page-size"
 import { toLatinDigits } from "@/lib/persian-numbers"
 import { cn } from "@/lib/utils"
 import { L } from "../copy"
@@ -32,7 +33,7 @@ import { DateRangePopover } from "./date-range-popover"
 import { BulkBar, BulkConfirm } from "./bulk-bar"
 import { MobileFilterSheet, MobileFilterChips } from "./mobile-filters"
 import { OrderCards } from "./order-cards"
-import { OrdersTable, PAGE_SIZE } from "./orders-table"
+import { OrdersTable } from "./orders-table"
 import { EmptyState, ErrorState, LoadingState } from "./states"
 import { useCurrency } from "@/lib/use-currency"
 
@@ -56,6 +57,8 @@ export type Filters = {
   range: IsoRange
   q: string
   page: number
+  /** Rows per page (lib/page-size.ts). */
+  size: number
 }
 
 function readFilters(params: URLSearchParams, defaultRange: IsoRange): Filters {
@@ -76,6 +79,7 @@ function readFilters(params: URLSearchParams, defaultRange: IsoRange): Filters {
     range: validRange ? { from, to } : defaultRange,
     q: params.get("q") ?? "",
     page: Number.isInteger(page) && page > 0 ? page : 1,
+    size: readPageSize(params.get("size")),
   }
 }
 
@@ -120,15 +124,17 @@ export function OrdersList() {
       }
       if (next.q) qs.set("q", next.q)
       if (next.page > 1) qs.set("page", String(next.page))
+      if (next.size !== DEFAULT_PAGE_SIZE) qs.set("size", String(next.size))
       const query = qs.toString()
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
     },
     [router, pathname, defaultRange]
   )
 
+  // The page size is not a filter: clearing the filters keeps it.
   const clearFilters = () => {
     setSearch("")
-    router.replace(pathname, { scroll: false })
+    router.replace(filters.size === DEFAULT_PAGE_SIZE ? pathname : `${pathname}?size=${filters.size}`, { scroll: false })
   }
 
   const queryString = params.toString()
@@ -209,7 +215,7 @@ export function OrdersList() {
       (!filters.awaiting || r.awaiting_materials === 1) &&
       matchesSearch(r, filters.q, toLatinDigits)
   )
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  const pageCount = pageCountFor(visible.length, filters.size)
   const page = Math.min(filters.page, pageCount)
 
   const month = wholeMonthLabel(filters.range)
@@ -312,7 +318,9 @@ export function OrdersList() {
           <OrderCards
             rows={visible}
             timeZone={timeZone}
-            resetKey={`${filters.status}|${filters.awaiting}|${filters.q}|${fetchKey}`}
+            resetKey={`${filters.status}|${filters.awaiting}|${filters.q}|${filters.size}|${fetchKey}`}
+            pageSize={filters.size}
+            onPageSize={(size) => setFilters({ size })}
             onClearFilters={clearFilters}
             selected={selected}
             onToggle={onToggle}
@@ -404,6 +412,8 @@ export function OrdersList() {
           timeZone={timeZone}
           onStatus={(status) => setFilters({ status })}
           onPage={(p) => setFilters({ page: p })}
+          pageSize={filters.size}
+          onPageSize={(size) => setFilters({ size })}
           onClearFilters={clearFilters}
           selected={selected}
           onToggle={onToggle}
