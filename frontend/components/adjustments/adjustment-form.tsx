@@ -480,7 +480,7 @@ export const AdjustmentForm = React.forwardRef<
         todayLabel={A.today}
         mobile={mobile}
       />
-      {isService && <ClosedDayWarning day={pickedDate ?? today} />}
+      {kind === "waste" && <ClosedDayWarning day={pickedDate ?? today} />}
     </div>
   )
 
