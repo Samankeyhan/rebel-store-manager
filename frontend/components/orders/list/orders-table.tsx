@@ -172,7 +172,7 @@ export function OrdersTable({
                 <th scope="col">{L.colStatus}</th>
                 <th scope="col">{L.colTotal}</th>
                 <th scope="col">{L.colProfit}</th>
-                <th scope="col" className="w-14">
+                <th scope="col" className="sticky end-0 z-20 w-14">
                   <span className="sr-only">{L.colActions}</span>
                 </th>
               </tr>
@@ -187,7 +187,7 @@ export function OrdersTable({
                   className={cn(
                     "cursor-pointer hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap last:[&>td]:border-b-0",
                     // A voided order (entered by mistake) stays readable but steps back.
-                    o.status === "VOIDED" && "[&>td]:text-text-3 [&>td]:opacity-75",
+                    o.status === "VOIDED" && "[&>td]:text-text-3 [&>td:not(:last-child)]:opacity-75",
                     selected.has(o.id) && "[&>td]:bg-surface-2"
                   )}
                 >
@@ -233,7 +233,7 @@ export function OrdersTable({
                   <td>
                     <ProfitFigure view={profitView(o.status, o.profit, o)} />
                   </td>
-                  <td onClick={(e) => e.stopPropagation()}>
+                  <td className="sticky end-0 z-10 border-s border-s-border bg-card" onClick={(e) => e.stopPropagation()}>
                     <RowMenu order={o} />
                   </td>
                 </tr>
