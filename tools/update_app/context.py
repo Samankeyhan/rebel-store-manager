@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from argparse import Namespace
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -54,10 +55,11 @@ class Ctx:
 
     # ------------------------------------------------------------------ git / processes
 
-    def command(self, command: list[str], cwd: Path | None = None, timeout: int = 1800):
+    def command(self, command: list[str], cwd: Path | None = None, timeout: float = 1800, extra_env: dict | None = None):
         """Run a command, text output captured; a program that cannot start gives returncode 127 instead of raising."""
         env = dict(self.env)
         env.update(UTF8_ENV)
+        env.update(extra_env or {})
         try:
             return self.run(command, cwd=str(cwd or self.root), capture_output=True, text=True, encoding="utf-8",
                             errors="replace", env=env, timeout=timeout)
@@ -75,6 +77,30 @@ class Ctx:
         """Apply the pending migrations in a FRESH python process, so the code that was just pulled runs init_db."""
         result = self.command([self.python, "-m", "tools.update_app.migrate", "--db", str(db)])
         return result.returncode, (result.stdout or "") + (result.stderr or "")
+
+    # ------------------------------------------------------------------ the incoming version, tried on a copy (precheck.py)
+
+    def export_version(self, commit: str, folder: Path) -> str | None:
+        """The tracked files of `commit` into `folder` (git archive: the project folder is not touched). An error text, or None."""
+        archive = folder.parent / "incoming.zip"
+        result = self.command(["git", "archive", "--format=zip", f"--output={archive}", commit], timeout=600)
+        if result.returncode != 0:
+            return (result.stderr or "").strip()[-300:] or "git archive failed"
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(folder)
+        return None
+
+    def _run_in(self, folder: Path, db: Path, module: str, timeout: float) -> tuple[int, str]:
+        """`python -m module --db db` with the code of `folder` (not of the project folder)."""
+        env = {"REBEL_DB": str(db), "PYTHONPATH": str(folder), "PYTHONDONTWRITEBYTECODE": "1"}
+        result = self.command([self.python, "-m", module, "--db", str(db)], cwd=folder, timeout=timeout, extra_env=env)
+        return result.returncode, (result.stdout or "") + (result.stderr or "")
+
+    def integrity_in(self, folder: Path, db: Path, timeout: float) -> tuple[int, str]:
+        return self._run_in(folder, db, "tools.integrity_check", timeout)
+
+    def migrate_in(self, folder: Path, db: Path, timeout: float) -> tuple[int, str]:
+        return self._run_in(folder, db, "tools.update_app.migrate", timeout)
 
     def pip_install(self) -> tuple[int, str]:
         result = self.command([self.python, "-m", "pip", "install", "-r", "requirements.txt"])

@@ -2,6 +2,7 @@
   1 preflight   2 integrity check before   (read-only; nothing is changed up to here)
   3 stop the app   4 verified backup into backups/pre-update   (the state file `update-state.json` is written at step 3)
   5 git pull --ff-only   6 dependencies + screens   7 migrate (fresh process)   8 integrity check after   9 start the app
+If step 2 fails (and database health passed), the incoming version's check and migrations are tried on a copy first (precheck.py).
 A failure in steps 5-9 rolls back (rollback.py): a failed pull with HEAD unchanged only restarts the app; steps 6-9 also restore the database.
 Step 9 does not roll back when the app answers healthy anyway (a late start). The integrity check blocks on exit 1 (FAIL) and 2 (could not run), never on WARN (exit 0)."""
 
@@ -9,6 +10,7 @@ from pathlib import Path
 
 from tools.run_app import frontend
 from tools.update_app import log as logmod
+from tools.update_app import precheck
 from tools.update_app.context import PRE_UPDATE, Ctx
 from tools.update_app.errors import CannotRun, Refused
 from tools.update_app.fsutil import sha256_file
@@ -82,10 +84,11 @@ def confirm(ctx: Ctx, args, plan: Plan) -> None:
 
 
 class Update:
-    def __init__(self, ctx: Ctx, args, plan: Plan):
+    def __init__(self, ctx: Ctx, args, plan: Plan, moment: str | None = None, cleared: list[str] | None = None):
         self.ctx, self.args, self.plan = ctx, args, plan
-        self.moment = moment_of(ctx)
+        self.moment = moment or moment_of(ctx)
         self.log = logmod.UpdateLog(ctx.logs, self.moment)
+        self.cleared = cleared  # installed checks that failed and pass in the incoming version (None: none failed)
         self.state = {
             "pid": ctx.pid, "log": str(self.log.path), "db": str(ctx.db), "old_head": plan.old_head, "new_head": plan.new_head,
             "backup_path": None, "backup_sha256": None, "step": 2, "app_was_running": False, "restarted": False,
@@ -222,7 +225,10 @@ class Update:
     def run(self) -> int:
         ctx, say = self.ctx, self.ctx.out
         self.log.line(f"update started {self.moment}; old HEAD {self.plan.old_head}")
-        self.log.line("integrity check before: passed (exit 0)")
+        if self.cleared is None:
+            self.log.line("integrity check before: passed (exit 0)")
+        else:
+            self.log.line(f"integrity check before: failed ({', '.join(self.cleared)}); cleared by the new version on a copy")
         self.enter(3)
         try:
             self.stop_app()
@@ -262,6 +268,29 @@ class Update:
         return 0
 
 
+def check_with_incoming(ctx: Ctx, plan: Plan, code: int, report: str, moment: str) -> list[str]:
+    """The installed check failed. Go on only when the incoming version clears it on a copy: says and logs which checks
+    failed, and returns them. Anything else raises Refused."""
+    refusal = f"The database already has problems (integrity check exit {code}), so it will not be updated:\n{failing_lines(report)}"
+    closing = "Nothing was changed. Send this to the planning chat."
+    if not precheck.health_passed(report):
+        raise Refused(f"{refusal}\n{closing}")
+    ctx.out("The installed check reports problems. Trying the new version on a copy of the database (the app keeps running)...")
+    trial = precheck.try_incoming(ctx, plan, report)
+    log = logmod.UpdateLog(ctx.logs, moment)
+    for line in trial.log:
+        log.line(line)
+    if trial.refusal is not None:
+        log.line(f"REFUSED: {trial.refusal}")
+        raise Refused(f"{refusal}\nThe new version does not clear this: {trial.refusal}\n{closing}\nLog: {log.path}")
+    ctx.out("These checks of the installed version failed:")
+    for name in trial.failed:
+        ctx.out(f"  {name}")
+    ctx.out("The new version's check passes on a copy of your database, before and after its database changes.")
+    log.line("the new version clears the installed check's failures")
+    return trial.failed
+
+
 def run_update(args, ctx: Ctx) -> int:
     say = ctx.out
     try:
@@ -272,11 +301,10 @@ def run_update(args, ctx: Ctx) -> int:
             say(f"Already up to date ({plan.old_head[:10]}). Nothing to do.")
             return 0
         code, text = ctx.integrity(ctx.db)
+        moment = cleared = None
         if code != 0:
-            raise Refused(
-                f"The database already has problems (integrity check exit {code}), so it will not be updated:\n{failing_lines(text)}\n"
-                "Nothing was changed. Send this to the planning chat."
-            )
+            moment = moment_of(ctx)
+            cleared = check_with_incoming(ctx, plan, code, text, moment)
         confirm(ctx, args, plan)
     except Refused as exc:
         say(str(exc))
@@ -284,4 +312,4 @@ def run_update(args, ctx: Ctx) -> int:
     except CannotRun as exc:
         say(f"The update could not run: {exc}")
         return 2
-    return Update(ctx, args, plan).run()
+    return Update(ctx, args, plan, moment, cleared).run()

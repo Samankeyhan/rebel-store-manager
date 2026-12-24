@@ -14,6 +14,7 @@ from tools.update_app import (  # noqa: F401  (all imported up front on purpose)
     invariants,
     log,
     migrate,
+    precheck,
     preflight,
     recover,
     rehearse,
