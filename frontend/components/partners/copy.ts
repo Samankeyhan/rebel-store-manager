@@ -125,9 +125,20 @@ export const S = {
   profitToComeCurrent: "پس از دریافت به شرکای فعلی می‌رسد", // NEW
   profitToComeNew: "پس از دریافت با سهم جدید حساب می‌شود", // NEW
   settleHelp: "این شریک دیگر سهمی ندارد؛ «تسویه» برداشت یا واریز آخر را برای صفر شدن مانده آماده می‌کند.", // NEW
+  editPartner: "ویرایش", // NEW
+  editTitle: "ویرایش شریک", // NEW
+  fieldName: "نام", // NEW
+  fieldPhone: "تلفن", // NEW
+  fieldNotes: "یادداشت", // NEW
+  toastUpdated: "تغییرها ذخیره شد", // NEW
+  reactivate: "فعال‌سازی دوباره", // NEW
+  reactivateTitle: (name: string) => `فعال‌سازی دوبارهٔ ${name}`, // NEW
+  reactivateBody: "با فعال‌سازی سهمی از سود به او داده نمی‌شود. برای سهم دادن، «تغییر سهم‌ها» را ثبت کنید.", // NEW
+  confirmReactivate: "فعال شود", // NEW
+  toastReactivated: "شریک دوباره فعال شد", // NEW
   deactivate: "غیرفعال‌سازی", // NEW
   deactivateTitle: (name: string) => `غیرفعال‌سازی ${name}`, // NEW
-  deactivateBody: "سابقه و ماندهٔ او می‌ماند و در جمع‌ها حساب می‌شود، ولی در فهرست مانده‌ها پنهان می‌شود. برگرداندن آن ممکن نیست.", // NEW
+  deactivateBody: "سابقه و ماندهٔ او می‌ماند و در جمع‌ها حساب می‌شود، ولی در فهرست مانده‌ها پنهان می‌شود. هر وقت خواستید از صفحهٔ او دوباره فعالش کنید.", // NEW
   confirmDeactivate: "غیرفعال شود", // NEW
   toastDeactivated: "شریک غیرفعال شد.", // NEW
 

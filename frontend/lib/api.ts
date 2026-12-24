@@ -1155,6 +1155,7 @@ export function updateSettlement(settlementId: number, patch: SettlementUpdate):
 // ------------------------------------------------------------ partners (accounting-rules section 11)
 
 export type Partner = Schemas["PartnerOut"]
+export type PartnerUpdate = Schemas["PartnerUpdate"]
 export type PartnerBalances = Schemas["PartnerBalancesOut"]
 export type PartnerBalance = Schemas["PartnerBalanceOut"]
 export type PartnerDetail = Schemas["PartnerDetailOut"]
@@ -1179,6 +1180,20 @@ export function getPartnerLedger(partnerId: number): Promise<PartnerDetail> {
 }
 
 /** 409 PARTNER_HAS_SHARE while the partner is in the current or a later share set. */
+/** Inactive partners included: the only answer that carries phone and notes. */
+export function listPartners(): Promise<Partner[]> {
+  return apiFetch<Partner[]>("/partners?active_only=false")
+}
+
+export function updatePartner(partnerId: number, body: PartnerUpdate): Promise<Partner> {
+  return apiFetch<Partner>(`/partners/${partnerId}`, { method: "PATCH", body: JSON.stringify(body) })
+}
+
+/** Active again, with no share: a new share set gives one. */
+export function reactivatePartner(partnerId: number): Promise<Partner> {
+  return apiFetch<Partner>(`/partners/${partnerId}/reactivate`, { method: "POST" })
+}
+
 export function deactivatePartner(partnerId: number): Promise<Partner> {
   return apiFetch<Partner>(`/partners/${partnerId}/deactivate`, { method: "POST" })
 }

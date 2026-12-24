@@ -37,6 +37,14 @@ class PartnerCreate(_In):
     notes: str | None = None
 
 
+class PartnerUpdate(_In):
+    """Omitted = unchanged; phone and notes are cleared with null. The name cannot be cleared."""
+
+    name: str | None = None
+    phone: str | None = None
+    notes: str | None = None
+
+
 # ---------------------------------------------------------------- balances (accounting-rules section 11)
 
 

@@ -4,7 +4,7 @@ import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { ArrowRight, HandCoins, UserMinus, Users } from "lucide-react"
+import { ArrowRight, HandCoins, Pencil, UserCheck, UserMinus, Users } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -15,7 +15,10 @@ import {
   deactivatePartner,
   getPartnerLedger,
   getProfitToComeShares,
+  listPartners,
   listShareSets,
+  reactivatePartner,
+  type Partner,
   type PartnerDetail,
   type ProfitToComeShares,
   type ShareSets,
@@ -27,6 +30,7 @@ import { Figures } from "./balances-tab"
 import { S } from "./copy"
 import { MovementDialog, type MovementMode } from "./movement-dialog"
 import { MovementsList } from "./movements-list"
+import { PartnerDialog } from "./partner-dialog"
 import { ProfitToComeLine } from "./profit-to-come-line"
 import { Balance, ConfirmDialog, errorText, monthName } from "./shared"
 
@@ -34,7 +38,7 @@ type Data =
   | { status: "loading" }
   | { status: "error" }
   | { status: "missing" }
-  | { status: "ready"; partner: PartnerDetail; shares: ShareSets; toCome: ProfitToComeShares | null }
+  | { status: "ready"; partner: PartnerDetail; contact: Partner | null; shares: ShareSets; toCome: ProfitToComeShares | null }
 
 /** One partner: balance, month by month, withdrawals and deposits, share history, «تسویه» and deactivation. */
 export function PartnerView() {
@@ -45,7 +49,8 @@ export function PartnerView() {
   const [data, setData] = React.useState<Data>({ status: "loading" })
   const [reloadKey, setReloadKey] = React.useState(0)
   const [movement, setMovement] = React.useState<MovementMode | null>(null)
-  const [confirm, setConfirm] = React.useState(false)
+  const [confirm, setConfirm] = React.useState<"deactivate" | "reactivate" | null>(null)
+  const [editing, setEditing] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [toast, setToast] = React.useState<string | null>(null)
@@ -54,8 +59,9 @@ export function PartnerView() {
   React.useEffect(() => {
     let cancelled = false
     // The profit-to-come line is information: when it fails to load the page shows without it.
-    Promise.all([getPartnerLedger(id), listShareSets(), getProfitToComeShares().catch(() => null)]).then(
-      ([partner, shares, toCome]) => !cancelled && setData({ status: "ready", partner, shares, toCome }),
+    Promise.all([getPartnerLedger(id), listShareSets(), getProfitToComeShares().catch(() => null), listPartners()]).then(
+      ([partner, shares, toCome, all]) =>
+        !cancelled && setData({ status: "ready", partner, contact: all.find((p) => p.id === id) ?? null, shares, toCome }),
       (e: unknown) => !cancelled && setData({ status: e instanceof ApiError && e.status === 404 ? "missing" : "error" })
     )
     return () => {
@@ -92,19 +98,19 @@ export function PartnerView() {
       </div>
     )
 
-  const { partner, shares, toCome } = data
+  const { partner, contact, shares, toCome } = data
   const settlement = partner.leaving ? settlementOf(partner.balance) : null
   const gap = settlement ? toCome?.partners.find((p) => p.partner_id === partner.partner_id) : undefined
   const size = mobile ? "lg" : "md"
   const months = [...partner.months].reverse()
 
-  const deactivate = async () => {
+  const toggleActive = async (action: "deactivate" | "reactivate") => {
     setBusy(true)
     setError(null)
     try {
-      await deactivatePartner(partner.partner_id)
-      setConfirm(false)
-      done(S.toastDeactivated)
+      await (action === "deactivate" ? deactivatePartner : reactivatePartner)(partner.partner_id)
+      setConfirm(null)
+      done(action === "deactivate" ? S.toastDeactivated : S.toastReactivated)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -127,6 +133,20 @@ export function PartnerView() {
           </div>
           <Balance value={partner.balance} className="shrink-0 text-lg" />
         </div>
+        {(contact?.phone || contact?.notes) && (
+          <div className="flex flex-col gap-0.5 text-[13px] text-text-2">
+            {contact.phone && (
+              <span dir="ltr" className="text-right tabular-nums">
+                {contact.phone}
+              </span>
+            )}
+            {contact.notes && (
+              <span dir="auto">
+                <ItemName>{contact.notes}</ItemName>
+              </span>
+            )}
+          </div>
+        )}
         <Figures figures={partner} />
       </section>
 
@@ -146,18 +166,22 @@ export function PartnerView() {
         <Btn size={size} onClick={() => setMovement({ kind: "new", partnerId: partner.partner_id })}>
           {S.recordMovement}
         </Btn>
-        {partner.is_active === 1 && (
-          <Btn
-            size={size}
-            onClick={() => {
-              setError(null)
-              setConfirm(true)
-            }}
-          >
-            <UserMinus className="size-4" aria-hidden />
-            {S.deactivate}
+        {contact && (
+          <Btn size={size} onClick={() => setEditing(true)}>
+            <Pencil className="size-4" aria-hidden />
+            {S.editPartner}
           </Btn>
         )}
+        <Btn
+          size={size}
+          onClick={() => {
+            setError(null)
+            setConfirm(partner.is_active === 1 ? "deactivate" : "reactivate")
+          }}
+        >
+          {partner.is_active === 1 ? <UserMinus className="size-4" aria-hidden /> : <UserCheck className="size-4" aria-hidden />}
+          {partner.is_active === 1 ? S.deactivate : S.reactivate}
+        </Btn>
       </div>
       {settlement && <Help>{S.settleHelp}</Help>}
       {gap && gap.last_amount > 0 && <ProfitToComeLine amount={gap.last_amount} becomes="current" />}
@@ -266,16 +290,29 @@ export function PartnerView() {
         }}
       />
       <ConfirmDialog
-        open={confirm}
-        title={S.deactivateTitle(partner.name)}
-        confirmLabel={S.confirmDeactivate}
+        open={confirm !== null}
+        title={confirm === "reactivate" ? S.reactivateTitle(partner.name) : S.deactivateTitle(partner.name)}
+        confirmLabel={confirm === "reactivate" ? S.confirmReactivate : S.confirmDeactivate}
         busy={busy}
         error={error}
-        onConfirm={() => void deactivate()}
-        onClose={() => setConfirm(false)}
+        onConfirm={() => confirm && void toggleActive(confirm)}
+        onClose={() => setConfirm(null)}
       >
-        <p>{S.deactivateBody}</p>
+        <p>{confirm === "reactivate" ? S.reactivateBody : S.deactivateBody}</p>
       </ConfirmDialog>
+      {contact && (
+        <PartnerDialog
+          key={editing ? "open" : "closed"}
+          open={editing}
+          partner={contact}
+          mobile={mobile}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            done(S.toastUpdated)
+          }}
+        />
+      )}
       {toast && <Toast title={toast} onClose={closeToast} closeLabel={S.close} />}
     </div>
   )

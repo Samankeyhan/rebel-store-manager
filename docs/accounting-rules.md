@@ -214,6 +214,7 @@ Partners are the owners. What they take out is NOT an expense and never changes 
 - A set can be saved only for the current month or a later one, so the split of an ended month never changes (409 `SHARE_MONTH_PAST`). The one exception: while no set exists at all, any month. Saving a set for a month that has one replaces it. Only a set of the current month or later can be deleted, never the earliest one. Only active partners can be in a new set.
 - `partners.current_percentage` is a legacy column: nothing computes from it.
 - A partner is never deleted. One who leaves is marked inactive, which is refused (409 `PARTNER_HAS_SHARE`) while the set in force this month, or a later one, still gives them a share. Their months, movements and balance stay, and they are in every total.
+- A partner's name, phone and notes can be edited (`update_partner`; the name rules are section 16). An inactive partner can be made active again (`reactivate_partner`); that gives them no share until a new share set does.
 
 ### Withdrawals and deposits
 - A **withdrawal** is money a partner takes: any partner, any day (not in the future), any amount above 0, an optional note. No period, no split. A **deposit** is money a partner puts back (repaying an advance or adding capital): the same list, opposite sign. **Net withdrawals** = withdrawals − deposits.

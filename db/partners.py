@@ -1,6 +1,7 @@
 """Partners (owners/investors): name and contact, soft-deactivate (never deleted). Shares live in `db/partner_shares.py`;
 `current_percentage` is a legacy column that nothing computes from."""
 
+import contextlib
 import sqlite3
 
 from db.audit import audited
@@ -70,6 +71,46 @@ def deactivate_partner(conn: sqlite3.Connection, partner_id: int) -> None:
 
     with transaction(conn):
         conn.execute("UPDATE partners SET is_active = 0 WHERE id = ?", (partner_id,))
+
+
+_EDITABLE = ("name", "phone", "notes")
+
+
+@audited()
+def update_partner(conn: sqlite3.Connection, partner_id: int, **fields) -> None:
+    """Change a partner's name, phone or notes (only the fields given; a blank phone or notes is cleared). A rename
+    keeps everything recorded against the partner, which is linked by id."""
+    if get_partner(conn, partner_id) is None:
+        raise NotFoundError(f"Partner with id {partner_id} does not exist")
+    changes: dict = {}
+    for field, value in fields.items():
+        if field not in _EDITABLE:
+            raise ValidationError(f"Unknown field '{field}'", field=field)
+        if field == "name":
+            changes["name"] = _validate_name(value or "")
+            changes["name_key"] = name_key(changes["name"])
+        else:
+            changes[field] = (value or "").strip() or None
+    if not changes:
+        return
+    guard = (
+        duplicate_guard(conn, "partners", changes["name"], exclude_id=partner_id)
+        if "name" in changes
+        else contextlib.nullcontext()
+    )
+    with guard:
+        with transaction(conn):
+            assignments = ", ".join(f"{column} = ?" for column in changes)
+            conn.execute(f"UPDATE partners SET {assignments} WHERE id = ?", [*changes.values(), partner_id])
+
+
+@audited()
+def reactivate_partner(conn: sqlite3.Connection, partner_id: int) -> None:
+    """Make an inactive partner active again. It gives them no share: a new share set does that (section 11)."""
+    if get_partner(conn, partner_id) is None:
+        raise NotFoundError(f"Partner with id {partner_id} does not exist")
+    with transaction(conn):
+        conn.execute("UPDATE partners SET is_active = 1 WHERE id = ?", (partner_id,))
 
 
 def list_partners(

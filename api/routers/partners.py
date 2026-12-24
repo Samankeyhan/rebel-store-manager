@@ -13,6 +13,7 @@ from api.schemas.partners import (
     PartnerMovementPreviewOut,
     PartnerMovementUpdate,
     PartnerOut,
+    PartnerUpdate,
     ProfitToComeSharesOut,
     ShareSetCreate,
     ShareSetsOut,
@@ -32,7 +33,14 @@ from db.partner_money import (
     update_partner_movement,
 )
 from db.partner_shares import delete_share_set, list_share_sets, set_partner_shares
-from db.partners import add_partner, deactivate_partner, get_partner, list_partners
+from db.partners import (
+    add_partner,
+    deactivate_partner,
+    get_partner,
+    list_partners,
+    reactivate_partner,
+    update_partner,
+)
 
 router = APIRouter(tags=["partners"])
 
@@ -87,6 +95,19 @@ def create_partner(
 def deactivate(partner_id: int, conn: sqlite3.Connection = Depends(get_db)) -> PartnerOut:
     """409 PARTNER_HAS_SHARE while the partner has a share this month or later."""
     deactivate_partner(conn, partner_id)
+    return build_partner(conn, partner_id)
+
+
+@router.post("/partners/{partner_id}/reactivate", response_model=PartnerOut)
+def reactivate(partner_id: int, conn: sqlite3.Connection = Depends(get_db)) -> PartnerOut:
+    """Active again, with no share: a new share set gives one."""
+    reactivate_partner(conn, partner_id)
+    return build_partner(conn, partner_id)
+
+
+@router.patch("/partners/{partner_id}", response_model=PartnerOut)
+def patch_partner(partner_id: int, body: PartnerUpdate, conn: sqlite3.Connection = Depends(get_db)) -> PartnerOut:
+    update_partner(conn, partner_id, **body.model_dump(exclude_unset=True))
     return build_partner(conn, partner_id)
 
 
