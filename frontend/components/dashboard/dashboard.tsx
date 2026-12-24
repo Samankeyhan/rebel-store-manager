@@ -15,6 +15,7 @@ import { LoanReminder } from "@/components/loans/loan-reminder"
 import { D } from "./copy"
 import { AwaitingCard } from "./awaiting-card"
 import { ConsignmentCard } from "./consignment-card"
+import { IntegrityBanner } from "./integrity-banner"
 import { KpiCards } from "./kpi-cards"
 import { PayablesCard } from "./payables-card"
 import { PRESET_KINDS, periodQuery, presets, readPeriod, storeToday, type PeriodKind } from "./period"
@@ -90,6 +91,7 @@ export function Dashboard() {
         </div>
       )}
 
+      <IntegrityBanner />
       <BankReminder mobile={mobile} />
       <LoanReminder mobile={mobile} />
 

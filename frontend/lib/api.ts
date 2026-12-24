@@ -702,6 +702,13 @@ export function createServiceWaste(body: ServiceWasteCreate): Promise<Adjustment
   return apiFetch<Adjustment>("/adjustments/service-waste", { method: "POST", body: JSON.stringify(body) })
 }
 
+export type IntegrityStatus = Schemas["IntegrityStatusOut"]
+
+/** The result of the check made after the app started ("pending" until it has run). */
+export function getIntegrityStatus(): Promise<IntegrityStatus> {
+  return apiFetch<IntegrityStatus>("/integrity-status")
+}
+
 /** Change a waste entry; a note alone is accepted even on a closed day or after a stocktake. */
 export function updateWaste(movementId: number, body: WasteUpdate): Promise<Adjustment> {
   return apiFetch<Adjustment>(`/adjustments/${movementId}`, { method: "PATCH", body: JSON.stringify(body) })

@@ -1,5 +1,6 @@
 """The service lifespan shared by `api.main:app` and the one-process `api.serve:app`: bring the database up to date, make
-today's backup, keep checking hourly while running, and stop the checker on shutdown.
+today's backup, keep checking hourly while running, check the data's consistency once in the background (api/integrity.py),
+and stop the threads on shutdown.
 A backup problem never stops the app: it is logged (and recorded in the backups folder's status file) and the app starts."""
 
 import logging
@@ -11,6 +12,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from api.deps import db_path
+from api.integrity import StartupCheck, start_delay
 from api.logsetup import remove_logging, setup_logging
 from db.backup import absolute_db_path, backup_if_none_today
 from db.connection import init_db
@@ -104,9 +106,12 @@ async def service_lifespan(app: FastAPI):
     backup_once_a_day(path, "startup")
     checker = BackupChecker(path, check_interval())
     checker.start()
+    integrity = StartupCheck(path, start_delay())  # runs after the app is up; startup does not wait for it
+    integrity.start()
     try:
         yield
     finally:
+        integrity.stop()
         checker.stop()
         app_log.info("stopped")
         remove_logging(handler)

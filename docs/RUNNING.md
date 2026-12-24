@@ -265,6 +265,8 @@ Developers can still run the old two-server way (`npm run dev` in `frontend\` pl
 
 **A port is busy:** the start script skips busy ports and the ranges Windows reserves for itself, and takes the next free one (8001, 8002 …). It prints which ones it skipped.
 
+**The dashboard says the data check found a mismatch** («بررسی داده‌ها ناهم‌خوانی پیدا کرد»): a few seconds after every start the app runs the same checks as `tools.integrity_check`, on a temporary copy of the database (`data\shop.db.integrity-tmp.db`, removed right after). Do not delete any backup; run `.venv\Scripts\python -m tools.integrity_check`, save the report and send it to the planning chat. «بررسی کامل نشد» means the check itself could not finish; it runs again at the next start.
+
 ## 9. Do not
 
 - Do not edit `data\shop.db` by hand, and do not put practice copies directly in `data\`.

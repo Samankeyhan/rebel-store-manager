@@ -2996,6 +2996,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrity-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Integrity Status
+         * @description The result of the check made after this start: "pending" until it has run. Warnings count as "ok".
+         */
+        get: operations["read_integrity_status_integrity_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6709,6 +6729,23 @@ export interface components {
             needed: number;
             /** Available */
             available: number;
+        };
+        /**
+         * IntegrityStatusOut
+         * @description The integrity check made after the app started. Check keys only (tools/integrity_check: "a", "d1", ...).
+         */
+        IntegrityStatusOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "ok" | "failed" | "incomplete";
+            /** Problem Checks */
+            problem_checks: string[];
+            /** Unfinished Checks */
+            unfinished_checks: string[];
+            /** Checked At */
+            checked_at: string | null;
         };
         /** JalaliMonthDetails */
         JalaliMonthDetails: {
@@ -23267,6 +23304,62 @@ export interface operations {
             };
             /** @description BACKUP_FAILED (details.reason) */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_integrity_status_integrity_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrityStatusOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

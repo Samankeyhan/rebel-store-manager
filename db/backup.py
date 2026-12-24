@@ -151,6 +151,12 @@ def _copy(source: Path, target: Path) -> None:
     raise last  # type: ignore[misc]
 
 
+def snapshot_database(source: str | os.PathLike, target: str | os.PathLike) -> None:
+    """One consistent copy of the database `source` into the file `target`, safe while the app writes (SQLite's backup API;
+    a short lock is waited out). The source is only read. The caller removes `target`."""
+    _copy(absolute_db_path(source), Path(target))
+
+
 def make_backup(
     db_path: str | os.PathLike,
     backups_dir: str | os.PathLike | None = None,

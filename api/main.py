@@ -25,6 +25,7 @@ from api.routers import (
     consignments,
     distributions,
     expenses,
+    integrity,
     loans,
     materials,
     orders,
@@ -189,3 +190,4 @@ app.include_router(payment_methods.router)
 app.include_router(settlements.router)
 app.include_router(audit.router)
 app.include_router(backups.router)
+app.include_router(integrity.router)
