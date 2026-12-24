@@ -6,7 +6,7 @@ from contextlib import contextmanager
 import pytest
 
 from db.adjustments import record_stock_adjustment, update_waste
-from db.awaiting import fulfil_orders
+from db.awaiting import fulfil_orders, plan_fulfil
 from db.consignees import add_consignee
 from db.consignments import record_handover
 from db.errors import ConflictError, ErrorCode, InsufficientStockError
@@ -215,6 +215,16 @@ def test_an_order_put_back_to_waiting_passes_the_checks_when_fulfilled_or_voided
     void_order(test_db, target, "fictional mistake")
     for check in (check_voided_orders, check_order_lots, check_awaiting_orders):
         assert check(test_db, 20).fails == []
+
+
+def test_the_fulfilment_preview_lists_only_the_new_take(test_db):
+    shop, sold, older = _committed_then_waiting(test_db)
+    edit_order(test_db, sold, items=_two_albums(shop), awaiting_materials=True)
+    test_db.execute("UPDATE materials SET current_stock = 10 WHERE id = ?", (shop["case"],))
+    with taking_waiting_stock():
+        [order] = plan_fulfil(test_db, [sold])["orders"]
+    taken = {m["material_id"]: m["quantity"] for m in order["materials"]}
+    assert len(order["materials"]) == len(taken) and taken[shop["case"]] == 2 and min(taken.values()) > 0
 
 
 def test_a_count_made_while_it_waited_does_not_lock_the_fulfilled_order(test_db):

@@ -20,6 +20,7 @@ from db.audit import audited
 from db.connection import transaction
 from db.costing import exact_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from db.order_lots import open_movements
 from db.materials import get_material
 from db.orders import (
     USE_CHANNEL_DEFAULT,
@@ -406,10 +407,8 @@ def plan_fulfil(conn: sqlite3.Connection, order_ids: list[int], fulfil_date: str
 def _order_figures(conn: sqlite3.Connection, order_id: int) -> dict:
     detail = get_order(conn, order_id)
     order = detail["order"]
-    movements = conn.execute(
-        "SELECT item_type, item_id, quantity_change, reason, unit_cost_at_time FROM stock_movements "
-        "WHERE reference_order_id = ? ORDER BY id", (order_id,)
-    ).fetchall()
+    # what the order holds now: an order that was put back to waiting also has its old take and give-back
+    movements = open_movements(conn, order_id)
     taken_from_stock: dict[int, float] = {m["item_id"]: -m["quantity_change"] for m in movements if m["reason"] == "SALE"}
     lines = []
     for item in detail["items"]:

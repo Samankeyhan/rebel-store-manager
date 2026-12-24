@@ -382,7 +382,7 @@ export const T = {
   warnTitle: "این فروش موجودی مورد نیاز سفارش‌های در انتظار را می‌گیرد", // NEW
   warnRow: (name: string, after: string, waiting: string, unit: string) =>
     `«${name}»: بعد از این فروش ${after} ${unit} می‌ماند و سفارش‌های در انتظار متریال ${waiting} ${unit} لازم دارند.`, // NEW
-  warnNote: "موجودی رزرو نمی‌شود؛ این فقط یک هشدار است و فروش ثبت می‌شود.", // NEW
+  warnNote: "موجودی رزرو نمی‌شود؛ پیش از برداشت می‌پرسیم که این فروش هم در انتظار متریال بماند یا نه.", // NEW
   saveFailedTitle: "ثبت سفارش انجام نشد",
 
   // success
