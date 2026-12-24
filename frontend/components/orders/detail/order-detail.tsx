@@ -196,6 +196,11 @@ export function OrderDetail() {
       setBanner({ tone: "err", title: D.actionFailed, text: String(error), code: "UNKNOWN" })
       return
     }
+    // The user chose not to take stock that waiting orders need: say that, nothing on the order moved.
+    if (error.code === "STOCK_WANTED_BY_WAITING") {
+      setBanner({ tone: "err", title: D.actionFailed, text: error.message })
+      return
+    }
     if (error.status === 409 && error.type === "ConflictError") {
       // Someone (or another tab) moved the order on: show where it is now.
       await refetch()

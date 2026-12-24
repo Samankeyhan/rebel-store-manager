@@ -88,7 +88,9 @@ export function FulfilDialog({
     try {
       onDone(await fulfilOrders(fulfilBody(orders, dayParam)))
     } catch (e) {
-      setError(e instanceof ApiError ? refusalText(fulfilRefusal(e)) : A.failedGeneric)
+      // STOCK_WANTED_BY_WAITING carries its own text (lib/refusal-text.ts): the user chose not to take the stock.
+      const wanted = e instanceof ApiError && e.code === "STOCK_WANTED_BY_WAITING"
+      setError(wanted ? e.message : e instanceof ApiError ? refusalText(fulfilRefusal(e)) : A.failedGeneric)
       // The stock or a status moved meanwhile: ask again so the review shows the truth.
       setLoad({ status: "loading" })
       previewFulfil(fulfilBody(orders, dayParam)).then(

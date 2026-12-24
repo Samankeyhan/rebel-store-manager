@@ -313,6 +313,7 @@ def _return_stock(
             conn.execute(f"UPDATE {table} SET unit_cost = ? WHERE id = ?", (item["unit_cost_after"], item["item_id"]))
 
 
+@audited()
 def return_to_waiting(conn: sqlite3.Connection, order: sqlite3.Row) -> None:
     """Put a committed PENDING / PAID order back to waiting for materials (accounting-rules section 25): everything it
     holds comes back to stock as a void returns it, it freezes no cost any more, and it is booked at its sale moment
