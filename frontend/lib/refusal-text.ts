@@ -147,13 +147,23 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
 }
 
 const PERSIAN_LETTER = /[؀-ۿ]/
+const QUOTED_NAME = /«[^«»]*»/g
+const LOWERCASE_LATIN = /[a-z]/
+
+/**
+ * A message written in Persian, not an English one that quotes a Persian name (`Material 'کاغذ' …`, or a payment
+ * method's name at the start). Every English message has lowercase words of its own; a Persian one has Latin letters
+ * only in a name in «…» or in a code such as INV-000012.
+ */
+const isPersianMessage = (message: string) =>
+  PERSIAN_LETTER.test(message) && !LOWERCASE_LATIN.test(message.replace(QUOTED_NAME, ""))
 
 /**
  * What an ApiError says: the Persian text of a known code, else the backend's own message (an unknown code, the
  * catch-all, or a message that is already Persian).
  */
 export function refusalMessage(code: string | null | undefined, details: Details | null | undefined, message: string): string {
-  if (!code || !Object.hasOwn(REFUSAL_TEXTS, code) || PERSIAN_LETTER.test(message)) return message
+  if (!code || !Object.hasOwn(REFUSAL_TEXTS, code) || isPersianMessage(message)) return message
   const text = REFUSAL_TEXTS[code as keyof typeof REFUSAL_TEXTS]
   return typeof text === "function" ? text(details ?? {}) : text
 }
