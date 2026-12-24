@@ -5836,6 +5836,21 @@ export interface components {
             code: "SHARE_SUM";
             details: components["schemas"]["ShareSumDetails"];
         };
+        /** ErrorBodyStockWantedByWaiting */
+        ErrorBodyStockWantedByWaiting: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "STOCK_WANTED_BY_WAITING";
+            details: components["schemas"]["StockWantedByWaitingDetails"];
+        };
         /** ErrorBodyStocktakeAfterHandover */
         ErrorBodyStocktakeAfterHandover: {
             /** Type */
@@ -5989,7 +6004,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyStockWantedByWaiting"] | components["schemas"]["ErrorBodyBackupFailed"];
         };
         /**
          * ErrorItem
@@ -7855,6 +7870,11 @@ export interface components {
             customer_name?: string | null;
             /** Notes */
             notes?: string | null;
+            /**
+             * Awaiting Materials
+             * @default false
+             */
+            awaiting_materials?: boolean;
         };
         /**
          * OrderEditBlockerOut
@@ -8294,6 +8314,11 @@ export interface components {
             status: string;
             /** Paid Date */
             paid_date?: string | null;
+            /**
+             * Awaiting Materials
+             * @default false
+             */
+            awaiting_materials?: boolean;
         };
         /** OrderVoid */
         OrderVoid: {
@@ -10914,6 +10939,11 @@ export interface components {
             /** Waiting Demand */
             waiting_demand: number;
         };
+        /** StockWantedByWaitingDetails */
+        StockWantedByWaitingDetails: {
+            /** Orders */
+            orders: components["schemas"]["WantedOrder"][];
+        };
         /** StocktakeAfterHandoverDetails */
         StocktakeAfterHandoverDetails: {
             /** Consignment Id */
@@ -11383,6 +11413,30 @@ export interface components {
             /** Frozen Cost Known */
             frozen_cost_known: number;
         };
+        /** WantedItem */
+        WantedItem: {
+            /** Item Type */
+            item_type: string;
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Unit */
+            unit: string;
+            /** Needed */
+            needed: number;
+            /** Missing */
+            missing: number;
+        };
+        /** WantedOrder */
+        WantedOrder: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Items */
+            items: components["schemas"]["WantedItem"][];
+        };
         /** WasteReportOut */
         WasteReportOut: {
             /** Item Type */
@@ -11564,6 +11618,9 @@ export interface components {
          *                                      refunded or corrected, and its postage (taken when it is fulfilled) is not edited
          *     ORDER_NOT_AWAITING               order_id, status, stock_committed: «ساخت و ارسال» takes only orders that wait for
          *                                      materials (PENDING or PAID, stock_committed 0)
+         *     STOCK_WANTED_BY_WAITING          orders: [{order_id, invoice_number, items: [{item_type, item_id, item_name, unit,
+         *                                      needed, missing}]}]: the write would leave these waiting orders shorter (oldest
+         *                                      first); nothing was written. Send X-Take-Waiting-Stock to take the stock anyway
          *     FULFIL_STOCK_SHORT               orders: [{order_id, invoice_number, shortages: [{item_type, item_id, item_name, unit,
          *                                      needed, available, missing, sources}]}]: the stock still does not cover the listed
          *                                      orders (oldest first, each order after the stock the older ones take)
@@ -11575,7 +11632,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;

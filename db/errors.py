@@ -155,6 +155,9 @@ class ErrorCode(StrEnum):
                                      refunded or corrected, and its postage (taken when it is fulfilled) is not edited
     ORDER_NOT_AWAITING               order_id, status, stock_committed: «ساخت و ارسال» takes only orders that wait for
                                      materials (PENDING or PAID, stock_committed 0)
+    STOCK_WANTED_BY_WAITING          orders: [{order_id, invoice_number, items: [{item_type, item_id, item_name, unit,
+                                     needed, missing}]}]: the write would leave these waiting orders shorter (oldest
+                                     first); nothing was written. Send X-Take-Waiting-Stock to take the stock anyway
     FULFIL_STOCK_SHORT               orders: [{order_id, invoice_number, shortages: [{item_type, item_id, item_name, unit,
                                      needed, available, missing, sources}]}]: the stock still does not cover the listed
                                      orders (oldest first, each order after the stock the older ones take)
@@ -305,6 +308,7 @@ class ErrorCode(StrEnum):
     ORDER_NOT_AWAITING = "ORDER_NOT_AWAITING"
     FULFIL_STOCK_SHORT = "FULFIL_STOCK_SHORT"
     FULFIL_DATE_BEFORE_ORDER = "FULFIL_DATE_BEFORE_ORDER"
+    STOCK_WANTED_BY_WAITING = "STOCK_WANTED_BY_WAITING"
 
     # Backups
     BACKUP_FAILED = "BACKUP_FAILED"

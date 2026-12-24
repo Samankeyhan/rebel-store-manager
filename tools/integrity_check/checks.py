@@ -24,6 +24,7 @@ from db.name_keys import find_name_collisions
 from db.order_lots import LOT_REASONS, replay
 from db.partner_balances import get_partner_balances
 from db.partner_shares import load_share_sets, set_in_force
+from db.order_voids import VOID_NOTE_PREFIX
 from db.orders import REVENUE_ELIGIBLE_STATUSES, get_order, list_orders
 from db.payment_methods import compute_expected_settlement_date, compute_fee, get_payment_method
 from db.purchases import list_purchases
@@ -634,9 +635,11 @@ def check_voided_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
         if order["settlement_id"] is not None:
             result.fails.append(Row("orders", order["id"], "settlement_id", order["settlement_id"], None,
                                     note="a voided order is in no settlement"))
-        # A voided order that waited for materials (section 25) was never committed and has no movement at all.
+        # A voided order that waited for materials (section 25) held no stock when it was voided, so the void gave none
+        # back (an edit may have put it back to waiting, which leaves movements netting to zero).
         waited = order["stock_committed"] == 0 and conn.execute(
-            "SELECT 1 FROM stock_movements WHERE reference_order_id = ?", (order["id"],)
+            "SELECT 1 FROM stock_movements WHERE reference_order_id = ? AND notes LIKE ?",
+            (order["id"], f"{VOID_NOTE_PREFIX}%"),
         ).fetchone() is None
         if order["stock_committed"] != 1 and not waited:
             result.fails.append(Row("orders", order["id"], "stock_committed", order["stock_committed"], 1))
@@ -933,7 +936,8 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
 
 def check_awaiting_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
     """Section 25 (orders waiting for materials): an order with stock_committed 0 is DRAFT, PENDING, PAID, CANCELLED or
-    VOIDED (never COMPLETED, REFUNDED or a consignment sale), has no stock movement, and froze no packaging or postage;
+    VOIDED (never COMPLETED, REFUNDED or a consignment sale), holds no stock (its movements, if an edit put it back to
+    waiting, net to zero per item), and froze no packaging or postage;
     a PENDING / PAID one (waiting) has `ordered_at` empty or equal to its order_date; and on every order `ordered_at`,
     when set, is not after `order_date` (the booking moment never precedes the sale)."""
     result = CheckResult("n", "Orders waiting for materials")
@@ -951,12 +955,19 @@ def check_awaiting_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
             result.fails.append(Row("orders", order["id"], "stock_committed", 0, 1,
                                     note=f"a {order['status']} order on channel {order['channel']} that took no stock"))
             continue
-        moved = conn.execute(
-            "SELECT COUNT(*) FROM stock_movements WHERE reference_order_id = ?", (order["id"],)
-        ).fetchone()[0]
-        if moved:
-            result.fails.append(Row("stock_movements", f"order {order['id']}", "movements", moved, 0,
-                                    note="an order that took no stock has movements"))
+        held = defaultdict(Fraction)
+        moved = defaultdict(Fraction)
+        for row in conn.execute(
+            "SELECT item_type, item_id, quantity_change FROM stock_movements "
+            "WHERE reference_order_id = ? AND reason <> 'ADJUSTMENT'", (order["id"],)
+        ):
+            held[(row["item_type"], row["item_id"])] += _exact(row["quantity_change"])
+            moved[(row["item_type"], row["item_id"])] += abs(_exact(row["quantity_change"]))
+        for (item_type, item_id), total in sorted(held.items()):
+            tolerance = Fraction(0) if item_type == "PRODUCT" else stock_tolerance(0, moved[(item_type, item_id)])
+            if abs(total) > tolerance:
+                result.fails.append(Row("stock_movements", f"order {order['id']}", f"{item_type.lower()} {item_id}",
+                                        total, 0, total, "an order that holds no stock has movements that do not net to zero"))
         for column in ("packaging_cost", "postage_cost"):
             if order[column] != 0:
                 result.fails.append(_money_row("orders", order["id"], column, order[column], 0,

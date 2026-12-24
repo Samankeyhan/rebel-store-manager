@@ -11,6 +11,8 @@ import { apiBase, apiUrl } from "@/lib/api-base"
 import type { components } from "@/lib/api-types"
 import type { ErrorCode } from "@/lib/error-codes"
 import { refusalMessage } from "@/lib/refusal-text"
+import { waitingBody, waitingStatus } from "@/lib/awaiting"
+import { askBeforeTaking, TAKE_HEADER, type WantedOrder } from "@/lib/take-waiting"
 
 export type Schemas = components["schemas"]
 export type Catalog = Schemas["CatalogOut"]
@@ -70,7 +72,24 @@ function toApiError(status: number, body: unknown): ApiError {
   return new ApiError(`HTTP ${status}`, status, "HTTPError")
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+/** The waiting orders of a STOCK_WANTED_BY_WAITING refusal; null for any other error. */
+const wantedOrders = (e: unknown) =>
+  e instanceof ApiError && e.code === "STOCK_WANTED_BY_WAITING" ? (e.details.orders as WantedOrder[]) : null
+
+/**
+ * Every call. A write refused because older waiting orders need the stock asks first (lib/take-waiting.ts); `waiting` is
+ * the same write saved as waiting for materials, where the path has one.
+ */
+export async function apiFetch<T>(path: string, init?: RequestInit, waiting?: () => Promise<T>): Promise<T> {
+  if ((init?.method ?? "GET") === "GET") return send<T>(path, init)
+  return askBeforeTaking(
+    (take) => send<T>(path, take ? { ...init, headers: { ...init?.headers, [TAKE_HEADER]: "1" } } : init),
+    wantedOrders,
+    waiting
+  )
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
     res = await fetch(apiUrl(API_URL, path), {
@@ -106,10 +125,13 @@ export type OrderDetail = Schemas["OrderDetailOut"]
 export type Recipe = Schemas["RecipeOut"]
 
 export function createOrder(body: OrderCreate): Promise<OrderDetail> {
-  return apiFetch<OrderDetail>("/orders", {
-    method: "POST",
-    body: JSON.stringify(body),
-  })
+  const post = (b: OrderCreate) => ({ method: "POST", body: JSON.stringify(b) })
+  // A sale that can wait («ثبت در انتظار متریال»): not a draft, not one that already waits.
+  const waiting =
+    !body.awaiting_materials && waitingStatus(body.status ?? "COMPLETED") != null
+      ? () => apiFetch<OrderDetail>("/orders", post(waitingBody({ ...body, status: body.status ?? "COMPLETED" })))
+      : undefined
+  return apiFetch<OrderDetail>("/orders", post(body), waiting)
 }
 
 export function getRecipe(productId: number): Promise<Recipe> {
@@ -161,10 +183,11 @@ export function getOrder(orderId: number): Promise<OrderDetail> {
  * PENDING); omitted, the server stores today. Any other move with a paid date is a 422.
  */
 export function changeOrderStatus(orderId: number, status: string, paidDate?: string | null): Promise<OrderDetail> {
-  return apiFetch<OrderDetail>(`/orders/${orderId}/status`, {
-    method: "POST",
-    body: JSON.stringify(paidDate ? { status, paid_date: paidDate } : { status }),
-  })
+  const post = (b: Record<string, unknown>) => ({ method: "POST", body: JSON.stringify(paidDate ? { ...b, paid_date: paidDate } : b) })
+  // Only a draft takes stock here, so only a draft can be refused and made final as waiting (COMPLETED waits as PAID).
+  const waiting = () =>
+    apiFetch<OrderDetail>(`/orders/${orderId}/status`, post({ status: waitingStatus(status), awaiting_materials: true }))
+  return apiFetch<OrderDetail>(`/orders/${orderId}/status`, post({ status }), waitingStatus(status) ? waiting : undefined)
 }
 
 /**
@@ -222,8 +245,15 @@ export function getEditPreview(orderId: number, body: OrderEditBody): Promise<Or
 }
 
 /** «ویرایش سفارش»: change the sent fields in place (accounting-rules section 20, "Light edit"). */
-export function editOrder(orderId: number, body: OrderEditBody): Promise<OrderDetail> {
-  return apiFetch<OrderDetail>(`/orders/${orderId}`, { method: "PATCH", body: JSON.stringify(body) })
+/** `canWait`: the order is PENDING or PAID (and unsettled), so the edit may be saved as waiting for materials. */
+export function editOrder(orderId: number, body: OrderEditBody, canWait = false): Promise<OrderDetail> {
+  const patch = (b: Record<string, unknown>) => ({ method: "PATCH", body: JSON.stringify(b) })
+  // Waiting has no postage yet: it is the estimate of the day the order is fulfilled.
+  const waiting = () => {
+    const { postage_cost: _postage, ...rest } = body as Record<string, unknown>
+    return apiFetch<OrderDetail>(`/orders/${orderId}`, patch({ ...rest, awaiting_materials: true }))
+  }
+  return apiFetch<OrderDetail>(`/orders/${orderId}`, patch(body), canWait ? waiting : undefined)
 }
 
 export type OrderBulkStatusResult = Schemas["OrderBulkStatusOut"]

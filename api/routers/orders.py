@@ -222,7 +222,7 @@ def read_edit_preview(
     """Read-only: what PATCH /orders/{order_id} with this body would change (each field, each line added, removed or
     changed, the stock it moves, and the derived figures, before and after) and every rule that refuses it now
     (`blockers`, one per refused line too). Input errors are 422, as the edit's."""
-    changes = body.model_dump(exclude_unset=True)
+    changes = body.model_dump(exclude_unset=True, exclude={"awaiting_materials"})
     return OrderEditPreviewOut.model_validate(plan_order_edit(conn, order_id, changes))
 
 
@@ -249,7 +249,9 @@ def change_order_status(
     the status only, nothing else changes). Anything else is a 409. CANCELLED and
     REFUNDED go through /orders/{order_id}/return. Becoming paid sets
     paid_date (body value, default today)."""
-    update_order_status(conn, order_id, body.status, paid_date=body.paid_date)
+    update_order_status(
+        conn, order_id, body.status, paid_date=body.paid_date, awaiting_materials=body.awaiting_materials
+    )
     return OrderDetailOut.model_validate(get_order(conn, order_id))
 
 

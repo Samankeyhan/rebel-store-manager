@@ -20,6 +20,17 @@ export const M = {
   errorCode: "کد خطا:", // NEW
 }
 
+/** The question before stock that waiting orders need is taken (accounting-rules section 25). */
+export const W = {
+  title: "سفارش‌های در انتظار متریال به این موجودی نیاز دارند", // NEW
+  intro: "با این ثبت، موجودی این سفارش‌های قدیمی‌تر کم می‌آید:", // NEW
+  row: (needed: string, missing: string, unit: string) => `نیاز ${needed} ${unit}، کمبود ${missing} ${unit}`, // NEW
+  piece: "عدد", // NEW
+  wait: "ثبت در انتظار متریال", // NEW
+  take: "برداشت از موجودی", // NEW
+  cancel: "انصراف", // NEW
+}
+
 /** The message under a MoneyInput whose text gives no exact Rial amount. */
 export function moneyInputMessage(error: MoneyInputError): string {
   return M[error]

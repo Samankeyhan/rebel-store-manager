@@ -15,6 +15,7 @@ from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.materials import get_material
 from db.products import get_product
 from db.timeutil import parse_calendar_date, today_local
+from db.waiting_stock import keeps_waiting_stock
 
 MAX_ITEMS = 2000
 MAX_NOTE_LENGTH = 200
@@ -219,6 +220,7 @@ def plan_stocktake(
 
 
 @audited()
+@keeps_waiting_stock
 def apply_stocktake(
     conn: sqlite3.Connection, items: list[dict], stocktake_date: str | None = None, note: str | None = None
 ) -> dict:

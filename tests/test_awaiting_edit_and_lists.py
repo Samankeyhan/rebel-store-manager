@@ -11,6 +11,7 @@ from db.orders import get_order, record_order
 from db.products import add_product
 from db.settlements import record_settlement
 from db.timeutil import local_day, today_local
+from db.waiting_stock import taking_waiting_stock
 from tests.awaiting_helpers import album_line, build_shop, movements, order_row, shirt_line, stock
 from tests.helpers import cat
 
@@ -37,7 +38,8 @@ def _set_stock(conn, shop, case=None, disc=None):
         if level is not None:
             now = stock(conn, "materials", shop[key])
             if level != now:
-                record_stock_adjustment(conn, "MATERIAL", shop[key], level - now, "ADJUSTMENT")
+                with taking_waiting_stock():  # a count down: the orders that wait are asked about, the test says yes
+                    record_stock_adjustment(conn, "MATERIAL", shop[key], level - now, "ADJUSTMENT")
     conn.commit()
 
 

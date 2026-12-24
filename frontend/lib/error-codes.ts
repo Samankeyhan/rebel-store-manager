@@ -119,6 +119,7 @@ export const ERROR_CODES: Record<ErrorCode, true> = {
   ORDER_NOT_AWAITING: true,
   FULFIL_STOCK_SHORT: true,
   FULFIL_DATE_BEFORE_ORDER: true,
+  STOCK_WANTED_BY_WAITING: true,
   BACKUP_FAILED: true,
 }
 

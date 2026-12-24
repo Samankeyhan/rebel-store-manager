@@ -398,6 +398,25 @@ class FulfilStockShortDetails(_Details):
     orders: list[FulfilShortOrder]
 
 
+class WantedItem(_Details):
+    item_type: str
+    item_id: int
+    item_name: str
+    unit: str
+    needed: float
+    missing: float
+
+
+class WantedOrder(_Details):
+    order_id: int
+    invoice_number: str | None
+    items: list[WantedItem]
+
+
+class StockWantedByWaitingDetails(_Details):
+    orders: list[WantedOrder]
+
+
 class FulfilDateBeforeOrderDetails(_Details):
     order_id: int
     order_day: str
@@ -628,6 +647,7 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.ORDER_NOT_AWAITING: OrderNotAwaitingDetails,
     C.FULFIL_STOCK_SHORT: FulfilStockShortDetails,
     C.FULFIL_DATE_BEFORE_ORDER: FulfilDateBeforeOrderDetails,
+    C.STOCK_WANTED_BY_WAITING: StockWantedByWaitingDetails,
 }
 
 

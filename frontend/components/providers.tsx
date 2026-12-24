@@ -6,6 +6,7 @@ import { Direction } from "radix-ui"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TopBarCrumbProvider } from "@/components/top-bar-crumb"
 import { CurrencyProvider } from "@/components/currency-provider"
+import { TakeWaitingDialog } from "@/components/common/take-waiting-dialog"
 
 /**
  * App-wide client providers. DirectionProvider tells Radix primitives the
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <TooltipProvider>
           <CurrencyProvider>
             <TopBarCrumbProvider>{children}</TopBarCrumbProvider>
+            <TakeWaitingDialog />
           </CurrencyProvider>
         </TooltipProvider>
       </Direction.DirectionProvider>

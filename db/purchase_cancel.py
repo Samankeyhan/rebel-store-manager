@@ -36,6 +36,7 @@ from db.purchases import (
 )
 from db.stocktake import difference, stocktake_after
 from db.timeutil import local_day, normalize_record_date, now_utc, today_local
+from db.waiting_stock import keeps_waiting_stock
 
 MAX_REASON_LENGTH = 500
 CANCEL_NOTE_PREFIX = "ابطال خرید"
@@ -328,6 +329,7 @@ def _cancel(conn: sqlite3.Connection, purchase_id: int, text: str, with_payments
 
 
 @audited()
+@keeps_waiting_stock
 def cancel_purchase(conn: sqlite3.Connection, purchase_id: int, reason: str, with_payments: bool = False) -> None:
     """Cancel a whole purchase invoice entered by mistake: its stock goes back out, its items get back the cost they
     had before it, and it leaves every purchase figure, keeping its row, lines, number and figures. `with_payments`: the
@@ -339,6 +341,7 @@ def cancel_purchase(conn: sqlite3.Connection, purchase_id: int, reason: str, wit
 
 
 @audited()
+@keeps_waiting_stock
 def correct_purchase(
     conn: sqlite3.Connection,
     purchase_id: int,

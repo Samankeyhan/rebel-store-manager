@@ -14,6 +14,7 @@ from db.materials import get_material
 from db.period_lock import refuse_closed_day
 from db.products import get_product
 from db.timeutil import local_day, move_to_local_day, normalize_record_date, refuse_future_day, to_utc_range
+from db.waiting_stock import keeps_waiting_stock
 
 VALID_ITEM_TYPES = ("MATERIAL", "PRODUCT")
 VALID_REASONS = ("WASTE", "ADJUSTMENT")
@@ -60,6 +61,7 @@ def _get_and_validate_item(
 
 
 @audited()
+@keeps_waiting_stock
 def record_stock_adjustment(
     conn: sqlite3.Connection,
     item_type: str,
@@ -355,6 +357,7 @@ def undo_waste(conn: sqlite3.Connection, movement_id: int) -> None:
 
 
 @audited()
+@keeps_waiting_stock
 def update_waste(conn: sqlite3.Connection, movement_id: int, **fields) -> None:
     """Changes a waste entry: `quantity` (the units wasted, positive), `movement_date` (a local day, not in the future),
     `notes`, and for a service `unit_cost` (the price per unit). A changed quantity moves the stock by the difference,

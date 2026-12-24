@@ -1,7 +1,8 @@
 """Orders waiting for materials («در انتظار متریال», docs/accounting-rules.md section 25).
 
 A customer pays for goods the shop cannot make or send yet. The sale is recorded as a PENDING / PAID order with
-`stock_committed = 0` (`orders.record_order(awaiting_materials=True)`, allowed only when something is really short):
+`stock_committed = 0` (`orders.record_order(awaiting_materials=True)`, allowed when something is short or older waiting
+orders need what it would take, see `db/waiting_stock.py`):
 it takes nothing from stock, freezes no cost and is in no report. «ساخت و ارسال» (`fulfil_orders`) later commits it
 exactly like a normal sale (`orders._commit_order`: finished stock first, the rest made from the recipe at today's
 material costs, the kit, today's postage estimate), then moves its `order_date` (the booking moment every report uses) to
@@ -36,6 +37,7 @@ from db.period_lock import refuse_closed_day
 from db.products import get_product
 from db.settings import get_channel_settings
 from db.stock_take import fetch_recipe, recipe_requirements
+from db.waiting_stock import keeps_waiting_stock
 from db.timeutil import (
     local_day,
     normalize_sale_date,
@@ -186,6 +188,22 @@ def _waiting_demand(conn: sqlite3.Connection) -> dict[tuple[str, int], float]:
     return demand
 
 
+def shortages_in_turn(conn: sqlite3.Connection, orders) -> dict[int, dict[tuple[str, int], dict]]:
+    """{order_id: {(item_type, item_id): shortage}} of `orders` (waiting, oldest first), each after what the older ones
+    need: what an older short order needs is spoken for too. An order that could not be fulfilled whatever the stock (a
+    made-to-order product without a recipe) takes nothing."""
+    overlay = _Overlay(conn)
+    out: dict[int, dict[tuple[str, int], dict]] = {}
+    for order in orders:
+        needed = _lines_by_product(_fetch_order_items(conn, order["id"]))
+        try:
+            result = _needs(conn, needed, order["packaging_kit_id"], overlay, take=True)
+        except ValidationError:
+            continue
+        out[order["id"]] = {(row["item_type"], row["item_id"]): row for row in result["shortages"]}
+    return out
+
+
 def stock_check(conn: sqlite3.Connection, channel: str, lines: list[dict], packaging_kit_id=USE_CHANNEL_DEFAULT) -> dict:
     """The read-only check behind POST /orders/stock-check: `find_shortages` for a sale form's channel, lines and kit
     (`USE_CHANNEL_DEFAULT`, None = no kit, or a kit id). Validates the channel and the kit as `record_order` does."""
@@ -312,6 +330,7 @@ def _book(conn: sqlite3.Connection, order: sqlite3.Row, moment: str) -> None:
 
 
 @audited()
+@keeps_waiting_stock
 def fulfil_orders(conn: sqlite3.Connection, order_ids: list[int], fulfil_date: str | None = None) -> list[dict]:
     """«ساخت و ارسال»: take the stock of every listed waiting order exactly as a normal sale does, today's costs, and book
     each at the fulfilment moment (`fulfil_date`: None = now, a past day = 23:59:59 local of it; never in the future,

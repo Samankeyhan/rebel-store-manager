@@ -13,7 +13,7 @@ from db.connection import transaction
 from db.costing import exact_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.names import stored_form
-from db.order_lots import cost_after_return, open_movements, sale_point
+from db.order_lots import WAITING_NOTE_PREFIX, cost_after_return, open_movements, sale_point
 from db.orders import (
     VOIDED,
     _fetch_order_items,
@@ -27,6 +27,7 @@ from db.payment_methods import PAID_STATUSES
 from db.period_lock import refuse_closed_day
 from db.stocktake import stocktake_after
 from db.timeutil import local_day, now_utc
+from db.waiting_stock import keeps_waiting_stock
 
 VOIDABLE_STATUSES = ("PENDING", "PAID", "COMPLETED")
 MAX_REASON_LENGTH = 500
@@ -194,7 +195,9 @@ def _plan_items(conn: sqlite3.Connection, order_id: int, movements: list[sqlite3
         frozen = m["unit_cost_at_time"]
         if frozen is None and m["item_type"] == "PRODUCT":
             frozen = legacy_costs.get(m["item_id"])
-        group["movements"].append({"id": m["id"], "quantity": abs(m["quantity_change"]), "frozen": frozen})
+        group["movements"].append(
+            {"id": m["id"], "quantity": abs(m["quantity_change"]), "frozen": frozen, "reason": m["reason"]}
+        )
         group["reasons"][m["reason"]] = group["reasons"].get(m["reason"], Fraction(0)) + quantity
 
     products, materials = [], []
@@ -285,7 +288,11 @@ def clean_reason(reason) -> str:
     return text
 
 
-def _return_stock(conn: sqlite3.Connection, order: sqlite3.Row, items: list[dict], item_type: str, note: str) -> None:
+def _return_stock(
+    conn: sqlite3.Connection, order: sqlite3.Row, items: list[dict], item_type: str, note: str, keep_reason: bool = False
+) -> None:
+    """`keep_reason`: each give-back carries its lot's reason, so it closes the lot (an order that lives on); a void
+    writes RETURN, which the lot replay does not read."""
     table = "products" if item_type == "PRODUCT" else "materials"
     for item in items:
         for movement in item["movements"]:
@@ -297,12 +304,45 @@ def _return_stock(conn: sqlite3.Connection, order: sqlite3.Row, items: list[dict
                 """
                 INSERT INTO stock_movements
                     (item_type, item_id, quantity_change, reason, reference_order_id, notes, unit_cost_at_time)
-                VALUES (?, ?, ?, 'RETURN', ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (item_type, item["item_id"], movement["quantity"], order["id"], note, movement["frozen"]),
+                (item_type, item["item_id"], movement["quantity"], movement["reason"] if keep_reason else "RETURN",
+                 order["id"], note, movement["frozen"]),
             )
         if item["unit_cost_after"] != item["unit_cost_before"]:
             conn.execute(f"UPDATE {table} SET unit_cost = ? WHERE id = ?", (item["unit_cost_after"], item["item_id"]))
+
+
+def return_to_waiting(conn: sqlite3.Connection, order: sqlite3.Row) -> None:
+    """Put a committed PENDING / PAID order back to waiting for materials (accounting-rules section 25): everything it
+    holds comes back to stock as a void returns it, it freezes no cost any more, and it is booked at its sale moment
+    again. Refused like a void on a closed day, after a stocktake that counted what it holds, and once settled. Only
+    `edit_order` calls it (inside its transaction)."""
+    if order["status"] not in ("PENDING", "PAID"):
+        raise ConflictError(
+            f"Order #{order['id']} is {order['status']}; only a PENDING or PAID order can wait for materials.",
+            code=ErrorCode.ORDER_EDIT_NOT_ALLOWED,
+            details={"order_id": order["id"], "status": order["status"], "fields": ["awaiting_materials"]},
+        )
+    _refuse_settled(order)
+    refuse_closed_day(conn, local_day(order["order_date"], conn))
+    movements = _movements(conn, order["id"])
+    _refuse_stocktake_after(conn, order, movements)
+    products, materials = _plan_items(conn, order["id"], movements)
+    note = f"{WAITING_NOTE_PREFIX} {order['invoice_number'] or '#' + str(order['id'])}"
+    _return_stock(conn, order, products, "PRODUCT", note, keep_reason=True)
+    _return_stock(conn, order, materials, "MATERIAL", note, keep_reason=True)
+    conn.execute(
+        "UPDATE orders SET stock_committed = 0, packaging_cost = 0, postage_cost = 0, "
+        "order_date = COALESCE(ordered_at, order_date) WHERE id = ?",
+        (order["id"],),
+    )
+    # the placeholder a waiting line carries (section 25)
+    conn.execute(
+        "UPDATE order_items SET unit_cost_at_time = "
+        "COALESCE((SELECT unit_cost FROM products WHERE products.id = order_items.product_id), 0) WHERE order_id = ?",
+        (order["id"],),
+    )
 
 
 @audited()
@@ -325,6 +365,7 @@ def void_order(conn: sqlite3.Connection, order_id: int, reason: str) -> None:
 
 
 @audited()
+@keeps_waiting_stock
 def correct_order(conn: sqlite3.Connection, order_id: int, reason: str, channel: str, items: list[dict], **order) -> int:
     """Void `order_id` and record the corrected sale in its place; returns the new order's id.
     `channel`, `items` and `order` are `record_order`'s arguments (status PENDING, PAID or COMPLETED; a DRAFT

@@ -58,6 +58,7 @@ from db.timeutil import (
     to_utc_range,
     today_local,
 )
+from db.waiting_stock import keeps_waiting_stock
 
 HANDOVER_NOTE_PREFIX = "تحویل امانی"
 CANCEL_NOTE_PREFIX = "ابطال تحویل امانی"
@@ -593,6 +594,7 @@ def plan_handover(
 
 
 @audited()
+@keeps_waiting_stock
 def record_handover(
     conn: sqlite3.Connection,
     consignee_id: int,

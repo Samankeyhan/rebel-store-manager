@@ -27,6 +27,7 @@ from db.postage import get_current_postage_estimate
 from db.products import get_product
 from db.settings import get_channel_settings, get_setting
 from db.stock_take import fetch_recipe, plan_takes, recipe_requirements, write_takes
+from db.waiting_stock import keeps_waiting_stock, may_wait
 from db.timeutil import (
     normalize_sale_date,
     parse_calendar_date,
@@ -357,6 +358,7 @@ def _commit_order(
 
 
 @audited()
+@keeps_waiting_stock
 def record_order(
     conn: sqlite3.Connection,
     channel: str,
@@ -382,7 +384,8 @@ def record_order(
     a bare past day is stored at 23:59:59 local, `timeutil.normalize_sale_date`)
     but its local day may not be after today (DATE_IN_FUTURE, field order_date).
     awaiting_materials: record the sale as waiting for materials (section 25): only PENDING / PAID, no postage override,
-    and only when something is really short (409 ORDER_NOT_SHORT otherwise); it takes no stock, freezes no cost and is
+    and only when something is short or older waiting orders need what it would take (409 ORDER_NOT_SHORT otherwise);
+    a normal sale that would leave them shorter is refused (409 STOCK_WANTED_BY_WAITING). A waiting order takes no stock, freezes no cost and is
     in no report until `awaiting.fulfil_orders` books it."""
     _validate_channel(channel)
     _validate_creation_status(status)
@@ -522,19 +525,16 @@ def record_order(
         if paid_fields:
             _check_month_open(conn, method, paid_day)
 
+        short = False
         if awaiting_materials:
             from db import awaiting  # db.awaiting imports this module
 
             needed = {}
             for item in validated_items:
                 needed[item["product_id"]] = needed.get(item["product_id"], 0) + item["quantity"]
-            if not awaiting.find_shortages(
+            short = bool(awaiting.find_shortages(
                 conn, [{"product_id": p, "quantity": q} for p, q in needed.items()], resolved_kit_id
-            )["short"]:
-                raise ConflictError(
-                    "Every product and material this order needs is in stock; record it as a normal sale.",
-                    code=ErrorCode.ORDER_NOT_SHORT,
-                )
+            )["short"])
 
         customer_total = shipping_charge + sum(
             _line_revenue(item["list_price"], item["discount_amount"])
@@ -596,8 +596,19 @@ def record_order(
 
         if status != "DRAFT" and not awaiting_materials:
             _commit_order(conn, order_id, postage_cost_override=postage_cost)
+        elif awaiting_materials and not short:
+            _require_reason_to_wait(conn, order_id)
 
     return order_id
+
+
+def _require_reason_to_wait(conn: sqlite3.Connection, order_id: int) -> None:
+    """ORDER_NOT_SHORT unless the uncommitted order is short, or older waiting orders need what it would take."""
+    if not may_wait(conn, order_id, lambda: _commit_order(conn, order_id)):
+        raise ConflictError(
+            "Every product and material this order needs is in stock and free; record it as a normal sale.",
+            code=ErrorCode.ORDER_NOT_SHORT,
+        )
 
 
 def list_unit_price(item) -> int:
@@ -834,11 +845,13 @@ def get_revenue_summary(
 
 
 @audited()
+@keeps_waiting_stock
 def update_order_status(
     conn: sqlite3.Connection,
     order_id: int,
     new_status: str,
     paid_date: str | None = None,
+    awaiting_materials: bool = False,
 ) -> None:
     """Moving from DRAFT/PENDING into PAID/COMPLETED is the payment: it sets
     paid_date (default today) and freezes the settlement fields. PAID→COMPLETED
@@ -893,8 +906,10 @@ def update_order_status(
             "UPDATE orders SET status = ? WHERE id = ?",
             (new_status, order_id),
         )
-        if current_status == "DRAFT":
+        if current_status == "DRAFT" and not awaiting_materials:
             _commit_order(conn, order_id, postage_cost_override=None)
+        elif awaiting_materials:
+            _require_reason_to_wait(conn, order_id)
 
 
 BULK_STATUS_MAX = 200

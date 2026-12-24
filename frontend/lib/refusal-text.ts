@@ -141,6 +141,7 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   ORDER_AWAITING_MATERIALS: "این سفارش در انتظار متریال است؛ این کار بعد از «ساخت و ارسال» ممکن است.", // NEW
   ORDER_NOT_AWAITING: "این سفارش در انتظار متریال نیست. صفحه را تازه کنید.", // NEW
   FULFIL_STOCK_SHORT: "موجودی هنوز برای ساخت و ارسال کافی نیست.", // NEW
+  STOCK_WANTED_BY_WAITING: "سفارش‌های در انتظار متریال به این موجودی نیاز دارند؛ چیزی ذخیره نشد.", // NEW
   FULFIL_DATE_BEFORE_ORDER: "روز ساخت و ارسال نمی‌تواند پیش از روز ثبت سفارش باشد.", // NEW
 
   BACKUP_FAILED: "پشتیبان‌گیری انجام نشد.", // NEW

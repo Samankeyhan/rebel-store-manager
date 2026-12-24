@@ -184,8 +184,9 @@ class OrderCreate(BaseModel):
     # Only for a PAID/COMPLETED order: the local day the money was paid
     # (default: the local day of order_date, or today). Never in the future.
     paid_date: DateStr | None = None
-    # Record the sale as waiting for materials (section 25): PENDING or PAID only, no postage_cost, and only when a
-    # product or material is really short (409 ORDER_NOT_SHORT otherwise). Takes no stock; booked by POST /orders/fulfil.
+    # Record the sale as waiting for materials (section 25): PENDING or PAID only, no postage_cost, and only when
+    # something is short or older waiting orders need it (409 ORDER_NOT_SHORT otherwise). Takes no stock; booked by
+    # POST /orders/fulfil.
     awaiting_materials: bool = False
 
 
@@ -196,6 +197,8 @@ class OrderStatusUpdate(BaseModel):
     # Only when the order becomes paid (DRAFT/PENDING -> PAID/COMPLETED);
     # default today. Anything else with a paid_date is a 422.
     paid_date: DateStr | None = None
+    # DRAFT -> PENDING/PAID only: make it a sale that waits for materials (section 25) instead of taking its stock.
+    awaiting_materials: bool = False
 
 
 class OrderBulkStatus(BaseModel):
@@ -374,6 +377,8 @@ class OrderEdit(BaseModel):
     postage_cost: Money | None = None
     customer_name: str | None = None
     notes: str | None = None
+    # Save the edited order as waiting for materials (section 25): a committed PENDING / PAID order hands its stock back.
+    awaiting_materials: bool = False
 
 
 class OrderEditBlockerOut(BaseModel):

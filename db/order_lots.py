@@ -5,7 +5,7 @@ from its own movements. Read-only; `order_voids`, `returns` and `order_edits` bu
   negative movement opens a lot (its quantity and frozen `unit_cost_at_time`, NULL on orders committed before section
   20); a positive movement of the same reason (an edit's give-back) closes lots, newest first (LIFO). The lots left open
   are what a void or a cancel returns. For an order never edited the open lots are exactly its movements.
-- Sale point: the id of the order's first movement. A stocktake recorded after it on an item ("counted after the sale",
+- Sale point: the id of the order's first movement (of an order put back to waiting: the first one after that). A stocktake recorded after it on an item ("counted after the sale",
   `counted_after`) already took that item's stock as the sale left it, so stock must not move for it again: a void or a
   cancel is refused (STOCKTAKE_AFTER_SALE) and an edit changes only the order's books (an order movement plus an
   ADJUSTMENT pair with net stock 0, `order_edits`). For an order never edited this is the same as checking after its last
@@ -21,6 +21,9 @@ from db.stocktake import stocktake_after
 from db.timeutil import local_day
 
 LOT_REASONS = ("SALE", "PACKAGING", "PRODUCTION_CONSUMPTION")
+# The note of the give-backs of an order put back to waiting for materials (section 25): what it took before them no
+# longer counts for its sale point.
+WAITING_NOTE_PREFIX = "بازگشت به انتظار متریال"
 
 
 def _movements(conn: sqlite3.Connection, order_id: int) -> list[sqlite3.Row]:
@@ -113,11 +116,14 @@ def returned_items(conn: sqlite3.Connection, order_id: int) -> tuple[list[dict],
 
 
 def sale_point(conn: sqlite3.Connection, order_id: int) -> int | None:
-    """The id of the order's first movement (None: it moved nothing)."""
+    """The id of the order's first movement since it last handed everything back to wait (None: it moved nothing)."""
     placeholders = ", ".join("?" for _ in LOT_REASONS)
     row = conn.execute(
-        f"SELECT MIN(id) FROM stock_movements WHERE reference_order_id = ? AND reason IN ({placeholders})",
-        (order_id, *LOT_REASONS),
+        f"""
+        SELECT MIN(id) FROM stock_movements WHERE reference_order_id = ? AND reason IN ({placeholders})
+        AND id > COALESCE((SELECT MAX(id) FROM stock_movements WHERE reference_order_id = ? AND notes LIKE ?), 0)
+        """,
+        (order_id, *LOT_REASONS, order_id, f"{WAITING_NOTE_PREFIX}%"),
     ).fetchone()
     return row[0]
 

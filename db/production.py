@@ -9,6 +9,7 @@ from db.costing import blend_unit_cost, check_quantity, per_unit_cost, recipe_ba
 from db.errors import ErrorCode, InsufficientStockError, NotFoundError, ValidationError
 from db.products import get_product
 from db.timeutil import normalize_record_date, now_utc
+from db.waiting_stock import keeps_waiting_stock
 
 
 def _fetch_recipe_for_production(
@@ -35,6 +36,7 @@ def _fetch_recipe_for_production(
 
 
 @audited()
+@keeps_waiting_stock
 def run_production_batch(
     conn: sqlite3.Connection,
     product_id: int,

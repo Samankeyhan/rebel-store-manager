@@ -341,7 +341,8 @@ function SaleForm({
     if (!edit || !editBody || state.saving) return
     dispatch({ type: "submitStart" })
     try {
-      await editOrder(edit.order.id, editBody)
+      const { status, settlement_id } = edit.order
+      await editOrder(edit.order.id, editBody, (status === "PENDING" || status === "PAID") && settlement_id == null)
       router.push(`/orders/view/?id=${edit.order.id}`)
     } catch (error) {
       setReviewOpen(false)

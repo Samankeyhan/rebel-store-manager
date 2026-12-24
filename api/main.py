@@ -45,6 +45,7 @@ from api.routers import (
     suppliers,
 )
 from db.errors import AppError, BackupError, ConflictError, ErrorCode, InsufficientStockError, NotFoundError, ValidationError
+from db.waiting_stock import taking_waiting_stock
 
 
 # App errors (db/errors.py) share one body. Declared for 400/404/409/422 so the
@@ -155,6 +156,14 @@ async def catch_unexpected_errors(request: Request, call_next):
             status_code=500,
             content={"error": {"type": "InternalError", "code": "APP_ERROR", "message": "Internal error", "field": None, "details": {}}},
         )
+
+
+@app.middleware("http")
+async def take_waiting_stock(request: Request, call_next):
+    """`X-Take-Waiting-Stock: 1` is the answer «برداشت از موجودی» (accounting-rules section 25): this request may take
+    stock that orders waiting for materials need. Without it such a write is a 409 STOCK_WANTED_BY_WAITING."""
+    with taking_waiting_stock(request.headers.get("x-take-waiting-stock") == "1"):
+        return await call_next(request)
 
 
 @app.get("/health")

@@ -44,6 +44,8 @@ from db.connection import transaction
 from db.costing import check_money, check_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.awaiting import is_awaiting
+from db.order_voids import return_to_waiting
+from db.waiting_stock import keeps_waiting_stock
 from db.order_edit_awaiting import plan_lines_awaiting
 from db.order_edit_lines import plan_lines
 from db.order_edit_stock import StockPlan, apply_stock, packaging_cost, register_kit_change, register_kit_takes
@@ -57,6 +59,7 @@ from db.orders import (
     _resolve_packaging_kit_id,
     compute_order_profit,
     compute_order_revenue,
+    _require_reason_to_wait,
     refuse_awaiting_order,
     refuse_consignment_order,
     replaced_by_order_id,
@@ -457,12 +460,21 @@ def plan_order_edit(conn: sqlite3.Connection, order_id: int, changes: dict) -> d
 
 
 @audited()
-def edit_order(conn: sqlite3.Connection, order_id: int, **changes) -> None:
+@keeps_waiting_stock
+def edit_order(conn: sqlite3.Connection, order_id: int, awaiting_materials: bool = False, **changes) -> None:
     """Change the given fields of the order in place (module docstring); nothing else is written. A request whose
-    values all equal the stored ones writes nothing."""
+    values all equal the stored ones writes nothing.
+    `awaiting_materials`: save the edited order as waiting for materials (section 25): a committed PENDING / PAID order
+    first hands its stock back (`order_voids.return_to_waiting`), then takes the edit as a waiting order does; refused
+    with ORDER_NOT_SHORT when the edited order has no reason to wait."""
     with transaction(conn):
         order = _order_row(conn, order_id)
         _refuse_consignment_edit(order, changes)
+        if awaiting_materials:
+            changes.pop("postage_cost", None)  # the postage is the estimate of the fulfilment day
+            if not is_awaiting(order):
+                return_to_waiting(conn, order)
+                order = _order_row(conn, order_id)
         columns, _, checks, extra = _plan(conn, order, changes)
         for check in checks:
             check()
@@ -490,3 +502,5 @@ def edit_order(conn: sqlite3.Connection, order_id: int, **changes) -> None:
         if columns:
             assignments = ", ".join(f"{name} = ?" for name in columns)
             conn.execute(f"UPDATE orders SET {assignments} WHERE id = ?", [*columns.values(), order_id])
+        if awaiting_materials:
+            _require_reason_to_wait(conn, order_id)
