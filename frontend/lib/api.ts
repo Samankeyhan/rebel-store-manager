@@ -250,7 +250,8 @@ export function editOrder(orderId: number, body: OrderEditBody, canWait = false)
   const patch = (b: Record<string, unknown>) => ({ method: "PATCH", body: JSON.stringify(b) })
   // Waiting has no postage yet: it is the estimate of the day the order is fulfilled.
   const waiting = () => {
-    const { postage_cost: _postage, ...rest } = body as Record<string, unknown>
+    const rest: Record<string, unknown> = { ...body }
+    delete rest.postage_cost
     return apiFetch<OrderDetail>(`/orders/${orderId}`, patch({ ...rest, awaiting_materials: true }))
   }
   return apiFetch<OrderDetail>(`/orders/${orderId}`, patch(body), canWait ? waiting : undefined)
