@@ -53,7 +53,7 @@ export function MethodPicker({
           aria-label={label}
           className={cn(
             "flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border-strong bg-card px-3 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
-            mobile ? "h-10 w-full" : "h-9 w-[200px]",
+            mobile ? "h-10 w-full" : "h-9 w-[140px] 2xl:w-[200px]",
             inactive && "border-warn text-warn"
           )}
         >

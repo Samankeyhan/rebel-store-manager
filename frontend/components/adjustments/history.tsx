@@ -207,7 +207,7 @@ export function HistoryCard({
                     <td className="text-text-3 tabular-nums">{formatJalaliDateTime(r.movement_date, timeZone)}</td>
                     <td>
                       <span className="flex items-center gap-2">
-                        <b><ItemName truncate>{r.item_name ?? "—"}</ItemName></b>
+                        <b><ItemName truncate className="max-w-[200px] 2xl:max-w-[260px]">{r.item_name ?? "—"}</ItemName></b>
                         <span className="rounded-[4px] bg-surface-2 px-1.5 text-[11px] font-semibold text-text-3">
                           {r.item_type === "PRODUCT" ? A.tagProduct : A.tagMaterial}
                         </span>
@@ -229,7 +229,7 @@ export function HistoryCard({
                         <span className="text-xs text-text-3">{A.pnlNone}</span>
                       )}
                     </td>
-                    <td className="text-text-2"><ItemName truncate className="max-w-[320px]">{r.notes || "—"}</ItemName></td>
+                    <td className="text-text-2"><ItemName fill>{r.notes || "—"}</ItemName></td>
                   </tr>
                 )
               })}

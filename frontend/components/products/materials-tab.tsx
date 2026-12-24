@@ -183,7 +183,7 @@ export function MaterialsTab({
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-[13.5px]">
             <thead>
-              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
+              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-3 2xl:[&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
                 <th scope="col" className="w-full">
                   {P.colMatName}
                 </th>
@@ -207,12 +207,12 @@ export function MaterialsTab({
                   <tr
                     key={m.id}
                     className={cn(
-                      "hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap last:[&>td]:border-b-0",
+                      "hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-3 2xl:[&>td]:px-4 [&>td]:whitespace-nowrap last:[&>td]:border-b-0",
                       !active && "opacity-55"
                     )}
                   >
-                    <td className="font-bold"><ItemName truncate>{m.name}</ItemName></td>
-                    <td>{m.category_id != null ? <Chip><ItemName truncate className="max-w-[220px]">{categoryPath(m)}</ItemName></Chip> : <span className="text-text-3">—</span>}</td>
+                    <td className="font-bold"><ItemName fill>{m.name}</ItemName></td>
+                    <td>{m.category_id != null ? <Chip><ItemName truncate className="max-w-[150px] 2xl:max-w-[220px]">{categoryPath(m)}</ItemName></Chip> : <span className="text-text-3">—</span>}</td>
                     <td>
                       <TypeBadge type={m.type} />
                     </td>

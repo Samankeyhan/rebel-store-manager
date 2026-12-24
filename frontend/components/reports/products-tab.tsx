@@ -228,7 +228,7 @@ export function ProductsTab({
                   key={r.product_id}
                   className="hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap"
                 >
-                  <td className="font-semibold"><ItemName truncate>{r.product_name}</ItemName></td>
+                  <td className="font-semibold"><ItemName fill>{r.product_name}</ItemName></td>
                   <td className="text-end tabular-nums">{formatNumber(r.units_sold)}</td>
                   <td className="text-end">
                     <Money value={r.total_revenue} />

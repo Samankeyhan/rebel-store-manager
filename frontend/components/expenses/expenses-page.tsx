@@ -443,9 +443,9 @@ export function ExpensesPage() {
                   >
                     <td className="whitespace-nowrap text-text-3 tabular-nums">{shortDate(r.expense_date, data.timeZone)}</td>
                     <td>
-                      <span className={chipClass}><ItemName truncate className="max-w-[200px]">{r.category_name}</ItemName></span>
+                      <span className={chipClass}><ItemName truncate className="max-w-[140px] 2xl:max-w-[220px]">{r.category_name}</ItemName></span>
                     </td>
-                    <td className={cn(!r.description && "text-text-3")}><ItemName truncate className="max-w-[320px]">{r.description || E.noDescription}</ItemName></td>
+                    <td className={cn(!r.description && "text-text-3")}><ItemName fill>{r.description || E.noDescription}</ItemName></td>
                     <td className="text-end font-bold">
                       <Money value={r.amount} />
                     </td>

@@ -368,7 +368,7 @@ export function PurchasesPage() {
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-[13.5px]">
             <thead>
-              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
+              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-3 2xl:[&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
                 <th scope="col">{U.colDate}</th>
                 <th scope="col" className="w-full">
                   {U.colItem}
@@ -397,13 +397,13 @@ export function PurchasesPage() {
                     }
                   }}
                   className={cn(
-                    "cursor-pointer outline-none hover:[&>td]:bg-surface-2 focus-visible:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap",
+                    "cursor-pointer outline-none hover:[&>td]:bg-surface-2 focus-visible:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-3 2xl:[&>td]:px-4 [&>td]:whitespace-nowrap",
                     r.status === "CANCELLED" && "text-text-3 [&>td]:bg-surface-2/60"
                   )}
                 >
                   <td className="text-text-3 tabular-nums">{shortDate(r.date, data.timeZone)}</td>
                   <td>
-                    <ItemName truncate className={cn("font-bold", r.status === "CANCELLED" && "line-through")}>{itemsSummary(r.itemNames, U.moreItems)}</ItemName>
+                    <ItemName fill className={cn("font-bold", r.status === "CANCELLED" && "line-through")}>{itemsSummary(r.itemNames, U.moreItems)}</ItemName>
                     <span className="ms-2 text-xs text-text-3 tabular-nums">
                       {r.invoiceNumber && <span dir="ltr">{r.invoiceNumber}</span>}
                       {r.lines.length > 1 && <> · {U.lineCount(r.lines.length)}</>}
@@ -416,7 +416,7 @@ export function PurchasesPage() {
                       ))}
                     </span>
                   </td>
-                  <td><ItemName truncate>{r.supplierName ?? U.noSupplier}</ItemName></td>
+                  <td><ItemName truncate className="max-w-[170px] 2xl:max-w-[260px]">{r.supplierName ?? U.noSupplier}</ItemName></td>
                   <td className="text-end font-bold">
                     <Money value={r.total} />
                   </td>
@@ -429,7 +429,7 @@ export function PurchasesPage() {
               ))}
             </tbody>
             <tfoot>
-              <tr className="font-bold [&>td]:h-[52px] [&>td]:bg-surface-2 [&>td]:px-4">
+              <tr className="font-bold [&>td]:h-[52px] [&>td]:bg-surface-2 [&>td]:px-3 2xl:[&>td]:px-4">
                 <td colSpan={4}>{month ? U.footerMonth(month, counted.length) : U.footerRange(counted.length)}</td>
                 <td className="text-end">
                   <Money value={total} />

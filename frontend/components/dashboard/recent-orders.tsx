@@ -118,10 +118,8 @@ export function RecentOrders({
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
-            <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
+            <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-2.5 2xl:[&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
               <th scope="col">{L.colInvoice}</th>
-              <th scope="col">{D.colDate}</th>
-              <th scope="col">{L.colChannel}</th>
               <th scope="col" className="w-full">
                 {L.colCustomer}
               </th>
@@ -135,7 +133,7 @@ export function RecentOrders({
               <tr
                 key={o.id}
                 onClick={() => router.push(orderHref(o.id))}
-                className="cursor-pointer hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap last:[&>td]:border-b-0"
+                className="cursor-pointer hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-2.5 2xl:[&>td]:px-4 [&>td]:whitespace-nowrap last:[&>td]:border-b-0"
               >
                 <td>
                   <Link
@@ -146,12 +144,12 @@ export function RecentOrders({
                   >
                     {o.invoice_number}
                   </Link>
+                  <span className="block text-xs text-text-3 tabular-nums">{formatJalaliDateTime(o.order_date, timeZone)}</span>
                 </td>
-                <td className="text-text-2 tabular-nums">{formatJalaliDateTime(o.order_date, timeZone)}</td>
                 <td>
+                  <ItemName fill className="w-24">{o.customer_name || "—"}</ItemName>
                   <ChannelBadge channel={o.channel} />
                 </td>
-                <td><ItemName truncate>{o.customer_name || "—"}</ItemName></td>
                 <td>
                   <OrderStatusBadge order={o} />
                 </td>

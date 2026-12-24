@@ -169,7 +169,7 @@ export function ChannelsCard({ draft, kits, methods, estimate, shippingError, on
         <div className="overflow-x-auto rounded-[10px] border border-border">
           <table className="w-full border-separate border-spacing-0 text-[13.5px]">
             <thead>
-              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
+              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-2.5 2xl:[&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
                 <th scope="col">{S.colChannel}</th>
                 <th scope="col">{S.colShipping}</th>
                 <th scope="col">{S.colPostage}</th>
@@ -185,7 +185,7 @@ export function ChannelsCard({ draft, kits, methods, estimate, shippingError, on
                   <tr
                     key={c}
                     className={cn(
-                      "[&>td]:h-14 [&>td]:px-4 [&>td]:whitespace-nowrap",
+                      "[&>td]:h-14 [&>td]:px-2.5 2xl:[&>td]:px-4 [&>td]:whitespace-nowrap",
                       i < CHANNEL_IDS.length - 1 && "[&>td]:border-b [&>td]:border-border"
                     )}
                   >

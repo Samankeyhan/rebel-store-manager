@@ -147,7 +147,7 @@ export function ProductsTab({
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-[13.5px]">
             <thead>
-              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
+              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-3 2xl:[&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
                 <th scope="col" className="w-full">
                   {P.colName}
                 </th>
@@ -170,19 +170,19 @@ export function ProductsTab({
                   <tr
                     key={p.id}
                     className={cn(
-                      "[&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap last:[&>td]:border-b-0",
+                      "[&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-3 2xl:[&>td]:px-4 [&>td]:whitespace-nowrap last:[&>td]:border-b-0",
                       missing ? "[&>td]:bg-loss-soft" : "hover:[&>td]:bg-surface-2",
                       !active && "opacity-55"
                     )}
                   >
                     <td>
                       <div className="flex flex-col gap-0.5 leading-tight">
-                        <ItemName truncate className="font-bold">{p.name}</ItemName>
+                        <ItemName fill className="font-bold">{p.name}</ItemName>
                         {p.made_to_order === 1 && <span className="text-xs text-text-3">{P.madeToOrder}</span>}
                       </div>
                     </td>
                     <td>
-                      <Chip><ItemName truncate className="max-w-[220px]">{categoryPath(p)}</ItemName></Chip>
+                      <Chip><ItemName truncate className="max-w-[130px] 2xl:max-w-[220px]">{categoryPath(p)}</ItemName></Chip>
                     </td>
                     <td>
                       <StockPill {...stockPill(p)} />
