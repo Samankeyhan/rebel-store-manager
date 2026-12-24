@@ -111,6 +111,8 @@ class ErrorCode(StrEnum):
                                      payment, or a correction's allocations that cannot move)
     PURCHASE_STOCK_USED              purchase_id, line_index, item_type, item_id, item_name, current_stock,
                                      quantity_bought: less stock is left than the line brought in
+    STOCKTAKE_AFTER_WASTE            movement_id, item_type, item_id, item_name, stocktake_date (local day): a count
+                                     recorded after the waste entry already took the item's stock as it was
     STOCKTAKE_AFTER_PURCHASE         purchase_id, line_index, item_type, item_id, item_name, stocktake_date (local day):
                                      a count recorded after the purchase already took the item's stock as it was
     PURCHASE_COST_CHANGED_SINCE      purchase_id, line_index, item_type, item_id, item_name, later: [{reason,
@@ -275,6 +277,7 @@ class ErrorCode(StrEnum):
     PURCHASE_HAS_PAYMENTS = "PURCHASE_HAS_PAYMENTS"
     PURCHASE_STOCK_USED = "PURCHASE_STOCK_USED"
     STOCKTAKE_AFTER_PURCHASE = "STOCKTAKE_AFTER_PURCHASE"
+    STOCKTAKE_AFTER_WASTE = "STOCKTAKE_AFTER_WASTE"
     PURCHASE_COST_CHANGED_SINCE = "PURCHASE_COST_CHANGED_SINCE"
     PURCHASE_COST_HISTORY_UNKNOWN = "PURCHASE_COST_HISTORY_UNKNOWN"
     PURCHASE_CORRECTION_BELOW_PAID = "PURCHASE_CORRECTION_BELOW_PAID"

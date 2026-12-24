@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils"
 import { A } from "./copy"
 import { rowKind, rowValue } from "./figures"
 import { KindBadge } from "./kind-badge"
+import { WasteMenu, type WasteAction } from "./waste-actions"
 
 export type KindFilter = "all" | "waste" | "correction"
 
@@ -61,6 +62,7 @@ export function HistoryCard({
   onClear,
   onRetry,
   onEmptyCta,
+  onWaste,
 }: {
   list: ListState
   rows: Adjustment[]
@@ -77,6 +79,7 @@ export function HistoryCard({
   onClear: () => void
   onRetry: () => void
   onEmptyCta: () => void
+  onWaste: (a: WasteAction) => void
 }) {
   if (list.status === "error")
     return <ErrorBlock title={A.errorTitle} body={A.errorBody} retry={A.retry} onRetry={onRetry} mobile={false} />
@@ -179,7 +182,7 @@ export function HistoryCard({
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-[13.5px]">
             <thead>
-              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
+              <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-3 2xl:[&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
                 <th scope="col">{A.colDate}</th>
                 <th scope="col">{A.colItem}</th>
                 <th scope="col">{A.colKind}</th>
@@ -193,6 +196,9 @@ export function HistoryCard({
                 <th scope="col" className="w-full">
                   {A.colReason}
                 </th>
+                <th scope="col" className="px-1!">
+                  <span className="sr-only">{A.colActions}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -202,7 +208,7 @@ export function HistoryCard({
                 return (
                   <tr
                     key={r.id}
-                    className="[&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap"
+                    className="[&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-3 2xl:[&>td]:px-4 [&>td]:whitespace-nowrap"
                   >
                     <td className="text-text-3 tabular-nums">{formatJalaliDateTime(r.movement_date, timeZone)}</td>
                     <td>
@@ -230,6 +236,7 @@ export function HistoryCard({
                       )}
                     </td>
                     <td className="text-text-2"><ItemName fill>{r.notes || "—"}</ItemName></td>
+                    <td className="px-1!">{k === "waste" && <WasteMenu row={r} onPick={onWaste} />}</td>
                   </tr>
                 )
               })}
@@ -250,11 +257,13 @@ export function RecentList({
   unitOf,
   timeZone,
   onRetry,
+  onWaste,
 }: {
   list: ListState
   unitOf: (row: Adjustment) => string
   timeZone: string
   onRetry: () => void
+  onWaste: (a: WasteAction) => void
 }) {
   if (list.status === "error")
     return <ErrorBlock title={A.errorTitleMobile} body={A.errorBody} retry={A.retry} onRetry={onRetry} mobile />
@@ -278,8 +287,11 @@ export function RecentList({
               </span>
               {r.notes && <ItemName className="text-xs text-text-3">{r.notes}</ItemName>}
             </span>
-            <span className={cn("shrink-0 font-bold tabular-nums", value != null && value < 0 && "text-loss")}>
-              {value == null ? "—" : A.signedValue(value)}
+            <span className="flex shrink-0 items-center gap-1">
+              <span className={cn("font-bold tabular-nums", value != null && value < 0 && "text-loss")}>
+                {value == null ? "—" : A.signedValue(value)}
+              </span>
+              {k === "waste" && <WasteMenu row={r} mobile onPick={onWaste} />}
             </span>
           </div>
         )

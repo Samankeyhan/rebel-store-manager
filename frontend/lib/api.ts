@@ -655,6 +655,7 @@ export function getAllocationPreview(supplierId: number | null, amount: number):
 export type Adjustment = Schemas["AdjustmentOut"]
 export type AdjustmentCreate = Schemas["AdjustmentCreate"]
 export type ServiceWasteCreate = Schemas["ServiceWasteCreate"]
+export type WasteUpdate = Schemas["WasteUpdate"]
 export type AdjustmentReason = "WASTE" | "ADJUSTMENT"
 export type AdjustmentItemType = "PRODUCT" | "MATERIAL"
 
@@ -695,6 +696,16 @@ export function createAdjustment(body: AdjustmentCreate): Promise<Adjustment> {
  */
 export function createServiceWaste(body: ServiceWasteCreate): Promise<Adjustment> {
   return apiFetch<Adjustment>("/adjustments/service-waste", { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Change a waste entry; a note alone is accepted even on a closed day or after a stocktake. */
+export function updateWaste(movementId: number, body: WasteUpdate): Promise<Adjustment> {
+  return apiFetch<Adjustment>(`/adjustments/${movementId}`, { method: "PATCH", body: JSON.stringify(body) })
+}
+
+/** Undo a waste entry: it is removed and its stock returns. */
+export function undoWaste(movementId: number): Promise<void> {
+  return apiFetch<void>(`/adjustments/${movementId}`, { method: "DELETE" })
 }
 
 export type StocktakeRequest = Schemas["StocktakeRequest"]

@@ -1,5 +1,6 @@
 """Manual stock corrections and waste write-offs (WASTE / ADJUSTMENT) for materials or products.
-`record_service_waste`: the waste of a SERVICE material (no stock): a WASTE movement with no stock change, valued at the price per unit it stores (accounting rules section 8)."""
+`record_service_waste`: the waste of a SERVICE material (no stock): a WASTE movement with no stock change, valued at the price per unit it stores (accounting rules section 8).
+`update_waste` / `undo_waste`: a waste entry can be changed or taken back while its days are open and no stocktake has counted the item since; a note can always be changed."""
 
 import sqlite3
 from datetime import date
@@ -8,10 +9,11 @@ from db.audit import audited
 from db.connection import transaction
 from db.costing import blend_unit_cost, check_money, check_quantity, exact_quantity, round_half_even
 from db.constants import MAX_QUANTITY
-from db.errors import ErrorCode, InsufficientStockError, NotFoundError, ValidationError
+from db.errors import ConflictError, ErrorCode, InsufficientStockError, NotFoundError, ValidationError
 from db.materials import get_material
+from db.period_lock import refuse_closed_day
 from db.products import get_product
-from db.timeutil import normalize_record_date, refuse_future_day, to_utc_range
+from db.timeutil import local_day, move_to_local_day, normalize_record_date, refuse_future_day, to_utc_range
 
 VALID_ITEM_TYPES = ("MATERIAL", "PRODUCT")
 VALID_REASONS = ("WASTE", "ADJUSTMENT")
@@ -134,7 +136,10 @@ def record_stock_adjustment(
         new_unit_cost = item["unit_cost"]
 
     if movement_date is not None:
+        given_day = movement_date.strip()[:10]
         movement_date = normalize_record_date(movement_date, conn)
+        if reason == "WASTE":
+            refuse_future_day(conn, date.fromisoformat(given_day), "movement_date")
 
     table = "materials" if item_type == "MATERIAL" else "products"
 
@@ -252,6 +257,178 @@ def record_service_waste(
             (material_id, -quantity, price, stored_date, notes),
         )
     return cursor.lastrowid
+
+
+_WASTE_FIELDS = ("quantity", "movement_date", "notes", "unit_cost")
+
+
+def _waste_row(conn: sqlite3.Connection, movement_id: int) -> dict:
+    row = get_stock_movement(conn, movement_id)
+    if row is None:
+        raise NotFoundError(f"Stock movement with id {movement_id} does not exist")
+    if row["reason"] != "WASTE":
+        raise ValidationError("only a waste entry can be changed or undone", field="movement_id")
+    return row
+
+
+def _is_service(conn: sqlite3.Connection, row: dict) -> bool:
+    return row["item_type"] == "MATERIAL" and get_material(conn, row["item_id"])["type"] == "SERVICE"
+
+
+def _refuse_counted_since(conn: sqlite3.Connection, row: dict) -> None:
+    """A stocktake after the entry counted what was really there: moving its quantity now would count it twice."""
+    from db.stocktake import stocktake_after  # db.stocktake writes through this module
+
+    counted = stocktake_after(conn, row["id"], {(row["item_type"], row["item_id"])})
+    if counted is None:
+        return
+    raise ConflictError(
+        "A stocktake recorded after this waste entry counted the item; changing the entry would count it twice",
+        code=ErrorCode.STOCKTAKE_AFTER_WASTE,
+        details={
+            "movement_id": row["id"],
+            "item_type": row["item_type"],
+            "item_id": row["item_id"],
+            "item_name": row["item_name"],
+            "stocktake_date": local_day(counted["movement_date"], conn).isoformat(),
+        },
+    )
+
+
+def _lowest_balance_since(conn: sqlite3.Connection, row: dict, current_stock) -> float:
+    """The least stock the item had at or after this movement (in id order, as the stock history is replayed). Wasting
+    that much more here keeps every later balance at 0 or above."""
+    from db.stocktake import difference
+
+    later = conn.execute(
+        "SELECT quantity_change FROM stock_movements WHERE item_type = ? AND item_id = ? AND id > ? ORDER BY id DESC",
+        (row["item_type"], row["item_id"], row["id"]),
+    ).fetchall()
+    balance = lowest = current_stock
+    for movement in later:
+        balance = float(difference(balance, movement["quantity_change"]))
+        lowest = min(lowest, balance)
+    return lowest
+
+
+def _move_stock(conn: sqlite3.Connection, row: dict, returned) -> None:
+    """`returned` > 0 comes back into stock at the cost the entry saved (weighted average, as a voided order's stock);
+    `returned` < 0 goes out, which leaves the cost as it is."""
+    from db.order_lots import cost_after_return  # db.order_lots imports db.stocktake, which imports this module
+    from db.stocktake import difference
+
+    is_material = row["item_type"] == "MATERIAL"
+    table = "materials" if is_material else "products"
+    item = (get_material if is_material else get_product)(conn, row["item_id"])
+    cost = item["unit_cost"]
+    if returned > 0:
+        frozen = row["unit_cost_at_time"]
+        if is_material and frozen == 0:
+            frozen = None  # "not entered" when it was wasted: it comes back at today's cost
+        cost = cost_after_return(item["current_stock"], cost, [(exact_quantity(returned), frozen)], is_material)
+    else:
+        available = _lowest_balance_since(conn, row, item["current_stock"])
+        if difference(available, -returned) < 0:
+            raise InsufficientStockError(
+                "Insufficient stock for this waste entry",
+                item_name=item["name"],
+                needed=float(-returned),
+                available=float(available),
+            )
+    stock = difference(item["current_stock"], -returned)
+    stock = float(stock) if is_material else int(stock)
+    conn.execute(f"UPDATE {table} SET current_stock = ?, unit_cost = ? WHERE id = ?", (stock, cost, row["item_id"]))
+
+
+@audited()
+def undo_waste(conn: sqlite3.Connection, movement_id: int) -> None:
+    """Removes a waste entry (the audit log keeps it) and returns its stock at the cost saved on it: exactly as before
+    while the item's cost has not moved, by weighted average if it has. A service has no stock: only the entry goes.
+    Refused: PERIOD_CLOSED on its day, STOCKTAKE_AFTER_WASTE."""
+    with transaction(conn):
+        row = _waste_row(conn, movement_id)
+        refuse_closed_day(conn, local_day(row["movement_date"], conn))
+        _refuse_counted_since(conn, row)
+        if not _is_service(conn, row):
+            _move_stock(conn, row, -row["quantity_change"])
+        conn.execute("DELETE FROM stock_movements WHERE id = ?", (movement_id,))
+
+
+@audited()
+def update_waste(conn: sqlite3.Connection, movement_id: int, **fields) -> None:
+    """Changes a waste entry: `quantity` (the units wasted, positive), `movement_date` (a local day, not in the future),
+    `notes`, and for a service `unit_cost` (the price per unit). A changed quantity moves the stock by the difference,
+    at the entry's own saved cost. Anything but the note is refused on a closed day, old or new (PERIOD_CLOSED), and
+    after a stocktake counted the item (STOCKTAKE_AFTER_WASTE). For another item: undo and enter it again."""
+    for name, value in fields.items():
+        if name not in _WASTE_FIELDS:
+            raise ValidationError(f"Unknown field '{name}'", field=name)
+        if value is None and name != "notes":
+            raise ValidationError(f"{name} cannot be empty", field=name)
+
+    from db.stocktake import difference
+
+    with transaction(conn):
+        row = _waste_row(conn, movement_id)
+        service = _is_service(conn, row)
+        changes: dict = {}
+        returned = 0
+        if "quantity" in fields:
+            quantity = fields["quantity"]
+            if isinstance(quantity, bool) or not isinstance(quantity, (int, float)):
+                raise ValidationError(f"quantity must be a number, got {quantity!r}", field="quantity")
+            check_quantity(quantity, "quantity")
+            if row["item_type"] == "PRODUCT":
+                if quantity != int(quantity):
+                    raise ValidationError(
+                        f"quantity must be a whole number for products, got {quantity}",
+                        field="quantity",
+                        code=ErrorCode.QUANTITY_NOT_WHOLE,
+                    )
+                quantity = int(quantity)
+            if exact_quantity(quantity) != -exact_quantity(row["quantity_change"]):
+                changes["quantity_change"] = -quantity
+                returned = float(difference(-row["quantity_change"], quantity))
+        if "unit_cost" in fields:
+            price = fields["unit_cost"]
+            if not service:
+                raise ValidationError("only a service has a price per unit to change", field="unit_cost")
+            if isinstance(price, bool) or not isinstance(price, int):
+                raise ValidationError(f"unit_cost must be a whole number of Rial, got {price!r}", field="unit_cost")
+            check_money(price, "unit_cost")
+            if price < 1:
+                raise ValidationError(f"unit_cost must be at least 1 Rial, got {price}", field="unit_cost")
+            if price != row["unit_cost_at_time"]:
+                changes["unit_cost_at_time"] = price
+        old_day = local_day(row["movement_date"], conn)
+        new_day = old_day
+        if "movement_date" in fields:
+            day = fields["movement_date"]
+            normalize_record_date(day, conn)  # a real "YYYY-MM-DD"
+            new_day = date.fromisoformat(day.strip()[:10])
+            if new_day != old_day:  # the same day keeps the stored time of day
+                refuse_future_day(conn, new_day, "movement_date")
+                changes["movement_date"] = move_to_local_day(row["movement_date"], new_day, conn)
+        if changes:
+            refuse_closed_day(conn, old_day)
+            refuse_closed_day(conn, new_day)
+            _refuse_counted_since(conn, row)
+        if "notes" in fields:
+            notes = (fields["notes"] or "").strip() or None
+            if notes != row["notes"]:
+                changes["notes"] = notes
+        if not changes:
+            return
+
+        if service:
+            quantity = -changes.get("quantity_change", row["quantity_change"])
+            price = changes.get("unit_cost_at_time", row["unit_cost_at_time"])
+            if price is not None:
+                round_half_even(exact_quantity(quantity) * price)  # the amount stays inside MAX_MONEY
+        elif returned:
+            _move_stock(conn, row, returned)
+        assignments = ", ".join(f"{column} = ?" for column in changes)
+        conn.execute(f"UPDATE stock_movements SET {assignments} WHERE id = ?", (*changes.values(), movement_id))
 
 
 def get_stock_movement(conn: sqlite3.Connection, movement_id: int) -> dict | None:

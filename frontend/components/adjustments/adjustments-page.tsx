@@ -16,6 +16,7 @@ import type { ItemKind } from "./figures"
 import { HistoryCard, RecentList, type ItemFilter, type KindFilter } from "./history"
 import { useAdjustmentsData } from "./use-adjustments-data"
 import { useCurrency } from "@/lib/use-currency"
+import { WasteDialog, type WasteAction } from "./waste-actions"
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const KINDS = ["all", "waste", "correction"] as const
@@ -73,6 +74,7 @@ export function AdjustmentsPage() {
   const formRef = React.useRef<AdjustmentFormHandle>(null)
   const [toast, setToast] = React.useState<string | null>(null)
   const closeToast = React.useCallback(() => setToast(null), [])
+  const [waste, setWaste] = React.useState<WasteAction | null>(null)
 
   const products = React.useMemo(() => (catalog.status === "ready" ? catalog.products : []), [catalog])
   const materials = React.useMemo(() => (catalog.status === "ready" ? catalog.materials : []), [catalog])
@@ -125,6 +127,25 @@ export function AdjustmentsPage() {
     )
   if (catalog.status === "loading") return <LoadingBlock mobile={mobile} label={A.loadingAria} />
 
+  const wasteDone = (message: string) => {
+    setWaste(null)
+    setToast(message)
+    data.refreshList()
+    data.refreshCatalog().catch(() => {})
+  }
+  const wasteDialog = waste && (
+    <WasteDialog
+      key={`${waste.mode}-${waste.row.id}`}
+      action={waste}
+      unit={unitOf(waste.row)}
+      service={waste.row.item_type === "MATERIAL" && materials.find((m) => m.id === waste.row.item_id)?.type === "SERVICE"}
+      timeZone={data.timeZone}
+      mobile={mobile}
+      onClose={() => setWaste(null)}
+      onDone={wasteDone}
+    />
+  )
+
   const form = (
     <AdjustmentForm
       ref={formRef}
@@ -142,7 +163,7 @@ export function AdjustmentsPage() {
     return (
       <div className="flex flex-col gap-3 pb-24">
         {form}
-        <RecentList list={list} unitOf={unitOf} timeZone={data.timeZone} onRetry={data.reload} />
+        <RecentList list={list} unitOf={unitOf} timeZone={data.timeZone} onRetry={data.reload} onWaste={setWaste} />
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
           <Btn
             variant="primary"
@@ -156,6 +177,7 @@ export function AdjustmentsPage() {
             {A.submit}
           </Btn>
         </div>
+        {wasteDialog}
         {toastNode}
       </div>
     )
@@ -182,7 +204,9 @@ export function AdjustmentsPage() {
         onClear={clearFilters}
         onRetry={data.reload}
         onEmptyCta={() => formRef.current?.focus()}
+        onWaste={setWaste}
       />
+      {wasteDialog}
       {toastNode}
     </div>
   )

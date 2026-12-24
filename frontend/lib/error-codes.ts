@@ -60,6 +60,7 @@ export const ERROR_CODES: Record<ErrorCode, true> = {
   PRODUCT_NO_UNIT_COST: true,
   COST_ALREADY_SET: true,
   COST_CHANGED: true,
+  STOCKTAKE_AFTER_WASTE: true,
   MATERIAL_NO_UNIT_COST: true,
   SUPPLIER_NOT_FOUND: true,
   NAME_DUPLICATE: true,

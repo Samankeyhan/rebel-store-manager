@@ -137,6 +137,24 @@ export const A = {
   recentMeta: (date: string, kind: string, qty: string) => `${date} · ${kind} ${qty}`,
   recentNoPnl: "بدون اثر در سود و زیان",
 
+  // Editing and undoing a waste entry
+  colActions: "عملیات", // NEW
+  rowActions: (name: string) => `عملیات «${name}»`, // NEW
+  edit: "ویرایش", // NEW
+  undo: "برگرداندن", // NEW
+  editTitle: "ویرایش ضایعات", // NEW
+  editHelp: "برای کالای دیگر، این ردیف را برگردانید و دوباره ثبت کنید. در دورهٔ بسته‌شده یا پس از شمارش موجودی، فقط دلیل قابل ویرایش است.", // NEW
+  editQty: (unit: string) => `مقدار ضایعات (${unit})`, // NEW
+  editSave: "ذخیره", // NEW
+  cancel: "انصراف", // NEW
+  undoTitle: "برگرداندن ضایعات", // NEW
+  undoStock: (qty: string) => `این ردیف حذف می‌شود و ${qty} به موجودی برمی‌گردد.`, // NEW
+  undoService: "این ردیف حذف می‌شود. خدمت موجودی ندارد.", // NEW
+  undoCost: "اگر بهای کالا از زمان ثبت تغییر کرده باشد، بها میانگین‌گیری می‌شود.", // NEW
+  undoOk: "برگردانده شود", // NEW
+  toastEdited: (name: string) => `ضایعات «${name}» ویرایش شد`, // NEW
+  toastUndone: (name: string) => `ضایعات «${name}» برگردانده شد`, // NEW
+
   // States
   emptyTitle: "هنوز تعدیلی ثبت نشده",
   emptyBody:

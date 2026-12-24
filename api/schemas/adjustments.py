@@ -20,6 +20,18 @@ class AdjustmentOut(BaseModel):
     item_name: str | None
 
 
+class WasteUpdate(BaseModel):
+    """Omitted = unchanged; only the note can be cleared (null). `quantity` = the units wasted (positive); `unit_cost`
+    = the price per unit of a SERVICE, integer Rial."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    quantity: PositiveQuantity | None = None
+    movement_date: DateStr | None = None
+    notes: str | None = None
+    unit_cost: Money | None = None
+
+
 class AdjustmentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

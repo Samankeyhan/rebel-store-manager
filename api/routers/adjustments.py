@@ -1,15 +1,17 @@
 import sqlite3
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from api.deps import get_db
-from api.schemas.adjustments import AdjustmentCreate, AdjustmentOut, ServiceWasteCreate
+from api.schemas.adjustments import AdjustmentCreate, AdjustmentOut, ServiceWasteCreate, WasteUpdate
 from api.schemas.common import DateStr
 from db.adjustments import (
     get_stock_movement,
     list_stock_adjustments,
     record_service_waste,
     record_stock_adjustment,
+    undo_waste,
+    update_waste,
 )
 
 router = APIRouter(tags=["adjustments"])
@@ -63,3 +65,18 @@ def create_service_waste(
         movement_date=body.movement_date,
     )
     return AdjustmentOut.model_validate(get_stock_movement(conn, movement_id))
+
+
+@router.patch("/adjustments/{movement_id}", response_model=AdjustmentOut)
+def patch_waste(movement_id: int, body: WasteUpdate, conn: sqlite3.Connection = Depends(get_db)) -> AdjustmentOut:
+    """Change a WASTE entry. 409 PERIOD_CLOSED / STOCKTAKE_AFTER_WASTE, 422 DATE_IN_FUTURE, insufficient stock;
+    a note alone is always accepted."""
+    update_waste(conn, movement_id, **body.model_dump(exclude_unset=True))
+    return AdjustmentOut.model_validate(get_stock_movement(conn, movement_id))
+
+
+@router.delete("/adjustments/{movement_id}", status_code=204)
+def remove_waste(movement_id: int, conn: sqlite3.Connection = Depends(get_db)) -> Response:
+    """Undo a WASTE entry and return its stock (the audit log keeps the row)."""
+    undo_waste(conn, movement_id)
+    return Response(status_code=204)
