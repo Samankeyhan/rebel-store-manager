@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ArrowRight, HandCoins, UserMinus, Users } from "lucide-react"
@@ -117,8 +118,8 @@ export function PartnerView() {
       <section className={cn(cardClass, "flex flex-col gap-3 px-4 py-3.5")}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 dir="auto" className="truncate text-lg font-bold text-heading">
-              {partner.name}
+            <h2 dir="auto" className="text-lg font-bold text-heading">
+              <ItemName>{partner.name}</ItemName>
             </h2>
             <span className="text-xs text-text-3">
               {partner.is_active !== 1 ? S.inactive : partner.share_bp > 0 ? S.shareNow(partner.share_bp) : S.noShareNow}

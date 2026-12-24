@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { HandCoins, ReceiptText } from "lucide-react"
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog"
@@ -119,7 +120,7 @@ export function PayablesTab({
             {payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13.5px]">
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-semibold">{p.supplier_name ?? P.noSupplier}</span>
+                  <ItemName className="font-semibold">{p.supplier_name ?? P.noSupplier}</ItemName>
                   <span className="truncate text-xs text-text-3">
                     {dayOf(p.payment_date, timeZone)} · {METHOD_LABELS[p.method]}
                     {p.reference && (
@@ -131,7 +132,7 @@ export function PayablesTab({
                     {" · "}
                     {P.forPurchases(p.allocations.length)}
                   </span>
-                  {p.note && <span className="truncate text-xs text-text-3">{p.note}</span>}
+                  {p.note && <ItemName className="text-xs text-text-3">{p.note}</ItemName>}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   <Money value={p.amount} className="font-bold" />
@@ -215,7 +216,7 @@ function SupplierCard({
     <article className={cn(cardClass, "flex flex-col gap-3 p-4")}>
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h4 className="truncate text-[15px] font-bold text-heading">{supplier.supplier_name ?? P.noSupplier}</h4>
+          <h4 className="text-[15px] font-bold text-heading"><ItemName>{supplier.supplier_name ?? P.noSupplier}</ItemName></h4>
           <span className="text-xs text-text-3">{P.oldestUnpaid(dayOf(supplier.oldest_unpaid_date, timeZone))}</span>
         </div>
         <span className="flex shrink-0 flex-col items-end">
@@ -227,7 +228,7 @@ function SupplierCard({
         {supplier.open_purchases.map((p) => (
           <li key={p.purchase_id} className="flex items-center justify-between gap-2 px-3 py-2">
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold">{itemsSummary(p.item_names, P.moreItems)}</span>
+              <ItemName className="font-semibold">{itemsSummary(p.item_names, P.moreItems)}</ItemName>
               <span className="truncate text-xs text-text-3">
                 <span dir="ltr">{p.invoice_number}</span> · {dayOf(p.purchase_date, timeZone)}
               </span>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Ban, CreditCard, History, Loader2, Pencil, Plus, Star } from "lucide-react"
 import { ConfirmShell, Effect } from "@/components/orders/detail/confirm-shell"
 import { Switch } from "@/components/products/drawer-shell"
@@ -146,7 +147,7 @@ export function PaymentMethodsCard({
       {shown.map((m) => (
         <li key={m.id} className="flex flex-col gap-1.5 border-t border-border px-3.5 py-3 first:border-t-0">
           <div className="flex items-center justify-between gap-2">
-            <b className="min-w-0 truncate text-[13.5px]">{m.name}</b>
+            <b className="min-w-0 text-[13.5px]"><ItemName>{m.name}</ItemName></b>
             <ActiveBadge active={m.is_active === 1} />
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-2">
@@ -184,7 +185,7 @@ export function PaymentMethodsCard({
             >
               <td>
                 <span className="flex items-center gap-2">
-                  <b className="max-w-[200px] truncate">{m.name}</b>
+                  <b className="min-w-0"><ItemName truncate className="max-w-[200px]">{m.name}</ItemName></b>
                   {m.is_active === 0 && <ActiveBadge active={false} />}
                   {defaultOf(m.id).length > 0 && (
                     <Star className="size-3.5 text-text-3" aria-label={S.colMethod} />

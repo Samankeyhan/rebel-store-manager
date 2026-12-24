@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Check, X } from "lucide-react"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { JalaliDatePicker } from "@/components/jalali-date-picker"
@@ -70,7 +71,7 @@ export function MobileFilterChips({
       </button>
       {filters.method && (
         <button type="button" onClick={onOpen} className={cn(chipBase, "max-w-[180px]")}>
-          <span className="truncate">{methodName(filters.method, methods)}</span>
+          <ItemName truncate>{methodName(filters.method, methods)}</ItemName>
         </button>
       )}
       {filters.settlement && (
@@ -252,7 +253,7 @@ export function MobileFilterSheet({
                       on && "border-heading ring-2 ring-heading/40"
                     )}
                   >
-                    <span className="truncate">{m.name}</span>
+                    <ItemName truncate>{m.name}</ItemName>
                     {on && <Check className="size-3 shrink-0" aria-hidden />}
                   </button>
                 )

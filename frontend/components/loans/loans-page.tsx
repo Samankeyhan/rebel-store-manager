@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Banknote } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -69,8 +70,8 @@ export function LoansPage() {
                 <li key={r.id}>
                   <Link href={loanHref(r.id)} className={cn(cardClass, "flex flex-col gap-2 px-4 py-3.5")}>
                     <span className="flex items-center justify-between gap-2">
-                      <b dir="auto" className="text-sm text-heading">
-                        {r.lender}
+                      <b dir="auto" className="min-w-0 text-sm text-heading">
+                        <ItemName>{r.lender}</ItemName>
                       </b>
                       <LoanChip status={r.status} />
                     </span>
@@ -107,7 +108,7 @@ export function LoansPage() {
                     <tr key={r.id} className="hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4">
                       <td>
                         <Link href={loanHref(r.id)} dir="auto" className="font-bold text-heading hover:underline">
-                          {r.lender}
+                          <ItemName truncate>{r.lender}</ItemName>
                         </Link>
                       </td>
                       <td className="whitespace-nowrap text-text-2 tabular-nums">{formatJalali(r.received_day, "yyyy/MM/dd")}</td>

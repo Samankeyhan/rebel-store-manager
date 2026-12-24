@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Ban, MoreHorizontal, Pencil, RotateCcw } from "lucide-react"
 import {
   DropdownMenu,
@@ -67,7 +68,7 @@ function NoCostMaterials({
               onClick={() => onEdit(m)}
               className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-xs outline-none hover:bg-surface-2 focus-visible:ring-3 focus-visible:ring-ring/30"
             >
-              <span className="font-semibold">{m.name}</span>
+              <ItemName className="font-semibold">{m.name}</ItemName>
               {m.current_stock != null && m.current_stock > 0 && (
                 <span className="text-text-3">{P.noCostMaterialStock(`${formatQuantity(m.current_stock)} ${unitLabel(m.unit)}`)}</span>
               )}
@@ -128,7 +129,7 @@ export function MaterialsTab({
           return (
             <div key={m.id} className={cn(cardClass, "flex flex-col gap-2 px-3.5 py-3", !active && "opacity-55")}>
               <span className="flex items-center justify-between gap-2">
-                <span className="font-bold">{m.name}</span>
+                <ItemName className="font-bold">{m.name}</ItemName>
                 <span className="flex items-center gap-1">
                   <StockCell m={m} />
                   <DropdownMenu dir="rtl">
@@ -160,7 +161,7 @@ export function MaterialsTab({
               <span className="flex items-center justify-between gap-2 text-xs">
                 <span className="flex items-center gap-1.5">
                   <TypeBadge type={m.type} />
-                  {m.category_id != null && <Chip>{categoryPath(m)}</Chip>}
+                  {m.category_id != null && <Chip className="h-auto min-h-6 whitespace-normal"><ItemName>{categoryPath(m)}</ItemName></Chip>}
                   <span className="text-text-3">{unitLabel(m.unit)}</span>
                 </span>
                 <Money value={m.unit_cost} className="text-text-2" />
@@ -210,8 +211,8 @@ export function MaterialsTab({
                       !active && "opacity-55"
                     )}
                   >
-                    <td className="font-bold">{m.name}</td>
-                    <td>{m.category_id != null ? <Chip>{categoryPath(m)}</Chip> : <span className="text-text-3">—</span>}</td>
+                    <td className="font-bold"><ItemName truncate>{m.name}</ItemName></td>
+                    <td>{m.category_id != null ? <Chip><ItemName truncate className="max-w-[220px]">{categoryPath(m)}</ItemName></Chip> : <span className="text-text-3">—</span>}</td>
                     <td>
                       <TypeBadge type={m.type} />
                     </td>

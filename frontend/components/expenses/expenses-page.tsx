@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { CalendarDays, ChevronDown, Plus, Search, SearchX, Wallet } from "lucide-react"
 import { subMonths } from "date-fns-jalali"
@@ -268,7 +269,7 @@ export function ExpensesPage() {
         </DropdownMenu>
         {categoryMenu(
           <button type="button" className={cn(filterBtn, "h-11 min-w-0 gap-2")}>
-            <span className="truncate font-semibold">{filterCategory?.name ?? E.categoryAllMobile}</span>
+            <ItemName truncate className="font-semibold">{filterCategory?.name ?? E.categoryAllMobile}</ItemName>
             <ChevronDown className="size-3.5 shrink-0 text-text-3" aria-hidden />
           </button>
         )}
@@ -320,8 +321,8 @@ export function ExpensesPage() {
               {rows.map((r) => (
                 <li key={r.id} className={cn(cardClass, "flex items-center justify-between gap-2 px-3.5 py-3")}>
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate text-sm font-bold">{r.description || r.category_name}</span>
-                    <span className="truncate text-xs text-text-3 tabular-nums">
+                    <ItemName className="text-sm font-bold">{r.description || r.category_name}</ItemName>
+                    <span className="text-xs text-text-3 tabular-nums [overflow-wrap:anywhere]">
                       {shortDate(r.expense_date, data.timeZone)} · {r.category_name}
                     </span>
                   </span>
@@ -373,7 +374,7 @@ export function ExpensesPage() {
         {categoryMenu(
           <button type="button" className={cn(filterBtn, "h-10")}>
             <span className="text-text-3">{E.categoryPrefix}</span>
-            <span className="max-w-[180px] truncate font-bold">{filterCategory?.name ?? E.categoryAll}</span>
+            <ItemName truncate className="max-w-[180px] font-bold">{filterCategory?.name ?? E.categoryAll}</ItemName>
             <ChevronDown className="size-3.5 text-text-3" aria-hidden />
           </button>
         )}
@@ -442,9 +443,9 @@ export function ExpensesPage() {
                   >
                     <td className="whitespace-nowrap text-text-3 tabular-nums">{shortDate(r.expense_date, data.timeZone)}</td>
                     <td>
-                      <span className={chipClass}>{r.category_name}</span>
+                      <span className={chipClass}><ItemName truncate className="max-w-[200px]">{r.category_name}</ItemName></span>
                     </td>
-                    <td className={cn(!r.description && "text-text-3")}>{r.description || E.noDescription}</td>
+                    <td className={cn(!r.description && "text-text-3")}><ItemName truncate className="max-w-[320px]">{r.description || E.noDescription}</ItemName></td>
                     <td className="text-end font-bold">
                       <Money value={r.amount} />
                     </td>

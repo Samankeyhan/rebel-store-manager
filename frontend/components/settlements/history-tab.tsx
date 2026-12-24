@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { ChevronDown, CloudOff, History, Pencil, RotateCw, SearchX } from "lucide-react"
 import { Collapsible } from "@/components/common/collapsible"
@@ -160,7 +161,7 @@ export function HistoryTab({
         <button type="button" className={cn(filterBtn, mobile ? "h-11 w-full justify-between" : "h-10 w-fit")}>
           <span className="flex min-w-0 items-center gap-2">
             {!mobile && <span className="text-text-3">{S.methodPrefix}</span>}
-            <span className="truncate font-bold">{methodId == null ? S.allMethods : (current?.name ?? S.nil)}</span>
+            <ItemName truncate className="font-bold">{methodId == null ? S.allMethods : (current?.name ?? S.nil)}</ItemName>
           </span>
           <ChevronDown className="size-3.5 shrink-0 text-text-3" aria-hidden />
         </button>
@@ -217,7 +218,9 @@ export function HistoryTab({
           <li key={s.id} className={cn(cardClass, "flex flex-col gap-2 px-3.5 py-3 text-[13px]")}>
             <span className="flex items-start justify-between gap-2">
               <span className="flex min-w-0 flex-col gap-0.5">
-                <b className="truncate text-[13.5px] text-heading">{s.payment_method_name}</b>
+                <b className="min-w-0 text-[13.5px] text-heading">
+                  <ItemName>{s.payment_method_name}</ItemName>
+                </b>
                 <span className="text-xs text-text-3 tabular-nums">
                   {short(s.settled_date)} · {periodText(s)}
                 </span>
@@ -238,7 +241,7 @@ export function HistoryTab({
             </Line>
             {s.note && (
               <p dir="auto" className="text-xs text-text-2">
-                {s.note}
+                <ItemName>{s.note}</ItemName>
               </p>
             )}
             <Collapsible
@@ -298,7 +301,9 @@ export function HistoryTab({
                         </Btn>
                       </td>
                       <td className="text-text-2 tabular-nums">{short(s.settled_date)}</td>
-                      <td className="max-w-[180px] truncate font-semibold">{s.payment_method_name}</td>
+                      <td className="font-semibold">
+                        <ItemName truncate className="max-w-[180px]">{s.payment_method_name}</ItemName>
+                      </td>
                       <td className="text-text-2">{periodText(s)}</td>
                       <td>
                         <Money value={s.expected_amount} />
@@ -309,8 +314,8 @@ export function HistoryTab({
                       <td>
                         <DifferenceFigure value={s.difference} />
                       </td>
-                      <td dir="auto" className={cn("max-w-[260px] truncate", !s.note && "text-text-3")}>
-                        {s.note || S.nil}
+                      <td dir="auto" className={cn(!s.note && "text-text-3")}>
+                        <ItemName truncate>{s.note || S.nil}</ItemName>
                       </td>
                       <td>
                         <Btn size="sm" disabled={!today} onClick={() => setEditing(s)}>

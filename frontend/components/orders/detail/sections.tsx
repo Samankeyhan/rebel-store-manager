@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Ban, CircleUserRound, Eraser, Info, Lock, PencilLine, Printer, SquarePen, Undo2 } from "lucide-react"
 import { ChannelBadge, StatusBadge, statusName } from "@/components/common/status"
@@ -117,7 +118,7 @@ export function HeaderCard({
         <div className="flex flex-col gap-0.5 text-[13px] text-text-3">
           <span>
             {D.customer}
-            <b className="text-foreground">{order.customer_name || "—"}</b>
+            <b className="text-foreground"><ItemName>{order.customer_name || "—"}</ItemName></b>
           </span>
           <span className="tabular-nums">{D.registered(when)}</span>
           {madeOn && <span className="tabular-nums">{D.madeOn(madeOn)}</span>}
@@ -165,7 +166,7 @@ export function HeaderCard({
           <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] text-text-3">
             <span>
               {D.customer}
-              <b className="text-foreground">{order.customer_name || "—"}</b>
+              <b className="text-foreground"><ItemName>{order.customer_name || "—"}</ItemName></b>
             </span>
             <span className="tabular-nums">{D.registered(when)}</span>
             {madeOn && <span className="tabular-nums">{D.madeOn(madeOn)}</span>}
@@ -410,7 +411,7 @@ export function ItemsCard({
         {detail.items.map((i) => (
           <div key={i.id} className="flex items-start justify-between gap-3 border-t border-border px-3.5 py-2.5">
             <div className="flex min-w-0 flex-col">
-              <span className="font-bold">{i.product_name}</span>
+              <ItemName className="font-bold">{i.product_name}</ItemName>
               <span className="text-xs text-text-3 tabular-nums">
                 {D.mobileQty(i.quantity, i.list_unit_price)}
                 {i.discount_amount > 0 && ` · ${D.mobileDiscount(i.discount_amount, i.discount_reason)}`}
@@ -461,8 +462,8 @@ export function ItemsCard({
                 >
                   <td>
                     <div className="flex flex-col leading-[1.4]">
-                      <span className="font-bold">{i.product_name}</span>
-                      {sub && <span className="text-xs text-text-3">{sub}</span>}
+                      <ItemName className="font-bold">{i.product_name}</ItemName>
+                      {sub && <ItemName className="text-xs text-text-3">{sub}</ItemName>}
                     </div>
                   </td>
                   <td className="tabular-nums">{formatNumber(i.quantity)}</td>
@@ -524,13 +525,13 @@ function PaymentBlock({ detail, actions }: { detail: OrderDetail; actions: Actio
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-xs font-bold text-text-3">{D.payBlock}</div>
-      <Row label={D.payMethod} value={<span className="max-w-[220px] truncate">{order.payment_method_name ?? D.payNone}</span>} />
+      <Row label={D.payMethod} value={<ItemName truncate className="max-w-[220px]">{order.payment_method_name ?? D.payNone}</ItemName>} />
       {order.payment_reference && (
         <Row
           label={D.payRef}
           value={
-            <span dir="auto" className="max-w-[220px] truncate">
-              {order.payment_reference}
+            <span dir="auto" className="min-w-0">
+              <ItemName truncate className="max-w-[220px]">{order.payment_reference}</ItemName>
             </span>
           }
         />

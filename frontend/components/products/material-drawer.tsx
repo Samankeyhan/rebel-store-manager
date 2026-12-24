@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown } from "lucide-react"
 import {
   DropdownMenu,
@@ -248,11 +249,11 @@ export function MaterialDrawer({
       {editing ? (
         <>
           <ReadOnly label={P.fieldMatName}>
-            <span className="truncate font-semibold text-heading">{material.name}</span>
+            <ItemName className="font-semibold text-heading">{material.name}</ItemName>
           </ReadOnly>
           <div className="grid grid-cols-2 gap-3">
             <ReadOnly label={P.fieldCategory}>
-              <span className="truncate">{categoryPath(material) || P.noCategory}</span>
+              <ItemName>{categoryPath(material) || P.noCategory}</ItemName>
             </ReadOnly>
             <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-[13px] font-semibold">{P.fieldType}</span>

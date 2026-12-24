@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { HandCoins, Pencil, Trash2 } from "lucide-react"
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog"
 import { Money } from "@/components/common/money"
@@ -95,8 +96,8 @@ export function MovementsList({
                 <span className="flex min-w-0 items-center gap-2">
                   {kind(r)}
                   {showPartner && (
-                    <b dir="auto" className="truncate">
-                      {r.partner_name}
+                    <b dir="auto" className="min-w-0">
+                      <ItemName>{r.partner_name}</ItemName>
                     </b>
                   )}
                 </span>
@@ -105,7 +106,7 @@ export function MovementsList({
               <span className="tabular-nums text-text-3">{day(r)}</span>
               {r.note && (
                 <p dir="auto" className="text-xs text-text-2">
-                  {r.note}
+                  <ItemName>{r.note}</ItemName>
                 </p>
               )}
               {actions(r)}
@@ -134,16 +135,16 @@ export function MovementsList({
                 <tr key={r.id} className="[&>td]:h-[48px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap">
                   <td className="tabular-nums">{day(r)}</td>
                   {showPartner && (
-                    <td dir="auto" className="max-w-[180px] truncate font-semibold">
-                      {r.partner_name}
+                    <td dir="auto" className="font-semibold">
+                      <ItemName truncate className="max-w-[180px]">{r.partner_name}</ItemName>
                     </td>
                   )}
                   <td>{kind(r)}</td>
                   <td>
                     <Money value={r.amount} className="font-bold" />
                   </td>
-                  <td dir="auto" className={cn("max-w-[260px] truncate", !r.note && "text-text-3")}>
-                    {r.note || S.nil}
+                  <td dir="auto" className={cn(!r.note && "text-text-3")}>
+                    <ItemName truncate>{r.note || S.nil}</ItemName>
                   </td>
                   <td>{actions(r)}</td>
                 </tr>
@@ -159,7 +160,7 @@ export function MovementsList({
           deleting
             ? [
                 <b key="who" dir="auto">
-                  {deleting.partner_name}
+                  <ItemName>{deleting.partner_name}</ItemName>
                 </b>,
                 <span key="what">
                   <Money value={deleting.amount} className="font-bold" /> · {day(deleting)}

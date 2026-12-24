@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Check, Loader2, Plus, Truck } from "lucide-react"
@@ -353,7 +354,7 @@ export function PostagePage() {
                     <td>
                       <span className="flex items-center gap-2">
                         {current && <span className={cn(badgeBase, "bg-info-soft text-info")}>{T.inWindow}</span>}
-                        {b.notes && <span className="truncate text-xs text-text-3">{b.notes}</span>}
+                        {b.notes && <ItemName truncate className="text-xs text-text-3">{b.notes}</ItemName>}
                       </span>
                     </td>
                     <td className="w-12 px-2!">

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Loader2 } from "lucide-react"
 import { DateField } from "@/components/common/date-field"
 import { ItemPicker, type PickerItem } from "@/components/common/item-picker"
@@ -286,7 +287,7 @@ export function SupplierPaymentDialog({
         {lines.map((line) => (
           <div key={line.key} className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-              <span className="min-w-0 truncate font-semibold">{line.label}</span>
+              <ItemName className="font-semibold">{line.label}</ItemName>
               <span className="shrink-0 text-text-3">{P.lineOwes(formatMoney(line.outstanding))}</span>
             </div>
             <MoneyInput

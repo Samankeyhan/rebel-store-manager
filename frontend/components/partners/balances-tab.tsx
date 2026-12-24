@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Users } from "lucide-react"
 import { Money } from "@/components/common/money"
@@ -53,7 +54,7 @@ export function BalancesTab({ data, mobile }: { data: PartnerBalances; mobile: b
             dir="auto"
             className="break-words text-[15px] font-bold text-heading hover:underline"
           >
-            {p.name}
+            <ItemName>{p.name}</ItemName>
           </Link>
           <span className="text-xs text-text-3">
             {p.is_active !== 1 ? S.inactive : p.share_bp > 0 ? S.shareNow(p.share_bp) : S.noShareNow}

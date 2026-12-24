@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, ClipboardList, Layers, SearchX } from "lucide-react"
 import {
   DropdownMenu,
@@ -174,7 +175,7 @@ export function HistoryTab({
         >
           <span className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 flex-col">
-              <span className="font-bold">{b.product_name}</span>
+              <ItemName className="font-bold">{b.product_name}</ItemName>
               <CategoryLine batch={b} products={productsById} />
             </span>
             <span className="text-sm tabular-nums">{R.qtyUnits(b.quantity_produced)}</span>
@@ -182,7 +183,7 @@ export function HistoryTab({
           <span className="flex items-center justify-between gap-2 text-xs text-text-3">
             <span className="tabular-nums">{formatJalaliDateTime(b.production_date, timeZone)}</span>
           </span>
-          {b.notes && <span className="text-xs text-text-3">{b.notes}</span>}
+          {b.notes && <ItemName className="text-xs text-text-3">{b.notes}</ItemName>}
         </button>
         <Collapsible label={R.costDetails} className="mt-1" buttonClassName="text-xs">
           <BatchCosts batch={b} />
@@ -223,11 +224,11 @@ export function HistoryTab({
             {formatJalaliDateTime(b.production_date, timeZone)}
           </td>
           <td>
-            <span className="font-bold">{b.product_name}</span>
+            <ItemName truncate className="font-bold">{b.product_name}</ItemName>
             <CategoryLine batch={b} products={productsById} />
           </td>
           <td className="text-end tabular-nums">{formatNumber(b.quantity_produced)}</td>
-          <td className="max-w-[320px] truncate text-text-3">{b.notes || "—"}</td>
+          <td className="text-text-3"><ItemName truncate className="max-w-[320px]">{b.notes || "—"}</ItemName></td>
           <td onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
@@ -314,7 +315,7 @@ export function HistoryTab({
 function CategoryLine({ batch, products }: { batch: ProductionBatchListItem; products: ReadonlyMap<number, Product> }) {
   const product = products.get(batch.product_id)
   const path = product ? categoryPath(product) : ""
-  return path ? <span className="block text-xs font-normal text-text-3">{path}</span> : null
+  return path ? <ItemName className="block text-xs font-normal text-text-3">{path}</ItemName> : null
 }
 
 /**

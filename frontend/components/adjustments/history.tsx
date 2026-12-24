@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, Plus, SearchX, SlidersHorizontal } from "lucide-react"
 import {
   DropdownMenu,
@@ -129,7 +130,7 @@ export function HistoryCard({
                 className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-card px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
               >
                 <span className="text-text-3">{A.itemPrefix}</span>
-                <span className="max-w-[180px] truncate font-bold">{itemLabel}</span>
+                <ItemName truncate className="max-w-[180px] font-bold">{itemLabel}</ItemName>
                 <ChevronDown className="size-3.5 text-text-3" aria-hidden />
               </button>
             </DropdownMenuTrigger>
@@ -206,7 +207,7 @@ export function HistoryCard({
                     <td className="text-text-3 tabular-nums">{formatJalaliDateTime(r.movement_date, timeZone)}</td>
                     <td>
                       <span className="flex items-center gap-2">
-                        <b>{r.item_name ?? "—"}</b>
+                        <b><ItemName truncate>{r.item_name ?? "—"}</ItemName></b>
                         <span className="rounded-[4px] bg-surface-2 px-1.5 text-[11px] font-semibold text-text-3">
                           {r.item_type === "PRODUCT" ? A.tagProduct : A.tagMaterial}
                         </span>
@@ -228,7 +229,7 @@ export function HistoryCard({
                         <span className="text-xs text-text-3">{A.pnlNone}</span>
                       )}
                     </td>
-                    <td className="max-w-[320px] truncate text-text-2">{r.notes || "—"}</td>
+                    <td className="text-text-2"><ItemName truncate className="max-w-[320px]">{r.notes || "—"}</ItemName></td>
                   </tr>
                 )
               })}
@@ -270,12 +271,12 @@ export function RecentList({
         return (
           <div key={r.id} className={cn(cardClass, "flex items-center justify-between gap-3 px-3.5 py-3")}>
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate font-bold">{r.item_name ?? "—"}</span>
+              <ItemName className="font-bold">{r.item_name ?? "—"}</ItemName>
               <span className="truncate text-xs text-text-3 tabular-nums">
                 {A.recentMeta(shortDate(r.movement_date, timeZone), kindText, signed(r.quantity_change, unitOf(r)))}
                 {k !== "waste" && ` · ${A.recentNoPnl}`}
               </span>
-              {r.notes && <span className="truncate text-xs text-text-3">{r.notes}</span>}
+              {r.notes && <ItemName className="text-xs text-text-3">{r.notes}</ItemName>}
             </span>
             <span className={cn("shrink-0 font-bold tabular-nums", value != null && value < 0 && "text-loss")}>
               {value == null ? "—" : A.signedValue(value)}

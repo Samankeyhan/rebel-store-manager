@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Handshake, Pencil, Plus, Search, SearchX } from "lucide-react"
@@ -102,9 +103,9 @@ export function ConsigneesPage() {
     </div>
   )
 
-  const ownerName = (c: Consignee) => (
+  const ownerName = (c: Consignee, truncate?: boolean) => (
     <span className="flex min-w-0 items-center gap-2">
-      <span className="truncate font-bold">{c.name}</span>
+      <ItemName truncate={truncate} className="font-bold">{c.name}</ItemName>
       {c.is_active !== 1 && <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-[11px] text-text-3">{C.inactive}</span>}
     </span>
   )
@@ -213,7 +214,7 @@ export function ConsigneesPage() {
                       onClick={(e) => e.stopPropagation()}
                       className="outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/30"
                     >
-                      {ownerName(c)}
+                      {ownerName(c, true)}
                     </Link>
                   </td>
                   <td className="tabular-nums text-text-2">{toPersianDigits(bpsToPercentText(c.default_discount_bps))}٪</td>

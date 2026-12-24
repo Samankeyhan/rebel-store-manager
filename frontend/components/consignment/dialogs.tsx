@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Loader2 } from "lucide-react"
 import { ClosedDayWarning } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
@@ -170,7 +171,7 @@ export function LinesDialog({
             return (
               <li key={l.line_id} className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0">
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-[13.5px] font-bold">{l.product_name}</span>
+                  <ItemName className="text-[13.5px] font-bold">{l.product_name}</ItemName>
                   <span className="text-xs text-text-3">
                     {C.handoverOn(l.consignment_number, dayText(l.handover_day))} · {C.outOf(l.out, l.quantity)} · {C.unitPriceLabel} <Money value={l.unit_price} />
                   </span>

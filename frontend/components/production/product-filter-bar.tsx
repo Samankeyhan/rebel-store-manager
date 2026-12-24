@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, Search, X } from "lucide-react"
 import {
   DropdownMenu,
@@ -77,7 +78,7 @@ export function ProductFilterBar({
               )}
             >
               <span className="shrink-0 text-text-3">{R.filterCategory}</span>
-              <span className="truncate font-bold">{category ? category.label : R.filterAllCategories}</span>
+              <ItemName truncate className="font-bold">{category ? category.label : R.filterAllCategories}</ItemName>
               <ChevronDown className="size-3.5 shrink-0 text-text-3" aria-hidden />
             </button>
           </DropdownMenuTrigger>

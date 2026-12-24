@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown, Plus, Search, X } from "lucide-react"
@@ -510,7 +511,7 @@ function MethodFilter({
           className="flex h-10 max-w-[260px] cursor-pointer items-center gap-2.5 rounded-lg border border-border-strong bg-card px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
         >
           <span className="shrink-0 text-text-3">{L.methodLabel}</span>
-          <span className="truncate font-bold">{label}</span>
+          <ItemName truncate className="font-bold">{label}</ItemName>
           <ChevronDown className="size-3.5 shrink-0 text-text-3" aria-hidden />
         </button>
       </DropdownMenuTrigger>
@@ -519,7 +520,7 @@ function MethodFilter({
           <DropdownMenuRadioItem value="">{L.allMethods}</DropdownMenuRadioItem>
           {methods.map((m) => (
             <DropdownMenuRadioItem key={m.id} value={String(m.id)}>
-              <span className="truncate">{m.is_active ? m.name : `${m.name} (${L.inactiveTag})`}</span>
+              <ItemName>{m.is_active ? m.name : `${m.name} (${L.inactiveTag})`}</ItemName>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

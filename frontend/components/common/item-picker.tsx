@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, Search } from "lucide-react"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { StockPill } from "@/components/record-sale/primitives"
@@ -104,9 +105,9 @@ export function ItemPicker({
             error && "border-loss ring-3 ring-loss-soft"
           )}
         >
-          <span className={cn("min-w-0 truncate", selected ? "font-bold" : "text-text-3")}>
+          <ItemName truncate className={cn(selected ? "font-bold" : "text-text-3")}>
             {selected ? selected.name : placeholder}
-          </span>
+          </ItemName>
           <span className="flex shrink-0 items-center gap-2">
             {selected?.pill && <StockPill {...selected.pill} />}
             <ChevronDown className="size-3.5 text-text-3" aria-hidden />
@@ -149,8 +150,8 @@ export function ItemPicker({
               )}
             >
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-sm">{item.name}</span>
-                {item.sub && <span className="truncate text-xs text-text-3">{item.sub}</span>}
+                <ItemName className="text-sm">{item.name}</ItemName>
+                {item.sub && <ItemName className="text-xs text-text-3">{item.sub}</ItemName>}
               </span>
               {item.pill && <StockPill {...item.pill} />}
             </li>

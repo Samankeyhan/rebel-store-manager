@@ -1,6 +1,7 @@
 "use client"
 
 import { ChevronDown } from "lucide-react"
+import { ItemName } from "@/components/common/item-name"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,7 +57,7 @@ export function MethodPicker({
             inactive && "border-warn text-warn"
           )}
         >
-          <span className="truncate">{name}</span>
+          <ItemName truncate>{name}</ItemName>
           <ChevronDown className="size-3.5 shrink-0 text-text-3" aria-hidden />
         </button>
       </DropdownMenuTrigger>
@@ -65,7 +66,7 @@ export function MethodPicker({
           {active.map((m) => (
             <DropdownMenuRadioItem key={m.id} value={String(m.id)}>
               <span className="flex min-w-0 grow flex-col gap-0.5 py-0.5">
-                <span className="truncate font-semibold">{m.name}</span>
+                <ItemName className="font-semibold">{m.name}</ItemName>
                 <span className="text-xs leading-5 text-text-3">{feeText(m.fee_bps, m.fee_fixed, m.fee_cap)}</span>
               </span>
             </DropdownMenuRadioItem>

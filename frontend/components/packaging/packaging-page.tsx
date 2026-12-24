@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Box, Pencil, Plus, TriangleAlert } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -294,8 +295,8 @@ function KitCard({
   )
   const header = (
     <span className="flex w-full items-center justify-between gap-2">
-      <span className="flex items-center gap-2">
-        <b>{kit.name}</b>
+      <span className="flex min-w-0 items-center gap-2">
+        <b className="min-w-0"><ItemName>{kit.name}</ItemName></b>
         {inactive && <span className="rounded-md bg-surface-2 px-1.5 text-[11px] text-text-3">{K.inactive}</span>}
       </span>
       <b className="tabular-nums">{formatMoney(kit.kit_cost)}</b>
@@ -315,7 +316,7 @@ function KitCard({
           return (
             <span key={item.material_id} className="flex justify-between gap-2 text-[13px]">
               <span>
-                {item.material_name} × {formatQuantity(item.quantity)}
+                <ItemName>{item.material_name}</ItemName> × {formatQuantity(item.quantity)}
                 {unit !== "عدد" ? ` ${unit}` : ""}
               </span>
               <Money value={lineCost(item.quantity, item.material_unit_cost)} />

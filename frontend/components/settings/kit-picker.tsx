@@ -1,6 +1,7 @@
 "use client"
 
 import { ChevronDown } from "lucide-react"
+import { ItemName } from "@/components/common/item-name"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,7 +58,7 @@ export function KitPicker({
             inactive && "border-warn text-warn"
           )}
         >
-          <span className="truncate">{name}</span>
+          <ItemName truncate>{name}</ItemName>
           <span className="flex shrink-0 items-center gap-2">
             <Money value={kit?.kit_cost ?? 0} className="text-text-3" />
             <ChevronDown className="size-3.5 text-text-3" aria-hidden />

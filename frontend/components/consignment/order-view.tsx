@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Eraser, Loader2 } from "lucide-react"
 import { Money } from "@/components/common/money"
@@ -84,11 +85,11 @@ export function ConsignmentOrderView({
                   {C.saleOfConsignee(o.customer_name ?? "")}
                 </Link>
               ) : (
-                <span>{o.customer_name}</span>
+                <ItemName>{o.customer_name ?? ""}</ItemName>
               )}
               <span className="tabular-nums">{formatJalaliDateTime(o.order_date, timeZone)}</span>
             </span>
-            {o.notes && <span className="text-xs text-text-2">{o.notes}</span>}
+            {o.notes && <ItemName className="text-xs text-text-2">{o.notes}</ItemName>}
           </div>
           <div className={cn("flex flex-wrap gap-2", mobile && "w-full [&>*]:grow")}>
             {o.consignee_id != null && (
@@ -119,7 +120,7 @@ export function ConsignmentOrderView({
           {detail.items.map((i) => (
             <li key={`${i.product_id}-${i.consignment_line_id}`} className="flex flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0">
               <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0 truncate text-sm font-bold">{i.product_name}</span>
+                <ItemName className="text-sm font-bold">{i.product_name}</ItemName>
                 <span className="shrink-0 text-[13px] font-bold">{C.units(i.quantity)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-2">

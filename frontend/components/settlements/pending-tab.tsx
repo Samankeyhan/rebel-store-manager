@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { ChevronDown, CircleCheck } from "lucide-react"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -183,7 +184,7 @@ export function PendingTab({
 
       {mobile && active && (
         <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t border-border bg-card px-4 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-          <div className="text-[12px] text-text-3">{active.method.name}</div>
+          <div className="text-[12px] text-text-3 [overflow-wrap:anywhere]">{active.method.name}</div>
           {selectionSummary}
           <div className="flex gap-2">
             <Btn variant="primary" size="lg" className="grow" disabled={today == null} onClick={openOrders}>
@@ -315,7 +316,7 @@ function MethodCard({
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2">
           <h2 id={headingId} className="text-base leading-[26px] font-bold text-heading">
-            {method.name}
+            <ItemName>{method.name}</ItemName>
           </h2>
           {method.is_active !== 1 && <InactiveBadge />}
         </span>

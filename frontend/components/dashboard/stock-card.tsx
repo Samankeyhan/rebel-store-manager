@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { ChevronLeft, CircleCheck } from "lucide-react"
 import { badgeBase } from "@/components/common/status"
@@ -157,8 +158,8 @@ export function StockCard({
               const content = (
                 <>
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-[13.5px] font-semibold">{r.name}</span>
-                    {r.meta && <span className="truncate text-xs text-text-3">{r.meta}</span>}
+                    <ItemName className="text-[13.5px] font-semibold">{r.name}</ItemName>
+                    {r.meta && <ItemName className="text-xs text-text-3">{r.meta}</ItemName>}
                   </span>
                   <span
                     className={cn(

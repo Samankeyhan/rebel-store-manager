@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { CloudOff, Hourglass, PackageCheck, RotateCw } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -238,7 +239,7 @@ function OrderRow({ o, on, timeZone, onToggle }: { o: AwaitingOrder; on: boolean
           )}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-text-2 tabular-nums">
-          {o.customer_name && <span>{o.customer_name}</span>}
+          {o.customer_name && <ItemName>{o.customer_name}</ItemName>}
           <span>{formatJalaliDateTime(o.sale_moment, timeZone)}</span>
           <span>
             {A.daysWaiting}: {A.days(o.days_waiting)}
@@ -248,7 +249,7 @@ function OrderRow({ o, on, timeZone, onToggle }: { o: AwaitingOrder; on: boolean
         <ul className="flex flex-col text-[13px]">
           {o.items.map((i) => (
             <li key={i.product_id} className="flex gap-1.5">
-              <span className="min-w-0 truncate">{i.name}</span>
+              <ItemName>{i.name}</ItemName>
               <span className="shrink-0 text-text-3 tabular-nums">× {formatNumber(i.quantity)}</span>
             </li>
           ))}
@@ -281,7 +282,7 @@ function ShoppingTab({ load, onRetry }: { load: Load<ShoppingItem[]>; onRetry: (
         {load.data.map((i) => (
           <li key={`${i.item_type}:${i.item_id}`} className={cn(cardClass, "flex flex-col gap-2 px-3.5 py-3")}>
             <div className="flex flex-wrap items-center gap-2">
-              <b className="text-sm text-heading">{i.item_name}</b>
+              <b className="min-w-0 text-sm text-heading"><ItemName>{i.item_name}</ItemName></b>
               <span className="rounded-md border border-border px-1.5 text-[11px] text-text-3">
                 {i.item_type === "PRODUCT" ? A.shopKindProduct : A.shopKindMaterial}
               </span>

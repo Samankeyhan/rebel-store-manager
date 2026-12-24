@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Ban, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { ItemPicker, type PickerItem } from "@/components/common/item-picker"
@@ -155,7 +156,7 @@ export function KitEditor({
     const rowBusy = busy.has(item.material_id)
     const name = (
       <span className="flex min-w-0 flex-col leading-[1.3]">
-        <span className="truncate text-[13.5px] font-bold">{item.material_name}</span>
+        <ItemName className="text-[13.5px] font-bold">{item.material_name}</ItemName>
         <span className="truncate text-xs text-text-3">{K.stockCaption(m?.current_stock ?? 0, unit)}</span>
       </span>
     )
@@ -233,7 +234,7 @@ export function KitEditor({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="flex flex-col">
           <h2 id="kit-title" className="text-base font-bold text-heading">
-            {kit.name}
+            <ItemName>{kit.name}</ItemName>
           </h2>
           <span className="text-xs text-text-3">{active ? `${K.savesNote} ${K.nameReadOnly}` : K.inactiveNote}</span>
         </div>

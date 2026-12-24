@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Loader2, Pencil, RotateCw, TriangleAlert, XCircle } from "lucide-react"
@@ -115,12 +116,12 @@ export function HandoverPage() {
             </h1>
             <span className="flex flex-wrap items-center gap-x-3 text-xs text-text-3">
               <Link href={`/consignment/view/?id=${h.consignee_id}`} className="font-semibold text-text-2 outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/30">
-                {h.consignee_name}
+                <ItemName>{h.consignee_name}</ItemName>
               </Link>
               <span className="tabular-nums">{dayText(h.handover_day)}</span>
               <span>{C.hoDiscount(bpsToPercentText(h.discount_bps))}</span>
             </span>
-            {h.notes && <span className="text-xs text-text-2">{h.notes}</span>}
+            {h.notes && <ItemName className="text-xs text-text-2">{h.notes}</ItemName>}
           </div>
           {isActive && (
             <div className={cn("flex flex-wrap gap-2", mobile && "w-full [&>*]:grow")}>
@@ -159,7 +160,7 @@ export function HandoverPage() {
           {h.lines.map((l) => (
             <li key={l.id} className="flex flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0">
               <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0 truncate text-sm font-bold">{l.product_name}</span>
+                <ItemName className="text-sm font-bold">{l.product_name}</ItemName>
                 <span className="shrink-0 text-[13px] font-bold">{C.outOf(l.out, l.quantity)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-2">
@@ -189,8 +190,8 @@ export function HandoverPage() {
             {h.returns.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 text-[13px] last:border-b-0">
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate font-bold">{r.product_name}</span>
-                  <span className="text-xs text-text-3 tabular-nums">
+                  <ItemName className="font-bold">{r.product_name}</ItemName>
+                  <span className="text-xs text-text-3 tabular-nums [overflow-wrap:anywhere]">
                     {dayText(r.return_day)}
                     {r.notes ? ` · ${r.notes}` : ""}
                   </span>

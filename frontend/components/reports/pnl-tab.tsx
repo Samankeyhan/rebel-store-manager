@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, Info } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { cardClass } from "@/components/record-sale/primitives"
@@ -496,7 +497,7 @@ function ExpenseLines({ lines, mobile }: { lines: ExpenseLine[]; mobile: boolean
     <ul aria-label={R.expenseCategoriesTitle} className="mb-1 flex flex-col rounded-lg border border-border bg-card">
       {lines.map((l) => (
         <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border px-3 py-1.5 last:border-b-0">
-          <span className="min-w-0 text-heading">{l.name}</span>
+          <ItemName className="text-heading">{l.name}</ItemName>
           <span className="flex flex-wrap items-baseline justify-end gap-x-4">
             <Money value={l.current} className="font-semibold" />
             {l.previous != null && l.change != null && (

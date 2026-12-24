@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Banknote, ChevronRight, Loader2, Pencil } from "lucide-react"
@@ -181,7 +182,7 @@ export function LoanPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <h2 dir="auto" className="text-lg font-bold text-heading">
-              {data.lender}
+              <ItemName>{data.lender}</ItemName>
             </h2>
             <span className="flex items-center gap-2 text-xs text-text-3">
               <LoanChip status={data.status} />
@@ -190,7 +191,7 @@ export function LoanPage() {
             </span>
             {data.note && (
               <span dir="auto" className="text-xs text-text-2">
-                {data.note}
+                <ItemName>{data.note}</ItemName>
               </span>
             )}
           </div>
@@ -345,7 +346,7 @@ export function LoanPage() {
                   </span>
                   {p.note && (
                     <span dir="auto" className="text-xs text-text-2">
-                      {p.note}
+                      <ItemName>{p.note}</ItemName>
                     </span>
                   )}
                 </span>

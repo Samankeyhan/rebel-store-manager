@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Trash2 } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -98,7 +99,7 @@ export function WasteTab({
           <span className="flex items-start justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
               <Kind type={r.item_type} />
-              <b className="truncate text-heading">{r.item_name}</b>
+              <b className="min-w-0 text-heading"><ItemName>{r.item_name}</ItemName></b>
               <ScreenLink href={adjustmentsHref(r, period)} label={R.openAdjustments(r.item_name)} />
             </span>
             <Cost r={r} className="font-bold" />
@@ -147,7 +148,7 @@ export function WasteTab({
                 <td>
                   <span className="flex items-center gap-1.5">
                     <Kind type={r.item_type} />
-                    <span className="font-semibold">{r.item_name}</span>
+                    <ItemName truncate className="font-semibold">{r.item_name}</ItemName>
                     <ScreenLink href={adjustmentsHref(r, period)} label={R.openAdjustments(r.item_name)} />
                   </span>
                 </td>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, Search } from "lucide-react"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { categoryPath } from "@/lib/category-path"
@@ -107,9 +108,9 @@ export function ProductPicker({
           )}
         >
           <span className="flex min-w-0 flex-col leading-[1.3]">
-            <span className={cn("truncate", product ? "font-bold" : "text-text-3")}>
+            <ItemName truncate={!mobile} className={cn(product ? "font-bold" : "text-text-3")}>
               {product ? product.name : T.pickProduct}
-            </span>
+            </ItemName>
             {mobile && product && (
               <span className="truncate text-xs text-text-3">
                 {view.meta} · {view.line.priceEdited ? T.priceManual(view.defaultPrice) : priceNote}
@@ -150,7 +151,7 @@ export function ProductPicker({
             className="h-10 w-full rounded-lg border border-heading bg-card ps-[38px] pe-3 text-sm outline-none ring-3 ring-ring/30 placeholder:text-text-3"
           />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_96px_96px] gap-2 px-2.5 py-1 text-xs font-bold text-text-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_96px_112px] gap-2 px-2.5 py-1 text-xs font-bold text-text-3">
           <span>{T.colProduct}</span>
           <span>{T.pickerPriceCol(wholesale)}</span>
           <span>{T.pickerStockCol}</span>
@@ -169,13 +170,13 @@ export function ProductPicker({
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => pick(p)}
                 className={cn(
-                  "grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_96px_96px] items-center gap-2 rounded-md px-2.5 py-2 text-start text-[13.5px]",
+                  "grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_96px_112px] items-center gap-2 rounded-md px-2.5 py-2 text-start text-[13.5px]",
                   i === highlight && "bg-surface-2"
                 )}
               >
                 <span className="flex min-w-0 flex-col leading-[1.35]">
-                  <span className="truncate font-bold">{p.name}</span>
-                  <span className={cn("text-xs", sub.className)}>{sub.text}</span>
+                  <ItemName className="font-bold">{p.name}</ItemName>
+                  <ItemName className={cn("text-xs", sub.className)}>{sub.text}</ItemName>
                 </span>
                 <Money value={channelPrice(p, channel)} className="text-[13px]" />
                 <span>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Loader2, UserPlus, X } from "lucide-react"
 import { DrawerShell, SaveError, textInputClass } from "@/components/products/drawer-shell"
 import { Btn, Help, InlineMessage, Label } from "@/components/record-sale/primitives"
@@ -211,8 +212,8 @@ export function ShareDialog({
           return (
             <div key={p.partner_id} className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor={id} dir="auto" className="min-w-0 truncate text-[13px] font-semibold">
-                  {p.name}
+                <label htmlFor={id} dir="auto" className="min-w-0 text-[13px] font-semibold">
+                  <ItemName>{p.name}</ItemName>
                 </label>
                 {percentInput(id, p.name, texts[p.partner_id] ?? "", (t) => setTexts((x) => ({ ...x, [p.partner_id]: t })), !!r?.error)}
               </div>

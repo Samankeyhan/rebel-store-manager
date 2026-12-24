@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { ChevronLeft } from "lucide-react"
 import type { Payables } from "@/lib/api"
@@ -81,7 +82,7 @@ export function PayablesCard({
                   key={s.supplier_id ?? "none"}
                   className="flex items-center justify-between gap-3 border-b border-border py-2.5 text-[13.5px] last:border-b-0"
                 >
-                  <span className="min-w-0 truncate font-semibold">{s.supplier_name ?? D.payNoSupplier}</span>
+                  <ItemName className="font-semibold">{s.supplier_name ?? D.payNoSupplier}</ItemName>
                   <Amount n={s.outstanding} className="shrink-0 font-bold" />
                 </li>
               ))}

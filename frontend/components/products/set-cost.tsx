@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Loader2 } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { Btn, InlineMessage, MoneyInput } from "@/components/record-sale/primitives"
@@ -73,7 +74,7 @@ function CostConfirm({
         </div>
         <div className="flex flex-col gap-3 px-5 py-4">
           <dl>
-            <Row label={item.kind === "material" ? P.costConfirmMaterial : P.costConfirmProduct}>{item.name}</Row>
+            <Row label={item.kind === "material" ? P.costConfirmMaterial : P.costConfirmProduct}><ItemName>{item.name}</ItemName></Row>
             <Row label={P.costConfirmUnitPrice(item.unit)}>
               <Money value={cost} plainUnit />
             </Row>

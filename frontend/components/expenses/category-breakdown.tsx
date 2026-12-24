@@ -1,6 +1,7 @@
 "use client"
 
 import { Info } from "lucide-react"
+import { ItemName } from "@/components/common/item-name"
 import { cardClass } from "@/components/record-sale/primitives"
 import type { ExpenseBreakdown } from "@/lib/api"
 import { Money } from "@/components/common/money"
@@ -61,9 +62,7 @@ export function BreakdownCard({
               )}
             >
               <div className="flex items-center justify-between gap-3 text-[13px]">
-                <span className={cn("min-w-0 truncate", highlight === r.category_name && "font-bold text-heading")}>
-                  {r.category_name}
-                </span>
+                <ItemName className={cn(highlight === r.category_name && "font-bold text-heading")}>{r.category_name}</ItemName>
                 <span className="flex shrink-0 items-center gap-2 tabular-nums">
                   <b>
                     <Money value={r.total_amount} />
@@ -106,7 +105,7 @@ export function MobileSummary({ rows, label, scoped }: { rows: ExpenseBreakdown[
             {rows.map((r, i) => (
               <span key={r.category_name} className="flex items-center gap-1.5">
                 <i className={cn("block size-2 rounded-sm", rampOf(i))} aria-hidden />
-                {r.category_name} <span className="tabular-nums">{E.percent(shares[i])}</span>
+                <ItemName>{r.category_name}</ItemName> <span className="tabular-nums">{E.percent(shares[i])}</span>
               </span>
             ))}
           </div>

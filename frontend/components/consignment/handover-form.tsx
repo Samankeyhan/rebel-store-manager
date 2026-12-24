@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Loader2, Trash2 } from "lucide-react"
@@ -189,7 +190,7 @@ export function HandoverForm() {
       <li key={row.key} className="flex flex-col gap-2.5 border-b border-border py-3.5 last:border-b-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-sm font-bold">{product?.name ?? "—"}</span>
+            <ItemName className="text-sm font-bold">{product?.name ?? "—"}</ItemName>
             {product && (
               <span className="text-xs text-text-3">
                 {C.formRetail} <Money value={product.retail_price} />
@@ -279,7 +280,7 @@ export function HandoverForm() {
   )
 
   const saveButton = (
-    <Btn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? "w-full" : "w-full"} disabled={!canSave} aria-busy={busy || undefined} onClick={save}>
+    <Btn variant="primary" size={mobile ? "lg" : "md"} className="grow" disabled={!canSave} aria-busy={busy || undefined} onClick={save}>
       {busy && <Loader2 className="size-4 animate-spin" />}
       {C.formSave}
     </Btn>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ArrowDown, ArrowUp, ArrowUpDown, PackageOpen, Search, SearchX } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -141,7 +142,7 @@ export function ProductsTab({
         {shown.map((r) => (
           <li key={r.product_id} className={cn(cardClass, "flex flex-col gap-1.5 px-3.5 py-3 text-[13px]")}>
             <span className="flex items-start justify-between gap-2">
-              <b className="min-w-0 text-[13.5px] text-heading">{r.product_name}</b>
+              <b className="min-w-0 text-[13.5px] text-heading"><ItemName>{r.product_name}</ItemName></b>
               <Money value={r.total_profit} className={cn("shrink-0 font-bold", profitTone(r.total_profit))} />
             </span>
             <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-3">
@@ -227,7 +228,7 @@ export function ProductsTab({
                   key={r.product_id}
                   className="hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap"
                 >
-                  <td className="font-semibold">{r.product_name}</td>
+                  <td className="font-semibold"><ItemName truncate>{r.product_name}</ItemName></td>
                   <td className="text-end tabular-nums">{formatNumber(r.units_sold)}</td>
                   <td className="text-end">
                     <Money value={r.total_revenue} />

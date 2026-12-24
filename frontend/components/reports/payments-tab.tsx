@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { CreditCard } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -93,7 +94,9 @@ export function PaymentsTab({
             <li key={key(r)} className={cn(cardClass, "flex flex-col gap-2 px-3.5 py-3 text-[13px]")}>
               <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 flex-col">
-                  <b className="truncate text-heading">{methodName(r)}</b>
+                  <b className="min-w-0 text-heading">
+                    <ItemName>{methodName(r)}</ItemName>
+                  </b>
                   <span className="text-xs text-text-3">{ruleName(r)}</span>
                 </span>
                 <ScreenLink href={settlementsHref(r)} label={R.openSettlements(methodName(r))} />

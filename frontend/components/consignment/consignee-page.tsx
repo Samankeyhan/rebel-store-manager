@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Handshake, Pencil, Plus, RotateCw, TriangleAlert, Undo2, Wallet } from "lucide-react"
@@ -95,7 +96,7 @@ export function ConsigneePage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="flex items-center gap-2 text-lg font-bold text-heading">
-            <span className="truncate">{d.name}</span>
+            <ItemName>{d.name}</ItemName>
             {!active && <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-medium text-text-3">{C.inactive}</span>}
           </h1>
           <span className="flex flex-wrap items-center gap-x-3 text-xs text-text-3">
@@ -106,7 +107,7 @@ export function ConsigneePage() {
               </span>
             )}
           </span>
-          {d.notes && <span className="text-xs text-text-2">{d.notes}</span>}
+          {d.notes && <ItemName className="text-xs text-text-2">{d.notes}</ItemName>}
         </div>
         <Btn variant="ghost" size="sm" aria-label={`${C.edit} — ${d.name}`} onClick={() => setDialog({ kind: "edit-consignee" })}>
           <Pencil className="size-4" />
@@ -161,7 +162,7 @@ export function ConsigneePage() {
         {d.open_lines.map((l) => (
           <li key={l.line_id} className={row}>
             <div className="flex items-start justify-between gap-3">
-              <span className="min-w-0 truncate text-sm font-bold">{l.product_name}</span>
+              <ItemName className="text-sm font-bold">{l.product_name}</ItemName>
               <span className="shrink-0 text-[13px] font-bold">{C.outOf(l.out, l.quantity)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-3">
@@ -255,7 +256,7 @@ export function ConsigneePage() {
         {d.returns.map((r) => (
           <li key={r.id} className={row}>
             <div className="flex items-start justify-between gap-3">
-              <span className="min-w-0 truncate text-sm font-bold">{r.product_name}</span>
+              <ItemName className="text-sm font-bold">{r.product_name}</ItemName>
               <span className="shrink-0 text-[13px] font-bold">{C.returnedUnits(r.quantity)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-3">
@@ -263,7 +264,7 @@ export function ConsigneePage() {
               <Link href={handoverHref(r.consignment_id)} dir="ltr" className="outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/30">
                 {r.consignment_number}
               </Link>
-              {r.notes && <span>{r.notes}</span>}
+              {r.notes && <ItemName>{r.notes}</ItemName>}
             </div>
           </li>
         ))}

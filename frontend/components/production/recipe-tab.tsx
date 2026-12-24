@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Info, Loader2, Plus, Trash2 } from "lucide-react"
 import { Collapsible } from "@/components/common/collapsible"
 import { ItemPicker, type PickerItem } from "@/components/common/item-picker"
@@ -213,7 +214,7 @@ export function RecipeTab({
                 p.id === product.id && "bg-red-soft font-bold hover:bg-red-soft"
               )}
             >
-              <span className="min-w-0 truncate">{p.name}</span>
+              <ItemName>{p.name}</ItemName>
               {listCaption(recipes[p.id])}
             </button>
           </li>
@@ -327,8 +328,8 @@ export function RecipeTab({
             )
             const name = (
               <span className="flex min-w-0 flex-col">
-                <span className="flex items-center gap-1.5 truncate text-[13.5px] font-bold">
-                  {item.material_name}
+                <span className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold">
+                  <ItemName>{item.material_name}</ItemName>
                   {inactive && <span className={cn(badgeBase, "bg-surface-2 text-text-3")}>{R.inactiveMaterial}</span>}
                 </span>
                 <span className="truncate text-xs text-text-3">{R.lineSub(service, item.material_unit_cost, unit)}</span>

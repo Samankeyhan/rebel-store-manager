@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Wallet } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -134,7 +135,7 @@ function ExpensesCard({
           <li key={r.category_id} className="flex flex-col gap-1 border-b border-border px-3.5 py-2.5 text-[13px]">
             <span className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-1">
-                <span className="truncate font-semibold">{r.category_name}</span>
+                <ItemName className="font-semibold">{r.category_name}</ItemName>
                 <ScreenLink href={href(r)} label={R.openExpenses(r.category_name)} />
               </span>
               <Money value={r.total_amount} className="font-bold" />
@@ -177,7 +178,7 @@ function ExpensesCard({
               >
                 <td>
                   <span className="flex items-center gap-1">
-                    <span className="font-semibold">{r.category_name}</span>
+                    <ItemName truncate className="font-semibold">{r.category_name}</ItemName>
                     <ScreenLink href={href(r)} label={R.openExpenses(r.category_name)} />
                   </span>
                 </td>

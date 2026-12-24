@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Info, Lock, PencilLine } from "lucide-react"
 import type { Catalog } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -227,7 +228,7 @@ export function ShippingCard({ state, catalog, dispatch, summary, mobile }: Card
             tag={!mobile && k.isDefault ? T.defaultTag : undefined}
             className={mobile ? "min-h-14" : undefined}
           >
-            <span className="pe-12 text-[13.5px] font-bold">{k.name}</span>
+            <ItemName className="pe-12 text-[13.5px] font-bold">{k.name}</ItemName>
             <span className="text-xs text-text-3 tabular-nums">{T.kitCost(k.cost)}</span>
             {!mobile && k.desc && <span className="line-clamp-2 text-xs text-text-3">{k.desc}</span>}
           </OptionTile>

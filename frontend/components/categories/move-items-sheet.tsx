@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ArrowLeftRight, Check, RotateCw } from "lucide-react"
 import { CategoryPicker } from "@/components/products/category-picker"
 import { DrawerShell, FieldError } from "@/components/products/drawer-shell"
@@ -255,7 +256,7 @@ export function MoveItemsSheet({
                       disabled={busy || done}
                       onChange={() => toggle(r.id)}
                     />
-                    <span className={cn("min-w-0 grow truncate", r.inactive && "opacity-60")}>{r.name}</span>
+                    <ItemName className={cn("grow", r.inactive && "opacity-60")}>{r.name}</ItemName>
                     {r.inactive && (
                       <span className={cn(badgeBase, "border border-dashed border-border-strong bg-card text-text-2")}>
                         {C.inactiveItem}

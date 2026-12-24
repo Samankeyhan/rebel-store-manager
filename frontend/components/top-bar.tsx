@@ -90,7 +90,7 @@ export function TopBar() {
               {crumb.parentLabel}
             </Link>
             <ChevronLeft className="hidden size-3.5 text-muted-foreground md:block" aria-hidden />
-            <h1 dir="ltr" className="truncate font-mono text-base font-semibold">
+            <h1 dir="ltr" title={crumb.title} className="min-w-0 truncate font-mono text-base font-semibold">
               {crumb.title}
             </h1>
           </nav>

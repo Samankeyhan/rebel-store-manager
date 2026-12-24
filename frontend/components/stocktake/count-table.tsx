@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Btn, MoneyInput, cardClass, inputClass } from "@/components/record-sale/primitives"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { moveFocus, type InvalidReason, type RowState } from "@/lib/stocktake"
@@ -142,8 +143,8 @@ export function CountTable(props: Props) {
           return (
             <div key={row.key} className={cn(cardClass, "flex flex-col gap-2 px-3.5 py-3", !row.isActive && "opacity-60", row.key === highlightKey && "ring-2 ring-primary/60")}>
               <div className="flex items-start justify-between gap-2">
-                <span className="font-bold">{row.name}</span>
-                <span className="text-xs whitespace-nowrap text-text-3">{row.category}</span>
+                <ItemName className="font-bold">{row.name}</ItemName>
+                <ItemName truncate className="max-w-[45%] shrink-0 text-xs text-text-3">{row.category}</ItemName>
               </div>
               <div className="flex items-center justify-between gap-3 text-[13px]">
                 <span className="text-text-2">
@@ -186,11 +187,11 @@ export function CountTable(props: Props) {
             return (
               <tr key={row.key} className={cn("border-b border-border/70 align-top last:border-b-0", !row.isActive && "opacity-60", flagged.has(row.key) && "bg-warn-soft/40", row.key === highlightKey && "bg-primary/10")}>
                 <td className="px-3 py-2 font-semibold">
-                  {row.name}
+                  <ItemName truncate>{row.name}</ItemName>
                   {!row.isActive && <span className="ms-2 text-xs font-medium text-text-3">{S.inactive}</span>}
                   <div className="empty:hidden">{extra}</div>
                 </td>
-                <td className="px-3 py-2 text-text-2">{row.category}</td>
+                <td className="px-3 py-2 text-text-2"><ItemName truncate className="max-w-[200px]">{row.category}</ItemName></td>
                 <td className="px-3 py-2 text-text-2">{row.unit}</td>
                 <td className="px-3 py-2 text-end tabular-nums">{formatQuantity(row.systemQuantity)}</td>
                 <td className="px-3 py-1.5">{countInput(row, state)}</td>

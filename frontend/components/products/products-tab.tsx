@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Ban, Lock, Pencil, RotateCcw } from "lucide-react"
 import { Btn, StockPill, btnClass, cardClass } from "@/components/record-sale/primitives"
@@ -107,12 +108,12 @@ export function ProductsTab({
               )}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="font-bold">{p.name}</span>
+                <ItemName className="font-bold">{p.name}</ItemName>
                 <StockPill {...stockPill(p, true)} />
               </span>
-              <span className="flex items-center justify-between gap-2 text-xs">
-                <span className="flex gap-1.5">
-                  <Chip>{categoryPath(p)}</Chip>
+              <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="flex min-w-0 gap-1.5">
+                  <Chip className="h-auto min-h-6 whitespace-normal"><ItemName>{categoryPath(p)}</ItemName></Chip>
                   {p.made_to_order === 1 && <Chip>{P.madeToOrder}</Chip>}
                 </span>
                 <span className="text-text-2 tabular-nums">{P.priceLine(p.retail_price, p.wholesale_price)}</span>
@@ -176,12 +177,12 @@ export function ProductsTab({
                   >
                     <td>
                       <div className="flex flex-col gap-0.5 leading-tight">
-                        <span className="font-bold">{p.name}</span>
+                        <ItemName truncate className="font-bold">{p.name}</ItemName>
                         {p.made_to_order === 1 && <span className="text-xs text-text-3">{P.madeToOrder}</span>}
                       </div>
                     </td>
                     <td>
-                      <Chip>{categoryPath(p)}</Chip>
+                      <Chip><ItemName truncate className="max-w-[220px]">{categoryPath(p)}</ItemName></Chip>
                     </td>
                     <td>
                       <StockPill {...stockPill(p)} />

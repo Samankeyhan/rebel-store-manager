@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, Loader2, Plus, X } from "lucide-react"
 import { ClosedDayWarning } from "@/components/common/closed-day-warning"
 import { DateField } from "@/components/common/date-field"
@@ -167,7 +168,7 @@ export function ExpenseDialog({
             categoryError && "border-loss ring-3 ring-loss-soft"
           )}
         >
-          <span className={cn("truncate", category ? "font-bold" : "text-text-3")}>{category?.name ?? E.pickCategory}</span>
+          <ItemName truncate className={cn(category ? "font-bold" : "text-text-3")}>{category?.name ?? E.pickCategory}</ItemName>
           <ChevronDown className="size-3.5 shrink-0 text-text-3" aria-hidden />
         </button>
       </DropdownMenuTrigger>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Check, ChevronDown, Loader2, Plus, Search, SearchX, ShoppingCart } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -190,10 +191,10 @@ export function PurchasesPage() {
                   className={cn(cardClass, "flex items-center justify-between gap-3 px-3.5 py-3 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/30")}
                 >
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-bold">{itemsSummary(r.itemNames, U.moreItems)}</span>
-                    <span className="truncate text-xs text-text-3 tabular-nums">
+                    <ItemName className="font-bold">{itemsSummary(r.itemNames, U.moreItems)}</ItemName>
+                    <ItemName className="text-xs text-text-3 tabular-nums">
                       {U.recentMeta(shortDate(r.date, data.timeZone), U.lineCount(r.lines.length), r.supplierName)}
-                    </span>
+                    </ItemName>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     <Money value={r.total} className="font-bold" />
@@ -402,7 +403,7 @@ export function PurchasesPage() {
                 >
                   <td className="text-text-3 tabular-nums">{shortDate(r.date, data.timeZone)}</td>
                   <td>
-                    <span className={cn("font-bold", r.status === "CANCELLED" && "line-through")}>{itemsSummary(r.itemNames, U.moreItems)}</span>
+                    <ItemName truncate className={cn("font-bold", r.status === "CANCELLED" && "line-through")}>{itemsSummary(r.itemNames, U.moreItems)}</ItemName>
                     <span className="ms-2 text-xs text-text-3 tabular-nums">
                       {r.invoiceNumber && <span dir="ltr">{r.invoiceNumber}</span>}
                       {r.lines.length > 1 && <> · {U.lineCount(r.lines.length)}</>}
@@ -415,7 +416,7 @@ export function PurchasesPage() {
                       ))}
                     </span>
                   </td>
-                  <td>{r.supplierName ?? U.noSupplier}</td>
+                  <td><ItemName truncate>{r.supplierName ?? U.noSupplier}</ItemName></td>
                   <td className="text-end font-bold">
                     <Money value={r.total} />
                   </td>

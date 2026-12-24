@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Building2, Pencil, Plus, Search, SearchX } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -121,13 +122,13 @@ export function SuppliersPage() {
               className={cn(cardClass, "flex flex-col gap-1.5 px-3.5 py-3 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/30")}
             >
               <span className="flex items-center justify-between gap-3">
-                <span className="truncate text-sm font-bold">{s.name}</span>
+                <ItemName className="text-sm font-bold">{s.name}</ItemName>
                 {st && st.count > 0 && (
                   <span className="shrink-0 text-sm font-bold tabular-nums">{S.purchaseCount(formatNumber(st.count))}</span>
                 )}
               </span>
               {(s.phone || s.email) && (
-                <span className="truncate text-xs text-text-2">
+                <span className="text-xs text-text-2 [overflow-wrap:anywhere]">
                   {s.phone ? <Phone value={s.phone} /> : <span dir="ltr">{s.email}</span>}
                 </span>
               )}
@@ -168,14 +169,14 @@ export function SuppliersPage() {
                     onClick={() => openDrawer(s)}
                     className="cursor-pointer hover:[&>td]:bg-surface-2 [&>td]:h-[52px] [&>td]:border-b [&>td]:border-border [&>td]:px-4 [&>td]:whitespace-nowrap"
                   >
-                    <td className="max-w-[260px] truncate font-bold">{s.name}</td>
+                    <td className="font-bold"><ItemName truncate>{s.name}</ItemName></td>
                     <td>
                       <Phone value={s.phone} />
                     </td>
-                    <td className="max-w-[220px] truncate">
+                    <td className="max-w-[220px] truncate" title={s.email ?? undefined}>
                       {s.email ? <span dir="ltr">{s.email}</span> : <span className="text-text-3">—</span>}
                     </td>
-                    <td className="max-w-[260px] truncate text-text-2" dir="auto">
+                    <td className="max-w-[260px] truncate text-text-2" dir="auto" title={s.website ?? undefined}>
                       {s.website || <span className="text-text-3">—</span>}
                     </td>
                     <td className="text-end tabular-nums">{st ? formatNumber(st.count) : "—"}</td>

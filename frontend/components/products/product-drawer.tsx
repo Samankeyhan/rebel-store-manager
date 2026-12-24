@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Ban, CircleAlert, Info, Lock, RotateCcw } from "lucide-react"
 import { Btn, MoneyInput } from "@/components/record-sale/primitives"
@@ -236,7 +237,7 @@ export function ProductDrawer({
 
       {editing ? (
         <div className="flex flex-col gap-1 rounded-[10px] bg-surface-2 px-3 py-2.5 text-[13px]">
-          <span className="font-bold">{product.name}</span>
+          <ItemName className="font-bold">{product.name}</ItemName>
           <span className="flex items-center gap-1 text-xs text-text-3">
             <Info className="size-3" aria-hidden />
             {P.readOnlyNote}

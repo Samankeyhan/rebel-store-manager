@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Loader2, Lock, LockOpen } from "lucide-react"
 import { DateField } from "@/components/common/date-field"
 import { Money } from "@/components/common/money"
@@ -222,7 +223,7 @@ export function ClosingsTab({
               </dl>
               {c.note && (
                 <p dir="auto" className="text-xs text-text-2">
-                  {c.note}
+                  <ItemName>{c.note}</ItemName>
                 </p>
               )}
               {c.can_reopen === 1 && (

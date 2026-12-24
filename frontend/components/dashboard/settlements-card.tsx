@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { ChevronLeft, CircleCheck } from "lucide-react"
 import { badgeBase } from "@/components/common/status"
@@ -60,7 +61,7 @@ export function SettlementsCard({ pending, mobile }: { pending: Loader<PendingMe
               className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border py-3 last:border-b-0"
             >
               <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="truncate text-[13.5px] font-semibold">{m.name}</span>
+                <ItemName className="text-[13.5px] font-semibold">{m.name}</ItemName>
                 {m.is_active !== 1 && (
                   <span className={cn(badgeBase, "border border-dashed border-border-strong bg-card text-text-2 before:hidden")}>
                     {D.settleInactive}

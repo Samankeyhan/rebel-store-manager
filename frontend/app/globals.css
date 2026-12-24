@@ -234,3 +234,19 @@
     @apply font-sans;
   }
 }
+
+/* Long names must never widen the page. A scroll box has to be the containing block of the absolutely positioned
+   (sr-only) headers inside it, or they escape it; a native select is otherwise as wide as its longest option. Dialogs
+   and sheets hold names inside sentences, so any long word may break there. */
+@layer base {
+  :where(.overflow-x-auto) {
+    position: relative;
+  }
+  :where(select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :where([data-slot="dialog-content"], [data-slot="sheet-content"]) {
+    overflow-wrap: anywhere;
+  }
+}

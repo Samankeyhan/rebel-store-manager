@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ArrowLeftRight, Ban, Eye, FolderPlus, FolderTree, MoreHorizontal, Pencil, Plus, RotateCcw, TriangleAlert } from "lucide-react"
 import { StateShell } from "@/components/common/screen-states"
 import { ActiveBadge, Chip } from "@/components/products/badges"
@@ -199,7 +200,7 @@ export function CategoriesTab({
                       <div className={cn("flex flex-col gap-1 leading-tight", sub && "ps-7")}>
                         <span className="flex items-center gap-2">
                           {sub && <span className="h-px w-3 shrink-0 bg-border-strong" aria-hidden />}
-                          <span className={cn(sub ? "font-semibold" : "font-bold")}>{row.node.name}</span>
+                          <ItemName truncate className={cn(sub ? "font-semibold" : "font-bold")}>{row.node.name}</ItemName>
                           {sub && <Chip className="h-5">{C.subChip}</Chip>}
                         </span>
                         <Notes row={row} kind={kind} onMove={() => actions.onMove(row.node)} />
@@ -325,7 +326,7 @@ function MobileRow({ row, kind, actions }: { row: Row; kind: CategoryKind; actio
     <div className="flex items-start gap-2 px-3.5 py-3">
       <div className={cn("flex min-w-0 grow flex-col gap-1.5", !active && "opacity-55")}>
         <span className="flex items-center gap-2">
-          <span className={cn(sub ? "font-semibold" : "font-bold")}>{row.node.name}</span>
+          <ItemName className={cn(sub ? "font-semibold" : "font-bold")}>{row.node.name}</ItemName>
           {sub && <Chip className="h-5">{C.subChip}</Chip>}
         </span>
         <span className="flex items-center gap-2 text-xs">

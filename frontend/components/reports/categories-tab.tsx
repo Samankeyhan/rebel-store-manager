@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { ChevronDown, FolderOpen } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
@@ -74,7 +75,7 @@ function Consignment({ figures }: { figures: Figures }) {
 function Name({ row, onToggle }: { row: Row; onToggle: (key: string) => void }) {
   const label = (
     <>
-      <span className="min-w-0">{row.name}</span>
+      <ItemName>{row.name}</ItemName>
       {row.inactive && <span className="text-[11px] font-normal text-text-3">({R.inactiveCategory})</span>}
     </>
   )

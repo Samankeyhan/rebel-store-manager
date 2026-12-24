@@ -1,6 +1,7 @@
 "use client"
 
 import { Plus } from "lucide-react"
+import { ItemName } from "@/components/common/item-name"
 import { Btn, cardClass } from "@/components/record-sale/primitives"
 import type { ExpenseCategory } from "@/lib/api"
 import { E } from "./copy"
@@ -29,7 +30,7 @@ export function CategoryCard({ categories, onNew }: { categories: ExpenseCategor
           <ul>
             {categories.map((c) => (
               <li key={c.id} className="flex h-10 items-center border-b border-border px-2 text-[13.5px] last:border-b-0">
-                <span className="truncate">{c.name}</span>
+                <ItemName className="py-1">{c.name}</ItemName>
               </li>
             ))}
           </ul>

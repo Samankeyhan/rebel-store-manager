@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, Plus, ReceiptText } from "lucide-react"
@@ -96,7 +97,7 @@ export function RecentOrders({
             <span className="flex items-center justify-between gap-2 text-[13px]">
               <span className="flex min-w-0 items-center gap-2">
                 <ChannelBadge channel={o.channel} />
-                <span className="truncate">{o.customer_name || "—"}</span>
+                <ItemName>{o.customer_name || "—"}</ItemName>
               </span>
               <b>
                 <Money value={o.customer_total} />
@@ -150,7 +151,7 @@ export function RecentOrders({
                 <td>
                   <ChannelBadge channel={o.channel} />
                 </td>
-                <td className="max-w-[260px] truncate">{o.customer_name || "—"}</td>
+                <td><ItemName truncate>{o.customer_name || "—"}</ItemName></td>
                 <td>
                   <OrderStatusBadge order={o} />
                 </td>

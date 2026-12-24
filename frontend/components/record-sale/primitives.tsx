@@ -368,7 +368,7 @@ export function Alert({
     <div
       role={tone === "err" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-3 rounded-[10px] border px-4 py-3 text-[13px] leading-[21px] text-foreground",
+        "flex items-start gap-3 rounded-[10px] border px-4 py-3 text-[13px] leading-[21px] text-foreground [overflow-wrap:anywhere]",
         tone === "err" && "border-loss-border bg-loss-soft",
         tone === "warn" && "border-transparent bg-warn-soft",
         tone === "ok" && "border-transparent bg-profit-soft",

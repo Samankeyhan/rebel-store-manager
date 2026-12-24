@@ -102,7 +102,7 @@ function Gateways({ gateway }: { gateway: MoneyToCome["gateway"] }) {
     >
       {gateway.methods.map((method) => (
         <div key={method.payment_method_id} role="group" aria-label={method.name}>
-          <div className="bg-surface-2/60 px-4 py-1.5 text-[11.5px] font-semibold text-text-3">{method.name}</div>
+          <div className="bg-surface-2/60 px-4 py-1.5 text-[11.5px] font-semibold text-text-3 [overflow-wrap:anywhere]">{method.name}</div>
           <ul>
             {method.groups.map((g) => (
               <Row
@@ -181,7 +181,7 @@ function Consignees({ consignees }: { consignees: MoneyToCome["consignees"] }) {
         {consignees.rows.map((c) => (
           <Row
             key={c.consignee_id}
-            label={<bdi>{c.consignee_name}</bdi>}
+            label={<bdi className="min-w-0 [overflow-wrap:anywhere]">{c.consignee_name}</bdi>}
             sub={c.units_out > 0 ? goods(c.units_out, c.value_out_cost, c.value_out_price) : R.goodsUnits(0)}
           >
             <CashProfit cash={c.owed} profit={c.profit} />

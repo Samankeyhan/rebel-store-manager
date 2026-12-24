@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Check, ChevronLeft, CircleCheck, Loader2, Plus, RotateCw, Trash2 } from "lucide-react"
 import { DateField } from "@/components/common/date-field"
@@ -702,7 +703,7 @@ function DesktopPreview({ preview, product, qty }: { preview: BatchPreview; prod
                     isShort && "[&>td]:bg-loss-soft"
                   )}
                 >
-                  <td className="font-bold">{l.material_name}</td>
+                  <td className="font-bold"><ItemName truncate>{l.material_name}</ItemName></td>
                   <td>
                     <BasisMark perBatch={l.perBatch} />
                   </td>
@@ -775,7 +776,7 @@ function MobilePreview({ preview, product, qty }: { preview: BatchPreview; produ
             className={cn("flex items-center justify-between gap-3 border-t border-border px-3.5 py-2.5", isShort && "bg-loss-soft")}
           >
             <span className="flex min-w-0 flex-col">
-              <span className="text-[13px] font-bold">{l.material_name}</span>
+              <ItemName className="text-[13px] font-bold">{l.material_name}</ItemName>
               <span className="text-xs text-text-3">
                 {l.perBatch
                   ? R.perBatch

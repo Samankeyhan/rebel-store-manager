@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Pencil } from "lucide-react"
 import { Money } from "@/components/common/money"
 import { Btn, Help, cardClass } from "@/components/record-sale/primitives"
@@ -63,8 +64,8 @@ export function PositionCard({
           <h3 className="text-base font-bold text-heading">{monthTitle(row)}</h3>
           <span className="text-xs text-text-3">{C.untilDay(row.balance_day)}</span>
           {row.note && (
-            <span dir="auto" className="truncate text-xs text-text-2">
-              {row.note}
+            <span dir="auto" className="text-xs text-text-2">
+              <ItemName>{row.note}</ItemName>
             </span>
           )}
         </div>

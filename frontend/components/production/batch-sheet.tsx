@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Loader2 } from "lucide-react"
 import { Collapsible } from "@/components/common/collapsible"
 import { DrawerShell } from "@/components/products/drawer-shell"
@@ -62,11 +63,11 @@ export function BatchSheet({
       {batch && (
         <>
           <div className="flex flex-col gap-1 rounded-[10px] bg-surface-2 px-3 py-2.5 text-[13px]">
-            <span className="font-bold">{batch.product_name}</span>
+            <ItemName className="font-bold">{batch.product_name}</ItemName>
             <span className="text-text-3 tabular-nums">
               {formatJalaliDateTime(batch.production_date, timeZone)} · {R.batchFacts(batch.quantity_produced)}
             </span>
-            {batch.notes && <span className="text-text-3">{batch.notes}</span>}
+            {batch.notes && <ItemName className="text-text-3">{batch.notes}</ItemName>}
           </div>
           <Collapsible key={batch.id} label={R.costDetails} onFirstOpen={() => setRequested(batch.id)}>
             <div className="flex flex-col gap-2 pt-1">
@@ -98,7 +99,7 @@ function BatchMaterials({ detail, unitOf }: { detail: ProductionBatchDetail; uni
         <div key={m.id} className="flex items-start justify-between gap-3 border-b border-border py-2.5 text-[13px]">
           <span className="flex min-w-0 flex-col gap-1">
             <span className="flex items-center gap-1.5 font-bold">
-              {m.material_name}
+              <ItemName>{m.material_name}</ItemName>
               <TypeBadge type={m.material_type} />
             </span>
             <span className="text-xs text-text-3 tabular-nums">

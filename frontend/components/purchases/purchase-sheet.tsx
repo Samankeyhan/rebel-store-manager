@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ItemName } from "@/components/common/item-name"
 import { Eraser, FilePenLine, Loader2, Pencil } from "lucide-react"
 import { DrawerShell } from "@/components/products/drawer-shell"
 import { Alert, Btn } from "@/components/record-sale/primitives"
@@ -183,7 +184,7 @@ export function PurchaseSheet({
                   <li key={`${line.kind}-${line.id}`} className="flex items-start justify-between gap-4 border-b border-border py-2 last:border-b-0">
                     <span className="flex min-w-0 flex-col">
                       <span className="flex flex-wrap items-center gap-1.5 font-semibold">
-                        {line.item_name}
+                        <ItemName>{line.item_name}</ItemName>
                         <TypeTag type={line.item_type} />
                       </span>
                       <span className="text-xs text-text-3 tabular-nums">
