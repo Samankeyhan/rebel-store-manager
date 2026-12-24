@@ -10,6 +10,10 @@ from db.errors import ErrorCode, ValidationError
 DEFAULT_TIMEZONE = "Asia/Tehran"
 UTC = timezone.utc
 
+# The years a date may have: outside them, time-zone and Jalali arithmetic can overflow.
+MIN_YEAR = 1900
+MAX_YEAR = 2999
+
 _DATE_FORMAT = "%Y-%m-%d"
 _DATETIME_FORMAT = "%Y-%m-%d %H:%M"
 _STORED_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -138,6 +142,16 @@ def refuse_future_day(conn: sqlite3.Connection, day: date, field: str) -> None:
         )
 
 
+def _range_day(value: str, field: str) -> datetime:
+    try:
+        day = datetime.strptime(value.strip(), _DATE_FORMAT)
+    except ValueError:
+        raise ValidationError(f"Invalid date '{value}'. Expected 'YYYY-MM-DD'.", field=field) from None
+    if not MIN_YEAR <= day.year <= MAX_YEAR:
+        raise ValidationError(f"Date '{value}' is outside the years {MIN_YEAR}..{MAX_YEAR}.", field=field)
+    return day
+
+
 def to_utc_range(
     start_date: str | None,
     end_date: str | None,
@@ -146,18 +160,17 @@ def to_utc_range(
     """Convert a local calendar-day [start_date, end_date] range to a UTC
     [start, end) range suitable for `stored_value >= start AND stored_value < end`.
 
-    Either bound may be omitted (None in, None out).
+    Either bound may be omitted (None in, None out). A day that does not exist, or a year outside
+    MIN_YEAR..MAX_YEAR, is a ValidationError (field start_date / end_date).
     """
     tz = _get_timezone(conn)
     start_utc = None
     end_exclusive_utc = None
 
     if start_date is not None:
-        start_local = datetime.strptime(start_date.strip(), _DATE_FORMAT)
-        start_utc = _local_to_utc_text(start_local, tz)
+        start_utc = _local_to_utc_text(_range_day(start_date, "start_date"), tz)
 
     if end_date is not None:
-        end_local = datetime.strptime(end_date.strip(), _DATE_FORMAT) + timedelta(days=1)
-        end_exclusive_utc = _local_to_utc_text(end_local, tz)
+        end_exclusive_utc = _local_to_utc_text(_range_day(end_date, "end_date") + timedelta(days=1), tz)
 
     return start_utc, end_exclusive_utc

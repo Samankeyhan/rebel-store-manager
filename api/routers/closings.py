@@ -1,8 +1,10 @@
 import sqlite3
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
 from api.deps import get_db
+from api.schemas.common import DateStr
 from api.schemas.closings import (
     ClosingCreate,
     ClosingForDayOut,
@@ -30,7 +32,7 @@ def read_closings(conn: sqlite3.Connection = Depends(get_db)) -> list[ClosingOut
 
 @router.get("/closings/for-day", response_model=ClosingForDayOut)
 def for_day(
-    date: str = Query(description="A local day, YYYY-MM-DD"), conn: sqlite3.Connection = Depends(get_db)
+    date: Annotated[DateStr, Query(description="A local day, YYYY-MM-DD")], conn: sqlite3.Connection = Depends(get_db)
 ) -> ClosingForDayOut:
     """The closing whose period contains the day, for the closed-day warning of the forms (section 11)."""
     return ClosingForDayOut.model_validate({"closing": closing_for_day(conn, validate_calendar_date(date))})

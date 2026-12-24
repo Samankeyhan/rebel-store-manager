@@ -1,10 +1,21 @@
+from datetime import date
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, Strict, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, Strict, StringConstraints, model_validator
 
 from db.constants import MAX_MONEY, MAX_QUANTITY, MAX_WHOLE_QUANTITY
+from db.timeutil import MAX_YEAR, MIN_YEAR, validate_calendar_date
 
-DateStr = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+def _real_day(value: str) -> str:
+    """A day that exists and lies in the years db/ can work with; anything else is 422, never a 500."""
+    validate_calendar_date(value)
+    if not MIN_YEAR <= date.fromisoformat(value).year <= MAX_YEAR:
+        raise ValueError(f"the year must be between {MIN_YEAR} and {MAX_YEAR}")
+    return value
+
+
+# A local calendar day, "YYYY-MM-DD" (Gregorian). Every date the API takes is this type.
+DateStr = Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"), AfterValidator(_real_day)]
 
 RIAL_DESCRIPTION = "Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)"
 

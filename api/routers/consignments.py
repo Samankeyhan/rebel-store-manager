@@ -3,6 +3,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, Response
 
 from api.deps import get_db
+from api.schemas.common import DateStr
 from api.schemas.consignments import (
     AllocationPreviewOut,
     ConsigneeCreate,
@@ -240,8 +241,8 @@ def build_payment(conn: sqlite3.Connection, payment_id: int) -> ConsigneePayment
 @router.get("/consignee-payments", response_model=list[ConsigneePaymentOut])
 def read_consignee_payments(
     consignee_id: int | None = None,
-    start_date: str | None = None,
-    end_date: str | None = None,
+    start_date: DateStr | None = None,
+    end_date: DateStr | None = None,
     conn: sqlite3.Connection = Depends(get_db),
 ) -> list[ConsigneePaymentOut]:
     """Money received from consignees, newest first, with how each payment was spread. Dates are local days."""
@@ -295,7 +296,7 @@ def remove_consignee_payment(payment_id: int, conn: sqlite3.Connection = Depends
 
 @router.get("/consignment/summary", response_model=ConsignmentSummaryOut)
 def read_consignment_summary(
-    start_date: str | None = None, end_date: str | None = None, conn: sqlite3.Connection = Depends(get_db)
+    start_date: DateStr | None = None, end_date: DateStr | None = None, conn: sqlite3.Connection = Depends(get_db)
 ) -> ConsignmentSummaryOut:
     """Per consignee and in total: goods still out, what is owed now, and for the local days start_date..end_date the sales
     reported and the money received. Payments are cash, never P&L, never part of a settlement."""

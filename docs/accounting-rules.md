@@ -13,6 +13,7 @@ Money was stored in integer Toman before migration 009, which multiplied every m
 - An expense_date or postage paid_date after today_local() is refused when recording and when editing (422 DATE_IN_FUTURE, field = that date; only the day is compared). An edit that leaves the local day unchanged keeps the stored time of day and is not re-checked.
 - A backdated sale (order_date before today) moves only order_date and what follows from it; the cost, stock and packaging figures are still today's (section 7, Backdated orders).
 - All conversions go through db/timeutil.py. No other module does timezone arithmetic.
+- A date the API takes is a Gregorian day that exists, in the years 1900–2999 (`api/schemas/common.py` `DateStr`; `to_utc_range` refuses the same). Anything else is 422, never a server error.
 
 ## 2. Inventory costing — weighted average
 When stock comes in:
