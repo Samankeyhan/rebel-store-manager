@@ -1,9 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
-import { Ban, CircleAlert, Info, Lock, RotateCcw } from "lucide-react"
+import { Ban, CircleAlert, Lock, RotateCcw } from "lucide-react"
 import { Btn, MoneyInput } from "@/components/record-sale/primitives"
 import {
   ApiError,
