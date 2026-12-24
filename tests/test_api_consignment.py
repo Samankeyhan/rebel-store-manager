@@ -148,6 +148,16 @@ def test_handover_refusals_use_the_typed_envelope(client, consignee, product):
     assert _stock(client, product) == 10
 
 
+def test_the_handover_sheet_downloads_as_a_pdf(client, consignee, product):
+    handover = _handover(client, consignee, product)
+    response = client.get(f"/consignments/{handover['id']}/sheet.pdf")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert f"handover_{handover['consignment_number']}.pdf" in response.headers["content-disposition"]
+    assert response.content.startswith(b"%PDF")
+    assert client.get("/consignments/999/sheet.pdf").status_code == 404
+
+
 def test_a_handover_is_edited_and_cancelled_over_http(client, consignee, product):
     handover = _handover(client, consignee, product, 4)
     line_id = handover["lines"][0]["id"]

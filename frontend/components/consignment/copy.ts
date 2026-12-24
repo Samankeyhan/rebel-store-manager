@@ -200,6 +200,7 @@ export const C = {
   hoCancelled: "این تحویل باطل شده است",
   hoCancelledBody: (reason: string) => `دلیل: ${reason}`,
   hoDiscount: (p: string) => `تخفیف ${toPersianDigits(p)}٪`,
+  hoPrint: "چاپ رسید تحویل", // NEW
   hoEdit: "ویرایش تحویل",
   hoCancel: "باطل‌کردن تحویل",
   hoUnits: "تعداد کل",

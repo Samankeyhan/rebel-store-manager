@@ -4,7 +4,7 @@ import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { Loader2, Pencil, RotateCw, TriangleAlert, XCircle } from "lucide-react"
+import { Loader2, Pencil, Printer, RotateCw, TriangleAlert, XCircle } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { DateField } from "@/components/common/date-field"
 import { Money } from "@/components/common/money"
@@ -17,6 +17,7 @@ import {
   cancelHandover,
   getHandover,
   getHandoverCancelPreview,
+  handoverSheetUrl,
   updateHandover,
   type Handover,
   type HandoverCancelPreview,
@@ -123,18 +124,24 @@ export function HandoverPage() {
             </span>
             {h.notes && <ItemName className="text-xs text-text-2">{h.notes}</ItemName>}
           </div>
-          {isActive && (
-            <div className={cn("flex flex-wrap gap-2", mobile && "w-full [&>*]:grow")}>
-              <Btn size={size} onClick={() => setDialog("edit")}>
-                <Pencil className="size-4" />
-                {C.hoEdit}
-              </Btn>
-              <Btn size={size} disabled={blockerTexts.length > 0 || cancelPreview === null} onClick={() => setDialog("cancel")}>
-                <XCircle className="size-4" />
-                {C.hoCancel}
-              </Btn>
-            </div>
-          )}
+          <div className={cn("flex flex-wrap gap-2", mobile && "w-full [&>*]:grow")}>
+            <a href={handoverSheetUrl(h.id)} className={btnClass("outline", size)}>
+              <Printer className="size-4" />
+              {C.hoPrint}
+            </a>
+            {isActive && (
+              <>
+                <Btn size={size} onClick={() => setDialog("edit")}>
+                  <Pencil className="size-4" />
+                  {C.hoEdit}
+                </Btn>
+                <Btn size={size} disabled={blockerTexts.length > 0 || cancelPreview === null} onClick={() => setDialog("cancel")}>
+                  <XCircle className="size-4" />
+                  {C.hoCancel}
+                </Btn>
+              </>
+            )}
+          </div>
         </div>
         {isActive && blockerTexts.length > 0 && (
           <InlineMessage severity="warn" icon="lock">

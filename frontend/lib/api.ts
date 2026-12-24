@@ -117,6 +117,10 @@ export function getRecipe(productId: number): Promise<Recipe> {
 }
 
 /** Direct link to the invoice PDF; the backend sends it as an attachment. */
+export function handoverSheetUrl(consignmentId: number): string {
+  return apiUrl(API_URL, `/consignments/${consignmentId}/sheet.pdf`)
+}
+
 export function invoicePdfUrl(orderId: number): string {
   return apiUrl(API_URL, `/orders/${orderId}/invoice.pdf`)
 }

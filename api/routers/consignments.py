@@ -1,4 +1,6 @@
 import sqlite3
+import tempfile
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Response
 
@@ -56,6 +58,7 @@ from db.consignments import (
     update_handover,
 )
 from db.orders import get_order
+from pdf.handover_sheet import generate_handover_pdf
 
 router = APIRouter(tags=["consignment"])
 
@@ -180,6 +183,23 @@ def create_handover(body: HandoverCreate, conn: sqlite3.Connection = Depends(get
 @router.get("/consignments/{consignment_id}", response_model=HandoverOut)
 def read_handover(consignment_id: int, conn: sqlite3.Connection = Depends(get_db)) -> HandoverOut:
     return build_handover(conn, consignment_id)
+
+
+@router.get(
+    "/consignments/{consignment_id}/sheet.pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def read_handover_sheet(consignment_id: int, conn: sqlite3.Connection = Depends(get_db)) -> Response:
+    """The hand-over sheet to print and sign (consignment prices, never a cost). 404 unknown id."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        pdf_path = Path(generate_handover_pdf(conn, consignment_id, output_dir=tmp_dir))
+        content = pdf_path.read_bytes()
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{pdf_path.name}"'},
+    )
 
 
 @router.patch("/consignments/{consignment_id}", response_model=HandoverOut)
