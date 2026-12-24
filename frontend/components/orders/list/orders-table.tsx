@@ -97,7 +97,7 @@ export function OrdersTable({
 
   return (
     <>
-      <div role="tablist" aria-label={L.tabsAria} className="flex gap-1 overflow-x-auto border-b border-border">
+      <div role="tablist" aria-label={L.tabsAria} className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)]">
         {tabs.map((t) => {
           const on = status === t.id
           return (
@@ -108,7 +108,7 @@ export function OrdersTable({
               aria-selected={on}
               onClick={() => onStatus(t.id)}
               className={cn(
-                "-mb-px inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-[13.5px] font-semibold whitespace-nowrap text-text-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
+                "inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-[13.5px] font-semibold whitespace-nowrap text-text-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
                 on && "border-primary text-heading"
               )}
             >
@@ -126,7 +126,8 @@ export function OrdersTable({
         })}
       </div>
 
-      <section className={cn(cardClass, "overflow-hidden")}>
+      {/* isolate: the pinned columns' z-index stays inside the card, under the page header */}
+      <section className={cn(cardClass, "isolate overflow-hidden")}>
         <div className="flex flex-wrap gap-x-7 gap-y-1 border-b border-border px-4 py-3 text-[13px]">
           <span className="text-text-3">
             {status ? L.pageCountStatus(pageRows.length, statusName(status)) : L.pageCount(pageRows.length)}

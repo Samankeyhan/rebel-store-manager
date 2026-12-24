@@ -295,7 +295,7 @@ export function ConsigneePage() {
     )
 
   const tabBar = (
-    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border" aria-label={d.name}>
+    <div role="tablist" className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)]" aria-label={d.name}>
       {tabs.map((t) => {
         const on = tab === t.id
         return (
@@ -306,7 +306,7 @@ export function ConsigneePage() {
             aria-selected={on}
             onClick={() => setTab(t.id)}
             className={cn(
-              "-mb-px inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-[13.5px] font-semibold whitespace-nowrap text-text-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
+              "inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-[13.5px] font-semibold whitespace-nowrap text-text-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
               on && "border-primary text-heading"
             )}
           >
