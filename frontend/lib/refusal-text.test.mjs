@@ -34,6 +34,38 @@ test("the catch-all, an unknown code and no code keep the message", () => {
   assert.equal(refusalMessage("toString", {}, "x"), "x")
 })
 
+test("an English message that quotes a Persian name gets the code's Persian text", () => {
+  assert.equal(
+    refusalMessage("COST_ALREADY_SET", { item_name: "کاغذ" }, "Material 'کاغذ' already has a unit cost"),
+    "بهای «کاغذ» قبلاً ثبت شده است. صفحه را تازه کنید.",
+  )
+  // The name may come first, and may be longer than the English around it.
+  assert.equal(
+    refusalMessage("MONTH_ALREADY_SETTLED", {}, "درگاه آزمایشی فروشگاه's month 1405/08 is already settled (settlement #3)."),
+    "این ماه قبلاً تسویه شده است.",
+  )
+  assert.equal(
+    refusalMessage("CONFLICT", {}, "Material 'کاغذ گلاسهٔ صد و پنجاه گرمی' is not active"),
+    REFUSAL_TEXTS.CONFLICT,
+  )
+  assert.equal(refusalMessage("CONFLICT", {}, "Supplier «چاپخانهٔ نمونه» is not active"), REFUSAL_TEXTS.CONFLICT)
+})
+
+test("an English message that quotes a Persian name is kept when the code is unknown or missing", () => {
+  const message = "Material 'کاغذ' already has a unit cost"
+  assert.equal(refusalMessage("SOMETHING_NEW", {}, message), message)
+  assert.equal(refusalMessage("APP_ERROR", {}, message), message)
+  assert.equal(refusalMessage(null, null, message), message)
+  assert.equal(refusalMessage(undefined, {}, message), message)
+})
+
 test("a message the backend already sends in Persian is kept", () => {
-  assert.equal(refusalMessage("CONFLICT", {}, "این کار انجام نشد"), "این کار انجام نشد")
+  for (const message of [
+    "این کار انجام نشد",
+    "این روز در دورهٔ بسته‌شدهٔ ۱۴۰۵/۰۷/۰۱ تا ۱۴۰۵/۰۷/۳۰ است؛ ثبت آن سود آن دوره را تغییر می‌دهد",
+    "سفارش INV-000012 قبلاً تبدیل شده است.",
+    "محصول «Sample Tape» موجود نیست.",
+  ]) {
+    assert.equal(refusalMessage("CONFLICT", {}, message), message)
+  }
 })
