@@ -50,6 +50,12 @@ class ProductCreate(BaseModel):
     made_to_order: bool = False
 
 
+class ProductRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+
+
 class ProductPricesUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

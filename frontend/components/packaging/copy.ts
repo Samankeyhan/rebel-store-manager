@@ -29,7 +29,7 @@ export const K = {
   inactiveNote: "این کیت غیرفعال است و در ثبت فروش انتخاب نمی‌شود.", // NEW
   reactivate: "فعال کردن دوباره",
   toastReactivated: (name: string) => `کیت «${name}» دوباره فعال شد`, // NEW
-  nameReadOnly: "نام کیت پس از ساخت قابل تغییر نیست.", // NEW
+  rename: "تغییر نام", // NEW
   colMaterial: "متریال",
   colQty: "مقدار در هر کیت",
   colUnitCost: "بهای واحد فعلی",
@@ -65,6 +65,7 @@ export const K = {
   nameRequired: "نام کیت را وارد کنید.", // NEW
   create: "ساخت کیت", // NEW
   cancel: "انصراف",
+  save: "ذخیره", // NEW
   toastCreated: (name: string) => `کیت «${name}» ساخته شد`, // NEW
 
   // deactivate

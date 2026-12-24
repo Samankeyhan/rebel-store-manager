@@ -100,7 +100,6 @@ export function NewKitDialog({
         />
         {nameError && <FieldError>{K.nameRequired}</FieldError>}
         {duplicate && <FieldError>{duplicate}</FieldError>}
-        <span className="text-xs text-text-3">{K.nameReadOnly}</span>
       </div>
     </DrawerShell>
   )

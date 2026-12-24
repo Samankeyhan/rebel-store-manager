@@ -10,6 +10,7 @@ from api.schemas.products import (
     ProductCreate,
     ProductOut,
     ProductPricesUpdate,
+    ProductRename,
 )
 from db.errors import NotFoundError
 from db.products import (
@@ -20,6 +21,7 @@ from db.products import (
     reactivate_product,
     set_made_to_order,
     set_product_category,
+    rename_product,
     set_product_cost,
     update_product_prices,
 )
@@ -60,6 +62,13 @@ def create_product(
         wholesale_price=body.wholesale_price,
         made_to_order=body.made_to_order,
     )
+    return build_product(conn, product_id)
+
+
+@router.patch("/products/{product_id}", response_model=ProductOut)
+def rename(product_id: int, body: ProductRename, conn: sqlite3.Connection = Depends(get_db)) -> ProductOut:
+    """The name only; prices, category and cost have their own endpoints."""
+    rename_product(conn, product_id, body.name)
     return build_product(conn, product_id)
 
 

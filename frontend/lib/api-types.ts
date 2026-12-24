@@ -53,7 +53,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename
+         * @description The name only; prices, category and cost have their own endpoints.
+         */
+        patch: operations["rename_products__product_id__patch"];
         trace?: never;
     };
     "/products/{product_id}/prices": {
@@ -1518,7 +1522,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Rename Packaging Kit */
+        patch: operations["rename_packaging_kit_packaging_kits__kit_id__patch"];
         trace?: never;
     };
     "/packaging/kits/{kit_id}/items": {
@@ -6659,6 +6664,11 @@ export interface components {
             /** Packaging Kit Id */
             packaging_kit_id: number;
         };
+        /** KitRename */
+        KitRename: {
+            /** Name */
+            name: string;
+        };
         /** LaterCostEvent */
         LaterCostEvent: {
             /** Reason */
@@ -7178,10 +7188,12 @@ export interface components {
         };
         /**
          * MaterialUpdate
-         * @description Only min_stock is editable: omitted = unchanged, null = clear.
+         * @description The name and min_stock are editable: omitted = unchanged; min_stock null = clear, the name cannot be cleared.
          *     Negative, non-number or a minimum on a SERVICE material: 422 (field "min_stock").
          */
         MaterialUpdate: {
+            /** Name */
+            name?: string | null;
             /** Min Stock */
             min_stock?: number | null;
         };
@@ -9089,6 +9101,11 @@ export interface components {
             product_id: number;
             /** Product Name */
             product_name: string;
+        };
+        /** ProductRename */
+        ProductRename: {
+            /** Name */
+            name: string;
         };
         /** ProductionBatchDetailOut */
         ProductionBatchDetailOut: {
@@ -11527,6 +11544,68 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rename_products__product_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductRename"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -17217,6 +17296,68 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitDetailOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rename_packaging_kit_packaging_kits__kit_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KitRename"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

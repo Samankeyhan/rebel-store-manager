@@ -13,7 +13,7 @@ import {
 import Link from "next/link"
 import { Btn, MoneyInput, btnClass } from "@/components/record-sale/primitives"
 import { Money } from "@/components/common/money"
-import { ApiError, createMaterial, updateMaterial, type CategoryTree, type Material } from "@/lib/api"
+import { ApiError, createMaterial, updateMaterial, type CategoryTree, type Material, type MaterialUpdate } from "@/lib/api"
 import { categoryPath } from "@/lib/category-path"
 import { minStockChanged, parseMinStock } from "@/lib/min-stock"
 import { formatQuantity, parseDecimal, quantityText } from "@/lib/persian-numbers"
@@ -89,7 +89,7 @@ export function MaterialDrawer({
   if (target !== openedFor) {
     setOpenedFor(target)
     if (target !== null) {
-      setName("")
+      setName(material?.name ?? "")
       setType("STOCK")
       setUnit(DEFAULT_UNIT)
       setUnitCost(0)
@@ -109,7 +109,7 @@ export function MaterialDrawer({
   const shownUnit = editing ? unitLabel(material.unit) : unit
   const stock = stockText.trim() === "" ? 0 : parseDecimal(stockText)
   const minParse = parseMinStock(minText)
-  const nameError = !editing && touched && !name.trim()
+  const nameError = touched && !name.trim()
   const stockError = !editing && touched && type === "STOCK" && (stock == null || stock < 0)
   const minError = isStock && ((touched && !minParse.ok) || minRefused)
 
@@ -134,18 +134,20 @@ export function MaterialDrawer({
   }
 
   const saveEdit = async (m: Material) => {
-    if (m.type !== "STOCK" || !minDirty) {
-      onClose()
-      return
+    if (!name.trim()) return
+    const body: MaterialUpdate = {}
+    if (name.trim() !== m.name) body.name = name.trim()
+    if (m.type === "STOCK" && minDirty) {
+      if (!minParse.ok) return
+      if (minStockChanged(m.min_stock, minParse)) body.min_stock = minParse.value
     }
-    if (!minParse.ok) return
-    if (!minStockChanged(m.min_stock, minParse)) {
+    if (Object.keys(body).length === 0) {
       onClose()
       return
     }
     setBusy(true)
     try {
-      const updated = await updateMaterial(m.id, { min_stock: minParse.value })
+      const updated = await updateMaterial(m.id, body)
       onSaved(updated, P.toastSaved)
     } catch (e) {
       fail(e)
@@ -229,28 +231,38 @@ export function MaterialDrawer({
       title={editing ? P.editMaterialTitle : P.addMaterialTitle}
       busy={busy}
       footer={
-        editing && !isStock ? (
-          <Btn onClick={onClose}>{P.close}</Btn>
-        ) : (
-          <>
-            <Btn variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={save}>
-              {busy && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />}
-              {P.save}
-            </Btn>
-            <Btn disabled={busy} onClick={onClose}>
-              {P.cancel}
-            </Btn>
-          </>
-        )
+        <>
+          <Btn variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={save}>
+            {busy && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />}
+            {P.save}
+          </Btn>
+          <Btn disabled={busy} onClick={onClose}>
+            {P.cancel}
+          </Btn>
+        </>
       }
     >
       {error && <SaveError {...error} />}
 
       {editing ? (
         <>
-          <ReadOnly label={P.fieldMatName}>
-            <ItemName className="font-semibold text-heading">{material.name}</ItemName>
-          </ReadOnly>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="mf-name" className="text-[13px] font-semibold">
+              {P.fieldMatName}
+            </label>
+            <input
+              id="mf-name"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setDuplicateName(null)
+              }}
+              className={textInputClass(mobile, nameError || duplicateName != null)}
+              aria-invalid={nameError || duplicateName != null || undefined}
+            />
+            {nameError && <FieldError>{P.nameRequired}</FieldError>}
+            {duplicateName && <FieldError>{duplicateName}</FieldError>}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <ReadOnly label={P.fieldCategory}>
               <ItemName>{categoryPath(material) || P.noCategory}</ItemName>

@@ -354,6 +354,15 @@ export function createMaterial(body: MaterialCreate): Promise<Material> {
  * Only min_stock is editable: omitted = unchanged, null = no minimum. 422 with
  * field "min_stock" for a negative value or a minimum on a SERVICE material.
  */
+/** The name only; history is linked by id and an invoice printed again shows the new name. */
+export function renameProduct(productId: number, name: string): Promise<Product> {
+  return apiFetch<Product>(`/products/${productId}`, { method: "PATCH", body: JSON.stringify({ name }) })
+}
+
+export function renameKit(kitId: number, name: string): Promise<KitDetail> {
+  return apiFetch<KitDetail>(`/packaging/kits/${kitId}`, { method: "PATCH", body: JSON.stringify({ name }) })
+}
+
 export function updateMaterial(materialId: number, body: MaterialUpdate): Promise<Material> {
   return apiFetch<Material>(`/materials/${materialId}`, { method: "PATCH", body: JSON.stringify(body) })
 }

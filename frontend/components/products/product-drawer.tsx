@@ -8,6 +8,7 @@ import { Btn, MoneyInput } from "@/components/record-sale/primitives"
 import {
   ApiError,
   createProduct,
+  renameProduct,
   setMadeToOrder,
   setProductCategory,
   updateProductPrices,
@@ -113,7 +114,7 @@ export function ProductDrawer({
   }
 
   const wholesaleAbove = retail !== null && wholesale !== null && wholesale > retail
-  const nameError = touched && !editing && !name.trim()
+  const nameError = touched && !name.trim()
   const categoryMissing = touched && category == null
   const categoryMessage = categoryMissing ? P.categoryRequired : categoryError
 
@@ -122,7 +123,7 @@ export function ProductDrawer({
     setError(null)
     setCategoryError(null)
     setDuplicateName(null)
-    if (category == null || (!editing && !name.trim()) || retail === null || wholesale === null) return
+    if (category == null || !name.trim() || retail === null || wholesale === null) return
     setBusy(true)
     try {
       if (!editing) {
@@ -136,17 +137,23 @@ export function ProductDrawer({
         onSaved(created, P.toastProductAdded(created.name))
         return
       }
-      // Send only what changed: the category move and the prices are
+      // Send only what changed: the name, the category move and the prices are
       // separate endpoints, and the API leaves omitted prices untouched.
       const changes: { retail_price?: number; wholesale_price?: number } = {}
       if (retail !== product.retail_price) changes.retail_price = retail
       if (wholesale !== product.wholesale_price) changes.wholesale_price = wholesale
       const moved = category !== product.category_id
-      if (!moved && Object.keys(changes).length === 0) {
+      const renamed = name.trim() !== product.name
+      if (!renamed && !moved && Object.keys(changes).length === 0) {
         onClose()
         return
       }
       let updated = product
+      // First, so a taken name is reported before anything else is saved.
+      if (renamed) {
+        updated = await renameProduct(product.id, name.trim())
+        onSaved(updated, P.toastSaved, false)
+      }
       if (moved) {
         updated = await setProductCategory(product.id, category)
         // Keep the move even if the price save below fails.
@@ -235,32 +242,25 @@ export function ProductDrawer({
     >
       {error && <SaveError {...error} />}
 
-      {editing ? (
-        <div className="flex flex-col gap-1 rounded-[10px] bg-surface-2 px-3 py-2.5 text-[13px]">
-          <ItemName className="font-bold">{product.name}</ItemName>
-          <span className="flex items-center gap-1 text-xs text-text-3">
-            <Info className="size-3" aria-hidden />
-            {P.readOnlyNote}
+      <Field label={P.fieldName} htmlFor="pf-name">
+        <input
+          id="pf-name"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value)
+            setDuplicateName(null)
+          }}
+          className={textInputClass(mobile, nameError || duplicateName != null)}
+          aria-invalid={nameError || duplicateName != null || undefined}
+        />
+        {nameError && <FieldError>{P.nameRequired}</FieldError>}
+        {duplicateName && <FieldError>{duplicateName}</FieldError>}
+        {editing && name.trim() !== product.name && (
+          <span role="status" className="text-xs text-warn">
+            {P.renameWarning}
           </span>
-        </div>
-      ) : (
-        <>
-          <Field label={P.fieldName} htmlFor="pf-name">
-            <input
-              id="pf-name"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
-                setDuplicateName(null)
-              }}
-              className={textInputClass(mobile, nameError || duplicateName != null)}
-              aria-invalid={nameError || duplicateName != null || undefined}
-            />
-            {nameError && <FieldError>{P.nameRequired}</FieldError>}
-            {duplicateName && <FieldError>{duplicateName}</FieldError>}
-          </Field>
-        </>
-      )}
+        )}
+      </Field>
 
       <Field label={P.fieldCategory} htmlFor="pf-category">
         <CategoryPicker

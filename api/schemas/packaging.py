@@ -42,6 +42,12 @@ class KitCreate(BaseModel):
     name: str
 
 
+class KitRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+
+
 class KitItemCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

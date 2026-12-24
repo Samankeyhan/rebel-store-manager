@@ -1,9 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { nameDuplicateMessage } from "@/components/common/copy"
 import { ItemName } from "@/components/common/item-name"
+import { textInputClass } from "@/components/products/drawer-shell"
+import { duplicateEntity, isNameDuplicate } from "@/lib/error-codes"
 import Link from "next/link"
-import { Ban, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react"
+import { Ban, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { ItemPicker, type PickerItem } from "@/components/common/item-picker"
 import { ChannelBadge } from "@/components/common/status"
 import { unitLabel } from "@/components/products/figures"
@@ -12,6 +15,7 @@ import {
   ApiError,
   addKitItem,
   reactivateKit,
+  renameKit,
   removeKitItem,
   updateKitItem,
   type KitDetail,
@@ -71,6 +75,10 @@ export function KitEditor({
   const [addError, setAddError] = React.useState<string | null>(null)
   const [reactivating, setReactivating] = React.useState(false)
   const [reactivateError, setReactivateError] = React.useState<string | null>(null)
+  /** The new name being typed; null = not renaming. */
+  const [newName, setNewName] = React.useState<string | null>(null)
+  const [renaming, setRenaming] = React.useState(false)
+  const [renameError, setRenameError] = React.useState<string | null>(null)
 
   const [shownFor, setShownFor] = React.useState(kit.id)
   if (kit.id !== shownFor) {
@@ -79,6 +87,32 @@ export function KitEditor({
     setRowErrors({})
     setAddError(null)
     setReactivateError(null)
+    setNewName(null)
+    setRenameError(null)
+  }
+
+  const saveName = async () => {
+    const name = newName?.trim()
+    if (renaming || name == null) return
+    if (!name) {
+      setRenameError(K.nameRequired)
+      return
+    }
+    if (name === kit.name) {
+      setNewName(null)
+      return
+    }
+    setRenaming(true)
+    setRenameError(null)
+    try {
+      onSaved(await renameKit(kit.id, name))
+      setNewName(null)
+    } catch (e) {
+      if (e instanceof ApiError && isNameDuplicate(e)) setRenameError(nameDuplicateMessage(duplicateEntity(e)))
+      else setRenameError(e instanceof ApiError ? e.message : String(e))
+    } finally {
+      setRenaming(false)
+    }
   }
 
   /** Not destructive, so no confirmation: flips is_active back to 1. */
@@ -232,11 +266,56 @@ export function KitEditor({
   return (
     <section className={cn(cardClass, "min-w-0 grow overflow-hidden")} aria-labelledby="kit-title">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
-        <div className="flex flex-col">
-          <h2 id="kit-title" className="text-base font-bold text-heading">
-            <ItemName>{kit.name}</ItemName>
-          </h2>
-          <span className="text-xs text-text-3">{active ? `${K.savesNote} ${K.nameReadOnly}` : K.inactiveNote}</span>
+        <div className="flex min-w-0 grow basis-52 flex-col gap-1">
+          <div className={cn("flex items-center gap-1.5", newName !== null && "sr-only")}>
+            <h2 id="kit-title" className="min-w-0 text-base font-bold text-heading">
+              <ItemName>{kit.name}</ItemName>
+            </h2>
+            {newName === null && (
+              <button
+                type="button"
+                aria-label={K.rename}
+                title={K.rename}
+                className="shrink-0 rounded-md p-1.5 text-text-3 hover:bg-surface-2 hover:text-heading"
+                onClick={() => {
+                  setRenameError(null)
+                  setNewName(kit.name)
+                }}
+              >
+                <Pencil className="size-3.5" aria-hidden />
+              </button>
+            )}
+          </div>
+          {newName !== null && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                autoFocus
+                aria-label={K.fieldName}
+                value={newName}
+                onChange={(e) => {
+                  setNewName(e.target.value)
+                  setRenameError(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    void saveName()
+                  }
+                }}
+                aria-invalid={!!renameError || undefined}
+                className={cn(textInputClass(mobile, !!renameError), "min-w-0 grow basis-40")}
+              />
+              <Btn size="sm" variant="primary" disabled={renaming} aria-busy={renaming || undefined} onClick={() => void saveName()}>
+                {renaming && <Loader2 className="size-3.5 animate-spin" />}
+                {K.save}
+              </Btn>
+              <Btn size="sm" disabled={renaming} onClick={() => setNewName(null)}>
+                {K.cancel}
+              </Btn>
+            </div>
+          )}
+          {renameError && newName !== null && <InlineMessage severity="error">{renameError}</InlineMessage>}
+          <span className="text-xs text-text-3">{active ? K.savesNote : K.inactiveNote}</span>
         </div>
         {active ? (
           <Btn size="sm" className="border-loss-border text-loss hover:bg-loss-soft" onClick={onDeactivate}>

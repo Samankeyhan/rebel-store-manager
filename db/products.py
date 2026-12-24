@@ -128,6 +128,20 @@ def update_product_prices(
 
 
 @audited()
+def rename_product(conn: sqlite3.Connection, product_id: int, name: str) -> None:
+    """A new name. Orders, movements and reports are linked by id, so history follows; an invoice printed again
+    shows the new name (accounting rules section 16)."""
+    if get_product(conn, product_id) is None:
+        raise NotFoundError(f"Product with id {product_id} does not exist")
+    stored = _validate_name(name)
+    with duplicate_guard(conn, "products", stored, exclude_id=product_id):
+        with transaction(conn):
+            conn.execute(
+                "UPDATE products SET name = ?, name_key = ? WHERE id = ?", (stored, name_key(stored), product_id)
+            )
+
+
+@audited()
 def set_product_cost(conn: sqlite3.Connection, product_id: int, unit_cost: int) -> None:
     """Gives a product that has no cost yet (unit_cost NULL) its unit cost. Only that: no stock movement, quantity
     and past rows untouched (accounting rules section 2). Any other cost, 0 included: COST_ALREADY_SET."""

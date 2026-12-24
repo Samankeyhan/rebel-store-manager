@@ -57,6 +57,20 @@ def create_kit(conn: sqlite3.Connection, name: str) -> int:
     return cursor.lastrowid
 
 
+@audited()
+def rename_kit(conn: sqlite3.Connection, kit_id: int, name: str) -> None:
+    """A new name for a kit; orders that used it are linked by id."""
+    _get_kit_row(conn, kit_id)
+    stored = stored_form(name) if isinstance(name, str) else ""
+    if not stored:
+        raise ValidationError("name is required and cannot be empty", field="name")
+    with duplicate_guard(conn, "packaging_kits", stored, exclude_id=kit_id):
+        with transaction(conn):
+            conn.execute(
+                "UPDATE packaging_kits SET name = ?, name_key = ? WHERE id = ?", (stored, name_key(stored), kit_id)
+            )
+
+
 def list_kits(conn: sqlite3.Connection, active_only: bool = True) -> list[dict]:
     if active_only:
         rows = conn.execute(

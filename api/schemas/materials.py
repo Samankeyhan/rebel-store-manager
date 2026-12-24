@@ -49,9 +49,10 @@ class MaterialCostSet(BaseModel):
 
 
 class MaterialUpdate(BaseModel):
-    """Only min_stock is editable: omitted = unchanged, null = clear.
+    """The name and min_stock are editable: omitted = unchanged; min_stock null = clear, the name cannot be cleared.
     Negative, non-number or a minimum on a SERVICE material: 422 (field "min_stock")."""
 
     model_config = ConfigDict(extra="forbid")
 
+    name: str | None = None
     min_stock: Quantity | None = None

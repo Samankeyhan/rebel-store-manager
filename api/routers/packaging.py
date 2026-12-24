@@ -8,6 +8,7 @@ from api.schemas.packaging import (
     KitDetailOut,
     KitItemCreate,
     KitItemUpdate,
+    KitRename,
     KitOut,
 )
 from db.packaging import (
@@ -16,6 +17,7 @@ from db.packaging import (
     deactivate_kit,
     get_kit,
     list_kits,
+    rename_kit,
     reactivate_kit,
     remove_kit_item,
     update_kit_item,
@@ -42,6 +44,14 @@ def create_packaging_kit(
     body: KitCreate, conn: sqlite3.Connection = Depends(get_db)
 ) -> KitDetailOut:
     kit_id = create_kit(conn, body.name)
+    return KitDetailOut.model_validate(get_kit(conn, kit_id))
+
+
+@router.patch("/packaging/kits/{kit_id}", response_model=KitDetailOut)
+def rename_packaging_kit(
+    kit_id: int, body: KitRename, conn: sqlite3.Connection = Depends(get_db)
+) -> KitDetailOut:
+    rename_kit(conn, kit_id, body.name)
     return KitDetailOut.model_validate(get_kit(conn, kit_id))
 
 

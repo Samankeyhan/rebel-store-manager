@@ -13,6 +13,7 @@ Products have no minimum.
 `set_material_cost` («ثبت بها»): a material at unit_cost 0 gets its cost, nothing else changes (rules section 2)."""
 
 import math
+import contextlib
 import sqlite3
 
 from db.audit import audited
@@ -25,7 +26,7 @@ from db.name_keys import duplicate_guard
 from db.names import name_key, stored_form
 
 VALID_TYPES = ("STOCK", "SERVICE")
-UPDATABLE_FIELDS = ("min_stock",)
+UPDATABLE_FIELDS = ("min_stock", "name")
 
 # The low-stock rule; the is_low_stock column and get_low_stock_materials both use it.
 _LOW_STOCK = """
@@ -175,7 +176,8 @@ def get_material(conn: sqlite3.Connection, material_id: int) -> dict | None:
 
 @audited()
 def update_material(conn: sqlite3.Connection, material_id: int, **fields) -> None:
-    """Partial update; only `min_stock` (None clears it). The updated_at trigger stamps the row."""
+    """Partial update of `name` and `min_stock` (None clears the minimum). A rename keeps all history, which is linked
+    by id (accounting rules section 16). The updated_at trigger stamps the row."""
     for field_name in fields:
         if field_name not in UPDATABLE_FIELDS:
             raise ValidationError(f"Unknown field '{field_name}'", field=field_name)
@@ -186,13 +188,23 @@ def update_material(conn: sqlite3.Connection, material_id: int, **fields) -> Non
         return
     if "min_stock" in fields:
         _validate_min_stock(fields["min_stock"], current["type"])
+    changes = dict(fields)
+    if "name" in changes:
+        changes["name"] = _validate_name(changes["name"])
+        changes["name_key"] = name_key(changes["name"])
 
-    assignments = ", ".join(f"{name} = ?" for name in fields)
-    with transaction(conn):
-        conn.execute(
-            f"UPDATE materials SET {assignments} WHERE id = ?",
-            [*fields.values(), material_id],
-        )
+    guard = (
+        duplicate_guard(conn, "materials", changes["name"], exclude_id=material_id)
+        if "name" in changes
+        else contextlib.nullcontext()
+    )
+    assignments = ", ".join(f"{column} = ?" for column in changes)
+    with guard:
+        with transaction(conn):
+            conn.execute(
+                f"UPDATE materials SET {assignments} WHERE id = ?",
+                [*changes.values(), material_id],
+            )
 
 
 def validate_set_cost(unit_cost) -> None:
