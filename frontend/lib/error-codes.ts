@@ -59,6 +59,7 @@ export const ERROR_CODES: Record<ErrorCode, true> = {
   PRODUCT_NO_RECIPE: true,
   PRODUCT_NO_UNIT_COST: true,
   COST_ALREADY_SET: true,
+  COST_CHANGED: true,
   MATERIAL_NO_UNIT_COST: true,
   SUPPLIER_NOT_FOUND: true,
   NAME_DUPLICATE: true,
@@ -192,6 +193,11 @@ export function isAmountTooLarge(e: CodedError): boolean {
 /** «ثبت بها» refused because the item already has a cost (409 COST_ALREADY_SET; details item_type, item_id, item_name, unit_cost). */
 export function isCostAlreadySet(e: CodedError): boolean {
   return e.status === 409 && hasCode(e, "COST_ALREADY_SET")
+}
+
+/** «اصلاح بها» refused because the cost is no longer the one the dialog showed. */
+export function isCostChanged(e: CodedError): boolean {
+  return e.status === 409 && hasCode(e, "COST_CHANGED")
 }
 
 /** A quantity that is not a whole number, or outside its range (details `min`, `max`: the bound crossed). */

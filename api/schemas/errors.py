@@ -172,6 +172,13 @@ class CostRefDetails(_Details):
     unit_cost: int
 
 
+class CostChangedDetails(_Details):
+    item_type: str
+    item_id: int
+    item_name: str
+    unit_cost: int | None
+
+
 class SupplierRefDetails(_Details):
     supplier_id: int
 
@@ -555,6 +562,7 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.PRODUCT_NO_RECIPE: ProductRefDetails,
     C.PRODUCT_NO_UNIT_COST: ProductRefDetails,
     C.COST_ALREADY_SET: CostRefDetails,
+    C.COST_CHANGED: CostChangedDetails,
     C.MATERIAL_NO_UNIT_COST: MaterialRefDetails,
     C.SUPPLIER_NOT_FOUND: SupplierRefDetails,
     C.PACKAGING_KIT_NOT_FOUND: KitRefDetails,

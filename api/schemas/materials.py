@@ -48,6 +48,15 @@ class MaterialCostSet(BaseModel):
     unit_cost: Money
 
 
+class MaterialCostCorrection(BaseModel):
+    """«اصلاح بها»: the new unit cost, in Rial (at least 1), and the cost that was shown when the owner typed it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    unit_cost: Money
+    expected_unit_cost: Money
+
+
 class MaterialUpdate(BaseModel):
     """The name and min_stock are editable: omitted = unchanged; min_stock null = clear, the name cannot be cleared.
     Negative, non-number or a minimum on a SERVICE material: 422 (field "min_stock")."""

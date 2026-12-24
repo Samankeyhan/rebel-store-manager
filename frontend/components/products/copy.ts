@@ -39,7 +39,7 @@ export const P = {
   setCostInputAria: (name: string) => `بهای واحد «${name}»`,
   setCostPer: (unit: string) => `به ازای هر ${unit}`,
   setCostPrefilled: "برآورد از دستور تولید — قابل ویرایش",
-  setCostDrawerHelp: "بها فقط یک بار ثبت می‌شود و بعد از آن قابل ویرایش نیست. موجودی تغییر نمی‌کند.",
+  setCostDrawerHelp: "موجودی تغییر نمی‌کند. بعداً می‌توانید با «اصلاح بها» آن را عوض کنید.",
   costConfirmTitle: "تأیید ثبت بها",
   costConfirmMaterial: "متریال",
   costConfirmProduct: "محصول",
@@ -47,9 +47,20 @@ export const P = {
   costConfirmStored: "مبلغ ذخیره‌شده",
   costConfirmStockValue: (qty: string) => `ارزش موجودی (${qty})`,
   costConfirmService: "این متریال خدماتی است و موجودی ندارد؛ فقط بهای واحد ثبت می‌شود.",
-  costConfirmWarn: "مبلغ و واحد پول را بررسی کنید؛ پس از تأیید بها قابل ویرایش نیست.",
+  costConfirmWarn: "مبلغ و واحد پول را بررسی کنید.",
   costConfirmOk: "تأیید",
   costConfirmCancel: "انصراف",
+  correctCost: "اصلاح بها", // NEW
+  correctCostTitle: "اصلاح بهای واحد", // NEW
+  correctCostNew: (unit: string) => `بهای تازهٔ هر ${unit}`, // NEW
+  correctCostOld: "بهای فعلی", // NEW
+  correctCostAfter: "بهای تازه", // NEW
+  correctCostStockValue: (stock: string) => `ارزش موجودی (${stock})`, // NEW
+  correctCostScope: "فقط بهای فعلی عوض می‌شود. فروش‌های قبلی و موجودی تغییر نمی‌کنند.", // NEW
+  correctCostPurchase: "اگر خریدی اشتباه ثبت شده، خودِ خرید را از «خریدها» اصلاح کنید.", // NEW
+  correctCostCancelWarn: "پس از اصلاح بها، آخرین خرید این قلم دیگر قابل ابطال نیست.", // NEW
+  correctCostOk: "ثبت اصلاح", // NEW
+  toastCostCorrected: (name: string) => `بهای «${name}» اصلاح شد`, // NEW
   costAlreadySet: "برای این مورد بها قبلاً ثبت شده بود؛ اطلاعات به‌روز شد.",
   costTooLarge: "این مبلغ بیش از حد مجاز است.",
   toastCostSet: (name: string) => `بهای «${name}» ثبت شد`,

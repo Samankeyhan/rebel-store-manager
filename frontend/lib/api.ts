@@ -342,6 +342,14 @@ export function setProductCost(productId: number, unitCost: number): Promise<Pro
   return apiFetch<Product>(`/products/${productId}/cost`, { method: "POST", body: JSON.stringify({ unit_cost: unitCost }) })
 }
 
+/** «اصلاح بها»: replaces the current cost; `expected` is the cost the dialog showed (409 COST_CHANGED). */
+export function correctProductCost(productId: number, unitCost: number, expected: number): Promise<Product> {
+  return apiFetch<Product>(`/products/${productId}/cost-correction`, {
+    method: "POST",
+    body: JSON.stringify({ unit_cost: unitCost, expected_unit_cost: expected }),
+  })
+}
+
 export function deactivateProduct(productId: number): Promise<Product> {
   return apiFetch<Product>(`/products/${productId}/deactivate`, { method: "POST" })
 }
@@ -370,6 +378,14 @@ export function updateMaterial(materialId: number, body: MaterialUpdate): Promis
 /** «ثبت بها»: a material at cost 0 gets its cost (integer Rial). Refused with COST_ALREADY_SET (409) when it has one. */
 export function setMaterialCost(materialId: number, unitCost: number): Promise<Material> {
   return apiFetch<Material>(`/materials/${materialId}/cost`, { method: "POST", body: JSON.stringify({ unit_cost: unitCost }) })
+}
+
+/** «اصلاح بها»: as `correctProductCost`, for a STOCK or SERVICE material. */
+export function correctMaterialCost(materialId: number, unitCost: number, expected: number): Promise<Material> {
+  return apiFetch<Material>(`/materials/${materialId}/cost-correction`, {
+    method: "POST",
+    body: JSON.stringify({ unit_cost: unitCost, expected_unit_cost: expected }),
+  })
 }
 
 /**

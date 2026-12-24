@@ -142,6 +142,30 @@ def rename_product(conn: sqlite3.Connection, product_id: int, name: str) -> None
 
 
 @audited()
+def correct_product_cost(conn: sqlite3.Connection, product_id: int, unit_cost: int, expected_unit_cost: int) -> None:
+    """«اصلاح بها»: replaces a cost the product already has, from now on. No stock movement; sales keep the cost they
+    froze (accounting rules section 2). `expected_unit_cost` is the cost the owner was shown: if it is no longer the
+    current one, COST_CHANGED."""
+    from db.materials import cost_changed, validate_set_cost
+
+    validate_set_cost(unit_cost)
+    product = get_product(conn, product_id)
+    if product is None:
+        raise NotFoundError(f"Product with id {product_id} does not exist")
+    if product["unit_cost"] is None or product["unit_cost"] != expected_unit_cost:
+        raise cost_changed("PRODUCT", product)
+    if unit_cost == expected_unit_cost:
+        return
+    with transaction(conn):
+        cursor = conn.execute(
+            "UPDATE products SET unit_cost = ? WHERE id = ? AND unit_cost = ?",
+            (unit_cost, product_id, expected_unit_cost),
+        )
+        if cursor.rowcount == 0:
+            raise cost_changed("PRODUCT", get_product(conn, product_id))
+
+
+@audited()
 def set_product_cost(conn: sqlite3.Connection, product_id: int, unit_cost: int) -> None:
     """Gives a product that has no cost yet (unit_cost NULL) its unit cost. Only that: no stock movement, quantity
     and past rows untouched (accounting rules section 2). Any other cost, 0 included: COST_ALREADY_SET."""

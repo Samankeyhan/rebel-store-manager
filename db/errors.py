@@ -57,6 +57,8 @@ class ErrorCode(StrEnum):
     PRODUCT_NO_UNIT_COST             product_id, product_name
     MATERIAL_NO_UNIT_COST            material_id, material_name: a service waste needs the material's unit cost first («ثبت بها»)
     COST_ALREADY_SET                 item_type (MATERIAL | PRODUCT), item_id, item_name, unit_cost (the cost it has)
+    COST_CHANGED                     item_type, item_id, item_name, unit_cost (the cost it has now, null if none):
+                                     «اصلاح بها» was made against a cost that is no longer the current one
     SUPPLIER_NOT_FOUND               supplier_id
     AMOUNT_TOO_LARGE                max (MAX_MONEY, db/constants.py); the amount's size is over it,
                                      above or below zero; field says which amount
@@ -221,6 +223,7 @@ class ErrorCode(StrEnum):
     PRODUCT_NO_RECIPE = "PRODUCT_NO_RECIPE"
     PRODUCT_NO_UNIT_COST = "PRODUCT_NO_UNIT_COST"
     COST_ALREADY_SET = "COST_ALREADY_SET"
+    COST_CHANGED = "COST_CHANGED"
     MATERIAL_NO_UNIT_COST = "MATERIAL_NO_UNIT_COST"
     SUPPLIER_NOT_FOUND = "SUPPLIER_NOT_FOUND"
 

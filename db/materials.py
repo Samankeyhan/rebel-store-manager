@@ -216,6 +216,39 @@ def validate_set_cost(unit_cost) -> None:
         raise ValidationError(f"unit_cost must be at least 1 Rial, got {unit_cost}", field="unit_cost")
 
 
+def cost_changed(item_type: str, item: dict) -> ConflictError:
+    # No name in the message: the screens put their Persian text over a message only when it has no Persian letters.
+    return ConflictError(
+        "The unit cost is not the one that was shown; nothing was changed",
+        code=ErrorCode.COST_CHANGED,
+        details={"item_type": item_type, "item_id": item["id"], "item_name": item["name"], "unit_cost": item["unit_cost"]},
+    )
+
+
+@audited()
+def correct_material_cost(conn: sqlite3.Connection, material_id: int, unit_cost: int, expected_unit_cost: int) -> None:
+    """«اصلاح بها»: replaces a cost the material already has, from now on. No stock movement; purchases, batches, waste
+    and sales keep what they hold (accounting rules section 2). `expected_unit_cost` is the cost the owner was shown:
+    if it is no longer the current one, COST_CHANGED."""
+    validate_set_cost(unit_cost)
+    material = get_material(conn, material_id)
+    if material is None:
+        raise NotFoundError(f"Material with id {material_id} does not exist")
+    if material["unit_cost"] != expected_unit_cost:
+        raise cost_changed("MATERIAL", material)
+    if not material["unit_cost"]:
+        raise ValidationError("this material has no cost yet; give it one with «ثبت بها»", field="unit_cost")
+    if unit_cost == expected_unit_cost:
+        return
+    with transaction(conn):
+        cursor = conn.execute(
+            "UPDATE materials SET unit_cost = ? WHERE id = ? AND unit_cost = ?",
+            (unit_cost, material_id, expected_unit_cost),
+        )
+        if cursor.rowcount == 0:
+            raise cost_changed("MATERIAL", get_material(conn, material_id))
+
+
 @audited()
 def set_material_cost(conn: sqlite3.Connection, material_id: int, unit_cost: int) -> None:
     """Gives a material that has no cost yet (unit_cost 0, "not entered") its unit cost. Only that: no stock

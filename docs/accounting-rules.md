@@ -33,7 +33,13 @@ Setting a missing cost («ثبت بها», `set_material_cost` / `set_product_co
 - The cost is an integer Rial amount, at least 1 and at most MAX_MONEY (section 17); 0 and negative amounts are refused (422, field unit_cost).
 - It sets unit_cost and nothing else: no stock movement, quantity unchanged. Past movements, purchases, batches, frozen order costs and earlier sales keep what they hold. The stock value rises by stock × cost; recipes that were INCOMPLETE because of this material become COMPLETE (section 13); a product with stock can then be sold (section 7).
 - One audit operation (`set_material_cost` / `set_product_cost`, one op_id) with the old and new unit_cost. There is no note: the audit log has no field for one.
-- A cost that is already set cannot be changed by this action. Until a separate «اصلاح بها» action exists, a wrong cost can be replaced only through the stocktake: count the item down to 0 (a loss), then count it back up with a unit cost (stock ≤ 0, so the supplied cost becomes the cost); this leaves two ADJUSTMENT movements.
+- A cost that is already set cannot be changed by this action; use «اصلاح بها».
+Correcting an existing cost («اصلاح بها», `correct_material_cost` / `correct_product_cost`): replaces the current cost from now on.
+- Only for an item that has one (a material above 0, a product not NULL; 0 is a real product cost). The new cost follows the «ثبت بها» rule (integer Rial, 1..MAX_MONEY).
+- The caller sends the cost it showed the owner (`expected_unit_cost`); if the item's cost is no longer that, nothing is written: 409 `COST_CHANGED`.
+- It sets unit_cost and nothing else: no stock movement, quantity unchanged, and past sales, batches, waste, purchases and closings keep what they hold. The stock value and recipe costs follow the new cost from then on.
+- A wrong purchase is corrected on the purchase (section 23), not here. After a correction the item's last purchase can no longer be cancelled, because the cost is no longer the one that purchase left.
+- One audit operation with the old and new unit_cost.
 Stock going out (sales, production consumption, packaging, waste, negative adjustments) never changes unit_cost. A cancelled purchase (section 23) is the one exception that is not a blend: each of its lines gives its item back exactly the unit cost it had before the purchase (`item_cost_before`), which is allowed only while that line is still the item's latest cost event.
 Rounding: exact half-even to the Rial (a REAL quantity counts as the decimal it was entered as, section 8), applied once at the end of a calculation — never per line, never on floats. Where later sections write round(...), this is what it means.
 

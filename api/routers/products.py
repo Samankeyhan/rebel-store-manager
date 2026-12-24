@@ -6,6 +6,7 @@ from api.deps import get_db
 from api.schemas.categories import CategoryAssign
 from api.schemas.products import (
     MadeToOrderUpdate,
+    ProductCostCorrection,
     ProductCostSet,
     ProductCreate,
     ProductOut,
@@ -22,6 +23,7 @@ from db.products import (
     set_made_to_order,
     set_product_category,
     rename_product,
+    correct_product_cost,
     set_product_cost,
     update_product_prices,
 )
@@ -96,6 +98,17 @@ def set_cost(
 ) -> ProductOut:
     """«ثبت بها»: only while the product's unit_cost is NULL; no stock movement."""
     set_product_cost(conn, product_id, body.unit_cost)
+    return build_product(conn, product_id)
+
+
+@router.post("/products/{product_id}/cost-correction", response_model=ProductOut)
+def correct_cost(
+    product_id: int,
+    body: ProductCostCorrection,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> ProductOut:
+    """«اصلاح بها»: replaces the current cost; 409 COST_CHANGED if it is no longer expected_unit_cost."""
+    correct_product_cost(conn, product_id, body.unit_cost, body.expected_unit_cost)
     return build_product(conn, product_id)
 
 

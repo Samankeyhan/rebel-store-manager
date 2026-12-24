@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from api.deps import get_db
 from api.schemas.categories import CategoryAssign
-from api.schemas.materials import MaterialCostSet, MaterialCreate, MaterialOut, MaterialUpdate
+from api.schemas.materials import MaterialCostSet, MaterialCostCorrection, MaterialCreate, MaterialOut, MaterialUpdate
 from db.errors import NotFoundError
 from db.materials import (
     add_material,
@@ -14,6 +14,7 @@ from db.materials import (
     list_materials,
     reactivate_material,
     set_material_category,
+    correct_material_cost,
     set_material_cost,
     update_material,
 )
@@ -89,6 +90,17 @@ def set_cost(
 ) -> MaterialOut:
     """«ثبت بها»: only while the material's unit_cost is 0; no stock movement."""
     set_material_cost(conn, material_id, body.unit_cost)
+    return build_material(conn, material_id)
+
+
+@router.post("/materials/{material_id}/cost-correction", response_model=MaterialOut)
+def correct_cost(
+    material_id: int,
+    body: MaterialCostCorrection,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> MaterialOut:
+    """«اصلاح بها»: replaces the current cost; 409 COST_CHANGED if it is no longer expected_unit_cost."""
+    correct_material_cost(conn, material_id, body.unit_cost, body.expected_unit_cost)
     return build_material(conn, material_id)
 
 

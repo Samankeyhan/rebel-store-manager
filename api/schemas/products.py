@@ -72,6 +72,15 @@ class ProductCostSet(BaseModel):
     unit_cost: Money
 
 
+class ProductCostCorrection(BaseModel):
+    """«اصلاح بها»: the new unit cost, in Rial (at least 1), and the cost that was shown when the owner typed it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    unit_cost: Money
+    expected_unit_cost: Money
+
+
 class MadeToOrderUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

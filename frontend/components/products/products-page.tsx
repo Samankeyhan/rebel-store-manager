@@ -24,6 +24,8 @@ import {
   reactivateMaterial,
   reactivateProduct,
   setMaterialCategory,
+  correctMaterialCost,
+  correctProductCost,
   setMaterialCost,
   setProductCategory,
   setProductCost,
@@ -47,6 +49,7 @@ import { ProductDrawer } from "./product-drawer"
 import { ProductsTab } from "./products-tab"
 import { EmptyState, ErrorState, LoadingState, NoMatch } from "./states"
 import { useCatalogData } from "./use-catalog-data"
+import { isCostChanged } from "@/lib/error-codes"
 import { useCurrency } from "@/lib/use-currency"
 
 const TABS = ["products", "materials", "categories"] as const
@@ -320,6 +323,25 @@ export function ProductsPage() {
     setToast(P.toastCostSet(updated.name))
   }
 
+  /** The cost on screen is no longer current: show the lists as they are now; the dialog says why. */
+  const refetchIfMoved = (e: unknown): never => {
+    if (e instanceof ApiError && isCostChanged(e)) void refreshItems()
+    throw e
+  }
+
+  const correctMaterialCostNow = async (m: Material, cost: number, expected: number) => {
+    const updated = await correctMaterialCost(m.id, cost, expected).catch(refetchIfMoved)
+    upsertMaterial(updated)
+    setToast(P.toastCostCorrected(updated.name))
+    void refreshItems()
+  }
+
+  const correctProductCostNow = async (p: Product, cost: number, expected: number) => {
+    const updated = await correctProductCost(p.id, cost, expected).catch(refetchIfMoved)
+    upsertProduct(updated)
+    setToast(P.toastCostCorrected(updated.name))
+  }
+
   /** Another screen priced the item first: show the lists as they are now. */
   const costAlreadySet = () => {
     setToast(P.costAlreadySet)
@@ -538,6 +560,7 @@ export function ProductsPage() {
         onReactivate={(p) => reactivate({ kind: "product", item: p })}
         onSetCost={setProductCostNow}
         onCostAlreadySet={costAlreadySet}
+        onCorrectCost={correctProductCostNow}
         tree={productTree}
       />
       <MaterialDrawer
@@ -557,6 +580,7 @@ export function ProductsPage() {
         }}
         onSetCost={setMaterialCostNow}
         onCostAlreadySet={costAlreadySet}
+        onCorrectCost={correctMaterialCostNow}
       />
       <CategoryDialog
         form={catForm}

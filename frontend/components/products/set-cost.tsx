@@ -7,7 +7,7 @@ import { Money } from "@/components/common/money"
 import { Btn, InlineMessage, MoneyInput } from "@/components/record-sale/primitives"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ApiError } from "@/lib/api"
-import { isAmountTooLarge, isCostAlreadySet } from "@/lib/error-codes"
+import { isAmountTooLarge, isCostAlreadySet, isCostChanged } from "@/lib/error-codes"
 import { currencyLabel, formatMoneyNumber } from "@/lib/money"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { setCostStockValue } from "@/lib/set-cost"
@@ -182,6 +182,119 @@ export function SetCostField({
       {error && <InlineMessage severity="error">{error}</InlineMessage>}
       {confirming && amount != null && (
         <CostConfirm item={item} cost={amount} busy={busy} onConfirm={save} onCancel={() => setConfirming(false)} />
+      )}
+    </div>
+  )
+}
+
+/**
+ * «اصلاح بها» for a cost the item already has: a button that opens a dialog with the new price, old → new, and what
+ * the change does and does not do. The cost shown when the dialog opened goes with the save; if it moved meanwhile the
+ * server refuses (COST_CHANGED); `onSave`'s owner refetches, and the dialog closes with the reason.
+ */
+export function CorrectCostButton({
+  item,
+  current,
+  mobile = false,
+  onSave,
+}: {
+  item: SetCostItem
+  /** The item's cost now, integer Rial. */
+  current: number
+  mobile?: boolean
+  onSave: (cost: number, expected: number) => Promise<void>
+}) {
+  /** The cost the open dialog showed; null = closed. */
+  const [expected, setExpected] = React.useState<number | null>(null)
+  const [cost, setCost] = React.useState<number | null | undefined>(0)
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const id = React.useId()
+  useCurrency()
+  const amount = typeof cost === "number" && cost > 0 ? cost : null
+
+  const save = async () => {
+    if (expected == null || amount == null || amount === expected || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await onSave(amount, expected)
+      setExpected(null)
+    } catch (e) {
+      if (e instanceof ApiError && isCostChanged(e)) {
+        setExpected(null)
+        setError(e.message)
+      } else if (e instanceof ApiError && isAmountTooLarge(e)) setError(P.costTooLarge)
+      else setError(e instanceof ApiError ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const stock = item.type === "SERVICE" || item.current_stock == null || item.current_stock <= 0 ? null : item.current_stock
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Btn
+        size="sm"
+        className={cn("self-start", mobile && "h-11")}
+        onClick={() => {
+          setError(null)
+          setCost(0)
+          setExpected(current)
+        }}
+      >
+        {P.correctCost}
+      </Btn>
+      {error && expected == null && <InlineMessage severity="error">{error}</InlineMessage>}
+      {expected != null && (
+        <Dialog open onOpenChange={(o) => !o && !busy && setExpected(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-labelledby={id}
+            style={{ maxWidth: "min(440px, calc(100% - 1rem))" }}
+            className="max-h-[calc(100%-2rem)] w-full gap-0 overflow-y-auto rounded-[14px] border border-border bg-card p-0 ring-0 sm:max-w-none"
+          >
+            <div className="border-b border-border px-5 py-4">
+              <DialogTitle id={id} className="text-base font-bold text-heading">
+                {P.correctCostTitle}
+              </DialogTitle>
+              <DialogDescription className="sr-only">{P.correctCostTitle}</DialogDescription>
+            </div>
+            <div className="flex flex-col gap-3 px-5 py-4">
+              <ItemName className="font-bold">{item.name}</ItemName>
+              {error && <InlineMessage severity="error">{error}</InlineMessage>}
+              <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+                {P.correctCostNew(item.unit)}
+                <MoneyInput value={cost} onValue={(v) => setCost(v)} className={mobile ? "h-11" : undefined} />
+              </label>
+              <dl>
+                <Row label={P.correctCostOld}>
+                  <Money value={expected} plainUnit />
+                </Row>
+                <Row label={P.correctCostAfter}>{amount == null ? "—" : <Money value={amount} plainUnit />}</Row>
+                {stock != null && (
+                  <Row label={P.correctCostStockValue(`${formatQuantity(stock)} ${item.unit}`)}>
+                    <Money value={setCostStockValue(item, expected) ?? 0} plainUnit />
+                    {" ← "}
+                    {amount == null ? "—" : <Money value={setCostStockValue(item, amount) ?? 0} plainUnit />}
+                  </Row>
+                )}
+              </dl>
+              <p className="text-xs text-text-2">{P.correctCostScope}</p>
+              <p className="text-xs text-text-2">{P.correctCostPurchase}</p>
+              <p className="text-xs font-medium text-warn">{P.correctCostCancelWarn}</p>
+            </div>
+            <div className="flex items-center gap-2 border-t border-border bg-surface-2 px-5 py-3">
+              <Btn variant="primary" disabled={busy || amount == null || amount === expected} aria-busy={busy || undefined} onClick={save}>
+                {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {P.correctCostOk}
+              </Btn>
+              <Btn disabled={busy} onClick={() => setExpected(null)}>
+                {P.costConfirmCancel}
+              </Btn>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   )

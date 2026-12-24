@@ -24,7 +24,7 @@ import { CategoryPicker } from "./category-picker"
 import { costLines, costState } from "./figures"
 import { prefillCost } from "@/lib/product-cost"
 import { canSetProductCost } from "@/lib/set-cost"
-import { SetCostField } from "./set-cost"
+import { CorrectCostButton, SetCostField } from "./set-cost"
 
 function errorOf(error: unknown): { message: string; code: string } {
   if (error instanceof ApiError) {
@@ -62,6 +62,7 @@ export function ProductDrawer({
   onReactivate,
   onSetCost,
   onCostAlreadySet,
+  onCorrectCost,
   tree,
 }: {
   open: boolean
@@ -76,6 +77,8 @@ export function ProductDrawer({
   /** «ثبت بها» (no cost, stock held): saves on its own and leaves the drawer open. */
   onSetCost: (p: Product, cost: number) => Promise<void>
   onCostAlreadySet: () => void
+  /** «اصلاح بها»: replaces an existing cost and leaves the drawer open. */
+  onCorrectCost: (p: Product, cost: number, expected: number) => Promise<void>
   /** The PRODUCT category tree (inactive nodes included; the picker hides them). */
   tree: CategoryTree[]
 }) {
@@ -327,6 +330,15 @@ export function ProductDrawer({
               <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               {P.costMissingErr}
             </span>
+          )}
+          {product.unit_cost != null && (
+            <CorrectCostButton
+              key={product.id}
+              mobile={mobile}
+              item={{ kind: "product", id: product.id, name: product.name, unit: "عدد", current_stock: product.current_stock }}
+              current={product.unit_cost}
+              onSave={(next, expected) => onCorrectCost(product, next, expected)}
+            />
           )}
           {cost.kind === "missing" && canSetProductCost(product) && (
             <div className="flex flex-col gap-2 border-t border-border pt-3">

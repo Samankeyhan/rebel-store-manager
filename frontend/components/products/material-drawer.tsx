@@ -27,7 +27,7 @@ import { nameDuplicateMessage } from "@/components/common/copy"
 import { duplicateEntity, isNameDuplicate } from "@/lib/error-codes"
 import { DEFAULT_UNIT, UNITS, unitLabel } from "./figures"
 import { canSetMaterialCost } from "@/lib/set-cost"
-import { SetCostField } from "./set-cost"
+import { CorrectCostButton, SetCostField } from "./set-cost"
 
 const readOnlyBox = "flex h-10 items-center rounded-lg border border-border bg-surface-2 px-3 text-sm text-text-2 tabular-nums"
 
@@ -53,6 +53,7 @@ export function MaterialDrawer({
   onSaved,
   onSetCost,
   onCostAlreadySet,
+  onCorrectCost,
 }: {
   open: boolean
   /** null = add; a material = edit its minimum stock. */
@@ -65,6 +66,8 @@ export function MaterialDrawer({
   /** «ثبت بها» (cost 0 only): saves on its own and leaves the drawer open, with the typed minimum kept. */
   onSetCost: (m: Material, cost: number) => Promise<void>
   onCostAlreadySet: () => void
+  /** «اصلاح بها»: replaces an existing cost and leaves the drawer open. */
+  onCorrectCost: (m: Material, cost: number, expected: number) => Promise<void>
 }) {
   const editing = material != null
   const [name, setName] = React.useState("")
@@ -278,6 +281,15 @@ export function MaterialDrawer({
               <Money value={material.unit_cost} />
             </ReadOnly>
           </div>
+          {!!material.unit_cost && (
+            <CorrectCostButton
+              key={material.id}
+              mobile={mobile}
+              item={{ kind: "material", id: material.id, name: material.name, type: material.type, unit: shownUnit, current_stock: material.current_stock }}
+              current={material.unit_cost}
+              onSave={(cost, expected) => onCorrectCost(material, cost, expected)}
+            />
+          )}
           {canSetMaterialCost(material) && (
             <div className="flex flex-col gap-2 rounded-[10px] bg-warn-soft p-3">
               <span className="text-[13px] font-semibold">{P.setCost}</span>
@@ -296,9 +308,11 @@ export function MaterialDrawer({
                 {formatQuantity(material.current_stock)} {shownUnit}
               </ReadOnly>
               <span className="text-xs text-text-3">{P.matStockHelp}</span>
-              <Link href={stocktakeMaterialHref(material.id)} className={cn(btnClass("outline", "sm"), "self-start")}>
-                {P.setCostInStocktake}
-              </Link>
+              {canSetMaterialCost(material) && (
+                <Link href={stocktakeMaterialHref(material.id)} className={cn(btnClass("outline", "sm"), "self-start")}>
+                  {P.setCostInStocktake}
+                </Link>
+              )}
             </div>
           )}
           <span className="text-xs text-text-3">{isStock ? P.matReadOnlyNote : P.serviceNoMinStock}</span>

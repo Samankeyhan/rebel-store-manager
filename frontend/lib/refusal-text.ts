@@ -71,6 +71,7 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   PRODUCT_NO_RECIPE: (d) => `محصول${named(d, "product_name")} دستور ساخت ندارد.`, // NEW
   PRODUCT_NO_UNIT_COST: (d) => `بهای محصول${named(d, "product_name")} هنوز ثبت نشده است.`, // NEW
   COST_ALREADY_SET: (d) => `بهای${named(d, "item_name") || " این قلم"} قبلاً ثبت شده است. صفحه را تازه کنید.`, // NEW
+  COST_CHANGED: (d) => `بهای${named(d, "item_name") || " این قلم"} در این فاصله تغییر کرده است. بهای تازه را ببینید و دوباره امتحان کنید.`, // NEW
   MATERIAL_NO_UNIT_COST: (d) => `بهای${named(d, "material_name") || " این متریال"} هنوز ثبت نشده است؛ اول «ثبت بها» را بزنید.`, // NEW
   SUPPLIER_NOT_FOUND: "این تأمین‌کننده پیدا نشد. صفحه را تازه کنید.", // NEW
 
