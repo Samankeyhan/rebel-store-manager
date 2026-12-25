@@ -27,9 +27,10 @@ test("correctionPrefill: every field of the old order, the list unit price, the 
     channel: "INSTAGRAM",
     customerName: "مشتری الف",
     lines: [
-      { productId: 7, qty: 2, unitPrice: 300_000, discount: 50_000, discountReason: "دوستانه" },
-      { productId: 9, qty: 1, unitPrice: 120_005, discount: 0, discountReason: "" },
+      { productId: 7, qty: 2, unitPrice: 300_000, discount: 50_000, discountReasonId: null, discountReason: "دوستانه" },
+      { productId: 9, qty: 1, unitPrice: 120_005, discount: 0, discountReasonId: null, discountReason: "" },
     ],
+    orderDiscount: { open: false, mode: "amount", amount: 0, percentText: "", reasonId: null, reason: "" },
     shipping: 1_800_000,
     kit: { kind: "kit", id: 4 },
     payment: { kind: "method", id: 2 },

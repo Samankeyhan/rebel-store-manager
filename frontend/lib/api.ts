@@ -1177,6 +1177,23 @@ export function getFeePreview(id: number, amount: number, signal?: AbortSignal):
   return apiFetch<FeePreview>(`/payment-methods/${id}/fee-preview?amount=${amount}`, { signal })
 }
 
+// ------------------------------------------------------------ discount reasons
+
+export type DiscountReason = Schemas["DiscountReasonOut"]
+
+/** The preset reasons for line and order discounts, in the order they were made. */
+export function listDiscountReasons(includeInactive = false): Promise<DiscountReason[]> {
+  return apiFetch<DiscountReason[]>(`/discount-reasons?include_inactive=${includeInactive}`)
+}
+
+export function createDiscountReason(name: string): Promise<DiscountReason> {
+  return apiFetch<DiscountReason>("/discount-reasons", { method: "POST", body: JSON.stringify({ name }) })
+}
+
+export function updateDiscountReason(id: number, patch: Schemas["DiscountReasonUpdate"]): Promise<DiscountReason> {
+  return apiFetch<DiscountReason>(`/discount-reasons/${id}`, { method: "PATCH", body: JSON.stringify(patch) })
+}
+
 // ------------------------------------------------------------ settlements
 
 export type PendingMethod = Schemas["PendingMethodOut"]

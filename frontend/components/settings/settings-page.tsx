@@ -17,6 +17,7 @@ import { S, joinList } from "./copy"
 import { changes, fromSettings, saveDraft, validate, type ChannelDraft, type Draft, type MoneyKey } from "./draft"
 import type { MoneyInputError } from "@/lib/money"
 import { BackupCard } from "./backup-card"
+import { DiscountReasonsCard } from "./discount-reasons-card"
 import { GeneralCard } from "./general-card"
 import { PaymentMethodsCard } from "./payment-methods-card"
 import { PostageCard, heroFigure } from "./postage-card"
@@ -25,6 +26,7 @@ import { useSettingsData } from "./use-settings-data"
 const SECTIONS = [
   { hash: "#ship", label: S.navShip },
   { hash: "#pay", label: S.navPay },
+  { hash: "#reasons", label: S.navReasons },
   { hash: "#post", label: S.navPost },
   { hash: "#general", label: S.navGeneral },
   { hash: "#backup", label: S.navBackup },
@@ -217,6 +219,7 @@ export function SettingsPage() {
         onRefresh={refreshMethods}
         onToast={setToast}
       />
+      <DiscountReasonsCard mobile={mobile} onToast={setToast} />
       <PostageCard
         draft={draft}
         hero={hero}

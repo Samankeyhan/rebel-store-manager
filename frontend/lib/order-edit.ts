@@ -7,6 +7,7 @@
  */
 
 import { detailNum, detailStr, hasCode, type CodedError, type ErrorCode } from "./error-codes.ts"
+import { lineReasonBody, type OrderDiscountRequest } from "./order-discount.ts"
 
 /** The order fields the edit reads (OrderDetailOut.order, only these). */
 export type EditableOrder = {
@@ -32,13 +33,15 @@ export type EditBody = {
   postage_cost?: number
   customer_name?: string | null
   notes?: string | null
-  items?: { product_id: number; quantity: number; unit_price: number; discount_amount: number; discount_reason: string | null }[]
+  items?: { product_id: number; quantity: number; unit_price: number; discount_amount: number; discount_reason: string | null; discount_reason_id?: number }[]
+  /** null removes it. */
+  order_discount?: OrderDiscountRequest | null
   packaging_kit_id?: number | null
   transaction_fee?: number
 }
 
 /** One line of the full edit form (the «ثبت فروش» form in edit mode): a closed discount is sent as 0. */
-export type FullEditLine = { productId: number; qty: number; unitPrice: number; discount: number; discountReason: string }
+export type FullEditLine = { productId: number; qty: number; unitPrice: number; discount: number; discountReasonId: number | null; discountReason: string }
 
 /** The full edit form, reduced to what PATCH /orders/{id} can change. Days are store days. */
 export type FullEditForm = {
@@ -52,19 +55,24 @@ export type FullEditForm = {
   postage: number | null
   kitId: number | null
   lines: FullEditLine[]
-  /** A fee typed by hand, or null (the server recomputes it when the method, shipping or a price changes). */
+  /** The order discount as it would be sent; null = none. */
+  orderDiscount: OrderDiscountRequest | null
+  /** A fee typed by hand, or null (the server recomputes it when the method, shipping, a price or a discount changes). */
   manualFee: number | null
   reference: string
   customerName: string
   notes: string
 }
 
-const lineKey = (l: FullEditLine) => `${l.productId}|${l.qty}|${l.unitPrice}|${l.discount}|${l.discountReason.trim()}`
+const lineKey = (l: FullEditLine) => `${l.productId}|${l.qty}|${l.unitPrice}|${l.discount}|${l.discountReasonId ?? ""}|${l.discountReason.trim()}`
+const discountKey = (d: OrderDiscountRequest | null | undefined) =>
+  d ? [d.amount, d.percent_bps, d.reason_id, d.reason].map((v) => v ?? "").join("|") : ""
 
 /**
  * The PATCH body for the full edit: only what differs from `initial` (the form as the order was loaded). Lines are
  * sent whole (every line) when any price, discount or reason differs; a hand fee goes only with a change that
- * recomputes the fee (method, shipping, lines), as the server requires.
+ * recomputes the fee (method, shipping, lines, order discount), as the server requires. The order discount goes only when the
+ * owner changed it: when only the lines did, the server computes a percent again and keeps an amount.
  */
 export function fullEditBody(initial: FullEditForm, form: FullEditForm): EditBody {
   const body: EditBody = {}
@@ -82,10 +90,11 @@ export function fullEditBody(initial: FullEditForm, form: FullEditForm): EditBod
       quantity: l.qty,
       unit_price: l.unitPrice,
       discount_amount: l.discount,
-      discount_reason: l.discount > 0 && l.discountReason.trim() ? l.discountReason.trim() : null,
+      ...lineReasonBody(l.discount, { reasonId: l.discountReasonId, reason: l.discountReason }),
     }))
   }
-  if (form.manualFee != null && (body.payment_method_id != null || body.shipping_charge != null || body.items)) {
+  if (discountKey(form.orderDiscount) !== discountKey(initial.orderDiscount)) body.order_discount = form.orderDiscount
+  if (form.manualFee != null && (body.payment_method_id != null || body.shipping_charge != null || body.items || body.order_discount !== undefined)) {
     body.transaction_fee = form.manualFee
   }
   for (const [key, field] of [
@@ -213,6 +222,10 @@ export type EditInputError =
   | { kind: "duplicate"; line: number }
   | { kind: "line"; line: number; part: "quantity" | "unit_price" | "discount_amount" | "product" | "other" }
   | { kind: "feeAmount" }
+  /** The order discount is above the lines (or not a valid amount or percent). */
+  | { kind: "orderDiscount"; tooLarge: boolean }
+  /** A preset reason that is inactive or gone; `line` null = the order discount's. */
+  | { kind: "discountReason"; name: string | null; line: number | null }
   | { kind: "notFound" }
   | { kind: "other"; field: string | null }
 
@@ -230,6 +243,11 @@ export function editInputError(e: CodedError): EditInputError | null {
   if (hasCode(e, "ORDER_DUPLICATE_ITEM")) return { kind: "duplicate", line: (detailNum(e, "index") ?? 0) + 1 }
   if (e.field === "transaction_fee") return { kind: "feeAmount" }
   const match = e.field ? LINE_FIELD.exec(e.field) : null
+  if (hasCode(e, "ORDER_DISCOUNT_TOO_LARGE")) return { kind: "orderDiscount", tooLarge: true }
+  if (hasCode(e, "DISCOUNT_REASON_INACTIVE", "DISCOUNT_REASON_NOT_FOUND")) {
+    return { kind: "discountReason", name: detailStr(e, "discount_reason_name"), line: match ? Number(match[1]) + 1 : null }
+  }
+  if (e.field?.startsWith("order_discount")) return { kind: "orderDiscount", tooLarge: false }
   if (match) {
     const part = match[2] === "product_id" ? "product" : match[2]
     const known = part === "quantity" || part === "unit_price" || part === "discount_amount" || part === "product"

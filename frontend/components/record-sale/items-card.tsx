@@ -3,11 +3,15 @@
 import * as React from "react"
 import { Plus, Tag, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { DiscountReasonField } from "@/components/common/discount-reason"
 import { Money } from "@/components/common/money"
+import type { DiscountReason } from "@/lib/api"
+import type { OrderDiscountForm } from "@/lib/order-discount"
 import { T, type Channel } from "./copy"
 import type { LineView } from "./derive"
 import { moneyProps } from "./money-field"
 import { Btn, Help, InlineMessage, Lockable, MoneyInput, SectionCard, Stepper, cardClass } from "./primitives"
+import { OrderDiscountBlock } from "./order-discount-block"
 import { ProductPicker } from "./product-picker"
 import { discountField, priceField, type Action, type MoneyField, type Product } from "./state"
 
@@ -16,6 +20,11 @@ type ItemsProps = {
   products: Product[]
   channel: Channel
   itemsNet: number
+  orderDiscount: OrderDiscountForm
+  orderDiscountAmount: number
+  orderDiscountError: string | null
+  /** The preset discount reasons, inactive ones included; null = the list could not be loaded. */
+  reasons: DiscountReason[] | null
   /** Money fields whose typed amount isn't exact (see state.ts MoneyField). */
   invalidMoney: MoneyField[]
   dispatch: React.Dispatch<Action>
@@ -69,11 +78,13 @@ function LineMessages({ view, dispatch }: { view: LineView; dispatch: React.Disp
 function DiscountFields({
   view,
   invalid,
+  reasons,
   dispatch,
   mobile,
 }: {
   view: LineView
   invalid: { invalidMoney: MoneyField[] }
+  reasons: DiscountReason[] | null
   dispatch: React.Dispatch<Action>
   mobile: boolean
 }) {
@@ -93,21 +104,13 @@ function DiscountFields({
     </div>
   )
   const reason = (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={`reason-${key}`} className="text-xs font-semibold">
-        {T.discountReason} <span className="font-normal text-text-3">{T.optional}</span>
-      </label>
-      <input
-        id={`reason-${key}`}
-        value={line.discountReason}
-        onChange={(e) => dispatch({ type: "line", key, patch: { discountReason: e.target.value } })}
-        placeholder={T.discountReasonPlaceholder}
-        className={cn(
-          "w-full rounded-lg border border-border-strong bg-card px-3 text-sm outline-none placeholder:text-text-3 focus:border-heading focus:ring-3 focus:ring-ring/30",
-          mobile ? "h-11" : "h-9"
-        )}
-      />
-    </div>
+    <DiscountReasonField
+      id={`reason-${key}`}
+      reasons={reasons}
+      value={{ reasonId: line.discountReasonId, reason: line.discountReason }}
+      onChange={(c) => dispatch({ type: "line", key, patch: { discountReasonId: c.reasonId, discountReason: c.reason } })}
+      className={mobile ? "h-11" : "h-9"}
+    />
   )
   if (mobile) {
     return (
@@ -129,7 +132,7 @@ function DiscountFields({
 }
 
 function clearDiscount(dispatch: React.Dispatch<Action>, key: number) {
-  dispatch({ type: "line", key, patch: { discountOpen: false, discount: 0, discountReason: "" } })
+  dispatch({ type: "line", key, patch: { discountOpen: false, discount: 0, discountReasonId: null, discountReason: "" } })
 }
 
 function AddDiscountButton({ onClick }: { onClick: () => void }) {
@@ -198,7 +201,7 @@ function DesktopLine({ view, props }: { view: LineView; props: ItemsProps }) {
       </div>
       <LineMessages view={view} dispatch={dispatch} />
       {line.discountOpen ? (
-        <DiscountFields view={view} invalid={props} dispatch={dispatch} mobile={false} />
+        <DiscountFields view={view} invalid={props} reasons={props.reasons} dispatch={dispatch} mobile={false} />
       ) : (
         <AddDiscountButton onClick={() => dispatch({ type: "line", key, patch: { discountOpen: true } })} />
       )}
@@ -259,7 +262,7 @@ function MobileLine({ view, props }: { view: LineView; props: ItemsProps }) {
         />
       </div>
       <LineMessages view={view} dispatch={dispatch} />
-      {line.discountOpen && <DiscountFields view={view} invalid={props} dispatch={dispatch} mobile />}
+      {line.discountOpen && <DiscountFields view={view} invalid={props} reasons={props.reasons} dispatch={dispatch} mobile />}
       <div className="flex items-center justify-between">
         {line.discountOpen ? (
           <Btn variant="ghost" size="sm" onClick={() => clearDiscount(dispatch, key)}>
@@ -276,6 +279,18 @@ function MobileLine({ view, props }: { view: LineView; props: ItemsProps }) {
 
 export function ItemsCard(props: ItemsProps) {
   const { lines, mobile } = props
+  const orderDiscount = (
+    <OrderDiscountBlock
+      form={props.orderDiscount}
+      amount={props.orderDiscountAmount}
+      error={props.orderDiscountError}
+      invalidMoney={props.invalidMoney}
+      reasons={props.reasons}
+      dispatch={props.dispatch}
+      mobile={mobile}
+      locked={!!props.pricesLocked}
+    />
+  )
   if (mobile) {
     return (
       <section className={cn(cardClass, "flex flex-col")} aria-labelledby="s2">
@@ -300,6 +315,7 @@ export function ItemsCard(props: ItemsProps) {
             </Btn>
           )}
         </div>
+        <div className="flex flex-col px-3.5 pb-3 empty:hidden">{orderDiscount}</div>
       </section>
     )
   }
@@ -333,6 +349,7 @@ export function ItemsCard(props: ItemsProps) {
           </b>
         </span>
       </div>
+      <div className="mt-3 flex flex-col border-t border-border pt-3 empty:hidden">{orderDiscount}</div>
     </SectionCard>
   )
 }

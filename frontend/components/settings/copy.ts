@@ -39,6 +39,28 @@ export const S = {
   backupRetry: "تلاش دوباره", // NEW
   navPay: "روش‌های پرداخت", // NEW
 
+  // discount reasons
+  navReasons: "دلایل تخفیف", // NEW
+  reasonsTitle: "دلایل تخفیف", // NEW
+  reasonsCaption: "گزینه‌های آمادهٔ «دلیل تخفیف» در ثبت و ویرایش فروش. تغییرات این بخش بلافاصله ذخیره می‌شوند.", // NEW
+  reasonAdd: "افزودن دلیل", // NEW
+  reasonName: "نام دلیل", // NEW
+  reasonSaveNew: "افزودن", // NEW
+  reasonSave: "ذخیره", // NEW
+  reasonCancel: "انصراف", // NEW
+  reasonRename: "تغییر نام", // NEW
+  reasonRenameAria: (name: string) => `تغییر نام «${name}»`, // NEW
+  reasonDeactivate: "غیرفعال کردن", // NEW
+  reasonReactivate: "فعال کردن", // NEW
+  reasonInactive: "غیرفعال", // NEW
+  reasonAdded: (name: string) => `دلیل «${name}» اضافه شد`, // NEW
+  reasonRenamed: (name: string) => `نام دلیل به «${name}» تغییر کرد`, // NEW
+  reasonDeactivated: (name: string) => `دلیل «${name}» غیرفعال شد؛ روی سفارش‌های قبلی می‌ماند`, // NEW
+  reasonReactivated: (name: string) => `دلیل «${name}» فعال شد`, // NEW
+  reasonsLoading: "در حال بارگذاری…", // NEW
+  reasonsError: "فهرست دلایل تخفیف بارگذاری نشد.", // NEW
+  reasonsEmpty: "هنوز دلیلی تعریف نشده است.", // NEW
+
   // [1] shipping and channels
   shipTitle: "ارسال و کانال‌ها",
   shipTitleMobile: "ارسال",

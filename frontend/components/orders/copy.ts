@@ -205,7 +205,11 @@ export const D = {
   // ── detail: customer block ──
   customerBlock: "پرداختی مشتری (روی فاکتور)",
   itemsGross: "جمع اقلام",
-  discount: "تخفیف",
+  discount: "تخفیف ردیف‌ها", // NEW
+  orderDiscount: "تخفیف کل فاکتور", // NEW
+  orderDiscountNote: (percent: string | null, reason: string | null) =>
+    [percent && `${percent}٪`, reason].filter(Boolean).join(" · "), // NEW
+  editOrderDiscountValue: (amount: string, note: string) => (note ? `${amount} (${note})` : amount), // NEW
   shipping: "هزینه ارسال",
 
   // ── detail: internal card ──
@@ -404,7 +408,7 @@ export const D = {
   editAfter: "بعد", // NEW
   editNone: "—", // NEW
   toastEdited: "سفارش ویرایش شد", // NEW
-  editLockedSettled: "این سفارش تسویه شده؛ تاریخ، روش پرداخت و هزینهٔ ارسال دیگر تغییر نمی‌کنند. هزینهٔ پست، مشتری و یادداشت هنوز قابل ویرایش‌اند.", // NEW
+  editLockedSettled: "این سفارش تسویه شده؛ تاریخ، روش پرداخت و هزینهٔ ارسال و تخفیف‌ها دیگر تغییر نمی‌کنند. هزینهٔ پست، مشتری و یادداشت هنوز قابل ویرایش‌اند.", // NEW
   editLockedStatus: "برای این وضعیت فقط مشتری، شمارهٔ پیگیری و یادداشت قابل ویرایش‌اند.", // NEW
   editPaidFollows: "تاریخ پرداخت هم همراه تاریخ سفارش جابه‌جا شد؛ در صورت نیاز تغییرش دهید.", // NEW
   editOrderDateLabel: "تاریخ سفارش", // NEW
@@ -519,6 +523,12 @@ export const D = {
               : e.part === "product"
                 ? `ردیف ${formatNumber(e.line)}: محصول معتبر نیست.`
                 : `ردیف ${formatNumber(e.line)}: مقدار معتبر نیست.`
+      case "orderDiscount":
+        return e.tooLarge ? "تخفیف کل فاکتور از جمع اقلام بیشتر است." : "تخفیف کل فاکتور معتبر نیست."
+      case "discountReason": {
+        const where = e.line == null ? "تخفیف کل فاکتور" : `ردیف ${formatNumber(e.line)}`
+        return e.name ? `${where}: دلیل «${e.name}» غیرفعال است؛ دلیل دیگری انتخاب کنید.` : `${where}: دلیل تخفیف پیدا نشد.`
+      }
       case "feeAmount":
         return "کارمزد واردشده معتبر نیست."
       case "notFound":

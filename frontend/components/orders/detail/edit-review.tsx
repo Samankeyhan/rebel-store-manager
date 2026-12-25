@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/money"
 import { DAY_FIELDS, MONEY_FIELDS, editBlockerRefusal, editInputError } from "@/lib/order-edit"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { D } from "../copy"
+import { orderDiscountNote } from "../order-figures"
 import { ConfirmShell } from "./confirm-shell"
 
 /** Names for the ids a preview carries (payment methods and kits). */
@@ -58,6 +59,19 @@ function stockNote(s: OrderEditPreview["stock"][number]): string | undefined {
   return parts.length > 0 ? parts.join(" — ") : undefined
 }
 
+/** The order discount of a preview: «۵۸٬۴۰۰ تومان (۱۰٪ · بلک فرایدی)», or «—». */
+function orderDiscountText(discount: OrderEditPreview["order_discount"]["before"]): string {
+  return discount ? D.editOrderDiscountValue(formatMoney(discount.amount), orderDiscountNote(discount)) : D.editNone
+}
+
+/** Both sides compared as shown to the owner: the amount too, since a percent follows the lines. */
+const orderDiscountMoved = (preview: OrderEditPreview): boolean =>
+  orderDiscountText(preview.order_discount.before) !== orderDiscountText(preview.order_discount.after)
+
+/** The edit changes something of the order: a field, a line or the order discount. */
+const editsSomething = (preview: OrderEditPreview): boolean =>
+  preview.changes.length > 0 || preview.lines.length > 0 || orderDiscountMoved(preview)
+
 /** The Persian refusals of a preview. */
 export function editBlockerTexts(preview: OrderEditPreview): string[] {
   return preview.blockers.map((b) => {
@@ -88,7 +102,7 @@ export function EditReviewBody({
   const figures = (Object.entries(preview.figures) as [string, { before: unknown; after: unknown }][]).filter(
     ([, f]) => f.before !== f.after
   )
-  const nothing = preview.changes.length === 0 && preview.lines.length === 0
+  const nothing = !editsSomething(preview)
   return (
     <>
       {blockers.map((text) => (
@@ -117,6 +131,13 @@ export function EditReviewBody({
               after={l.after ? D.editLineValue(l.after.quantity, l.after.list_unit_price, l.after.discount_amount) : D.editLineGone}
             />
           ))}
+          {orderDiscountMoved(preview) && (
+            <BeforeAfter
+              label={D.orderDiscount}
+              before={orderDiscountText(preview.order_discount.before)}
+              after={orderDiscountText(preview.order_discount.after)}
+            />
+          )}
         </>
       )}
       {awaiting && !nothing && <p className="text-xs text-text-3">{D.editNoStockEffect}</p>}
@@ -209,7 +230,7 @@ export function EditReviewDialog({
   const ready =
     load.status === "ready" &&
     load.preview.blockers.length === 0 &&
-    (load.preview.changes.length > 0 || load.preview.lines.length > 0)
+    editsSomething(load.preview)
   return (
     <ConfirmShell
       open={open}

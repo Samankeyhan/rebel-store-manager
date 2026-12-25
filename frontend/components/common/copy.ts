@@ -36,6 +36,18 @@ export function moneyInputMessage(error: MoneyInputError): string {
   return M[error]
 }
 
+/** The reason of a discount (components/common/discount-reason.tsx). */
+export const DR = {
+  label: "دلیل تخفیف", // NEW
+  none: "بدون دلیل", // NEW
+  other: "سایر…", // NEW
+  typedAria: "متن دلیل تخفیف", // NEW
+  placeholder: "دلیل را بنویسید", // NEW
+  inactive: (name: string) => `${name} (غیرفعال)`, // NEW
+  kept: "دلیل فعلی سفارش", // NEW
+  loadFailed: "فهرست دلایل بارگذاری نشد؛ می‌توانید دلیل را در «سایر» بنویسید.", // NEW
+}
+
 const NAME_TAKEN_BY: Record<string, string> = {
   product: "محصولی", // NEW
   material: "متریالی", // NEW
@@ -45,6 +57,7 @@ const NAME_TAKEN_BY: Record<string, string> = {
   payment_method: "روش پرداختی", // NEW
   packaging_kit: "کیتی", // NEW
   expense_category: "دسته هزینه‌ای", // NEW
+  discount_reason: "دلیل تخفیفی", // NEW
 }
 
 /** The message under a name field when the name (or a spelling variant of it) is already taken. */

@@ -10,8 +10,10 @@ import {
   editOrder,
   getCatalog,
   getOrder,
+  listDiscountReasons,
   listPaymentMethods,
   type Catalog,
+  type DiscountReason,
   type OrderDetail,
   type PaymentMethod,
 } from "@/lib/api"
@@ -59,7 +61,7 @@ type Load =
   | { status: "loading" }
   | { status: "error"; code: string }
   /** methods: every payment method (inactive included), or null when that request failed. */
-  | { status: "ready"; catalog: Catalog; methods: PaymentMethod[] | null; edit: OrderDetail | null }
+  | { status: "ready"; catalog: Catalog; methods: PaymentMethod[] | null; reasons: DiscountReason[] | null; edit: OrderDetail | null }
 
 function loadErrorCode(error: unknown): string {
   if (error instanceof ApiError && error.status > 0) return (error.code ?? `CATALOG_${error.status}`)
@@ -144,8 +146,8 @@ export function RecordSale() {
     // The methods list failing doesn't stop a sale: resolveMethod blocks only
     // when the channel has a default method (see PaymentMethodField's retry).
     const edit: Promise<OrderDetail | null> = editId == null ? Promise.resolve(null) : getOrder(editId)
-    Promise.all([getCatalog(), listPaymentMethods(true).catch(() => null), edit]).then(
-      ([catalog, methods, e]) => !cancelled && setLoad({ status: "ready", catalog, methods, edit: e }),
+    Promise.all([getCatalog(), listPaymentMethods(true).catch(() => null), listDiscountReasons(true).catch(() => null), edit]).then(
+      ([catalog, methods, reasons, e]) => !cancelled && setLoad({ status: "ready", catalog, methods, reasons, edit: e }),
       (error: unknown) => !cancelled && setLoad({ status: "error", code: loadErrorCode(error) })
     )
     return () => {
@@ -168,6 +170,7 @@ export function RecordSale() {
       key={e ? `edit-${e.order.id}` : "new"}
       baseCatalog={load.catalog}
       initialMethods={load.methods}
+      reasons={load.reasons}
       edit={e}
       mobile={mobile}
       onNewSale={reload}
@@ -180,12 +183,14 @@ const currentStoreDay = (timeZone: string) => storeToday(new Date(), timeZone)
 function SaleForm({
   baseCatalog,
   initialMethods,
+  reasons,
   edit,
   mobile,
   onNewSale,
 }: {
   baseCatalog: Catalog
   initialMethods: PaymentMethod[] | null
+  reasons: DiscountReason[] | null
   /** «ویرایش سفارش»: the order edited in place; null otherwise. */
   edit: OrderDetail | null
   mobile: boolean
@@ -477,6 +482,10 @@ function SaleForm({
         products={catalog.products}
         channel={state.channel}
         itemsNet={d.summary.itemsNet}
+        orderDiscount={state.orderDiscount}
+        orderDiscountAmount={d.summary.orderDiscount}
+        orderDiscountError={d.orderDiscountError}
+        reasons={reasons}
         invalidMoney={state.invalidMoney}
         dispatch={dispatch}
         onAddLine={addLine}

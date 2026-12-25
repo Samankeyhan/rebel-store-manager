@@ -13,9 +13,10 @@ import { categoryPath } from "@/lib/category-path"
 import { recipeBatchTotal, type RecipeLine } from "@/lib/costing"
 import { linesMoved } from "@/lib/order-edit"
 import { methodBlock } from "@/lib/payment-methods"
-import { formatNumber, formatQuantity } from "@/lib/persian-numbers"
+import { orderDiscountAmount, percentInvalid } from "@/lib/order-discount"
+import { formatNumber, formatQuantity, toPersianDigits } from "@/lib/persian-numbers"
 import { CHANNELS, T } from "./copy"
-import { channelPrice, defaultShipping, moneyBlocked, orderTotal, type FormState, type Kit, type Line, type Product, type ResolvedMethod } from "./state"
+import { channelPrice, defaultShipping, itemsNetOf, orderTotal, type FormState, type Kit, type Line, type Product, type ResolvedMethod } from "./state"
 import type { FeePreview } from "./use-fee-preview"
 
 export type RecipeState =
@@ -64,6 +65,8 @@ export type Banner =
 export type Derived = {
   lines: LineView[]
   errors: string[]
+  /** What is wrong with «تخفیف کل فاکتور», under its field; null = nothing. */
+  orderDiscountError: string | null
   banners: Banner[]
   /** A made-to-order recipe check is still in flight. */
   pending: boolean
@@ -76,8 +79,14 @@ export type Derived = {
 export type Summary = {
   qtyTotal: number
   itemsGross: number
+  /** The lines' own discounts. */
   discount: number
+  /** The lines after their own discounts. */
   itemsNet: number
+  /** «تخفیف کل فاکتور» (a percent is a preview). */
+  orderDiscount: number
+  /** Its percent as typed, or null for an amount. */
+  orderDiscountPercent: string | null
   shipping: number
   shippingDefault: number
   shippingOverridden: boolean
@@ -358,7 +367,16 @@ export function derive(
     }
   }
   // A typed amount that gives no exact Rial value (MoneyInput shows why on the field).
-  if (moneyBlocked(state)) errors.push(T.vMoney)
+  if (state.invalidMoney.length > 0) errors.push(T.vMoney)
+  // «تخفیف کل فاکتور»: a real percent, and never above the lines after their own discounts.
+  const itemsNet = itemsNetOf(state)
+  const orderDiscount = orderDiscountAmount(state.orderDiscount, itemsNet)
+  const orderDiscountError = percentInvalid(state.orderDiscount)
+    ? T.vPercent
+    : orderDiscount > Math.max(itemsNet, 0)
+      ? T.vOrderDiscount(orderDiscount, Math.max(itemsNet, 0))
+      : null
+  if (orderDiscountError) errors.push(orderDiscountError)
   // A payment method the API would refuse, or one we couldn't load: never sent as "no method".
   const resolved = payment.resolved
   if (!editing && resolved.kind === "inactive") errors.push(T.vMethodInactive(resolved.method.name))
@@ -386,7 +404,6 @@ export function derive(
     cost = frozen.cogs
     costKnown = !frozen.waiting && !linesMoved(state.lines, frozen.quantities)
   }
-  const itemsNet = itemsGross - discount
   // The same function the fee preview is asked with (and that the backend's customer_total matches).
   const total = orderTotal(state, catalog)
   const feeSource: Summary["feeSource"] =
@@ -413,6 +430,7 @@ export function derive(
   return {
     lines: shownLines,
     errors,
+    orderDiscountError,
     banners,
     pending,
     saveDisabled: errors.length > 0 || pending,
@@ -422,6 +440,11 @@ export function derive(
       itemsGross,
       discount,
       itemsNet,
+      orderDiscount,
+      orderDiscountPercent:
+        state.orderDiscount.open && state.orderDiscount.mode === "percent" && state.orderDiscount.percentText.trim() !== ""
+          ? toPersianDigits(state.orderDiscount.percentText.trim()).replace(".", "٫")
+          : null,
       shipping,
       shippingDefault,
       shippingOverridden: state.shipping != null && state.shipping !== shippingDefault,

@@ -21,6 +21,7 @@ import {
   cancelLoss,
   cogs,
   itemsDiscount,
+  orderDiscountNote,
   itemsGross,
   marginPct,
   refundLoss,
@@ -369,6 +370,8 @@ export function SensitiveActions({ detail, actions }: { detail: OrderDetail; act
 /** The unit now shows on mobile too (rule 11), so the block no longer differs by layout. */
 function CustomerBlock({ detail }: { detail: OrderDetail }) {
   const discount = itemsDiscount(detail)
+  const orderDiscount = detail.order.order_discount
+  const note = orderDiscount ? orderDiscountNote(orderDiscount) : ""
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-1.5 text-xs font-bold text-text-3">
@@ -377,6 +380,12 @@ function CustomerBlock({ detail }: { detail: OrderDetail }) {
       </div>
       <Row label={D.itemsGross} value={<Money value={itemsGross(detail)} />} />
       <Row label={D.discount} value={neg(discount)} />
+      {orderDiscount && (
+        <>
+          <Row label={D.orderDiscount} value={neg(orderDiscount.amount)} />
+          {note && <ItemName className="text-xs text-text-3">{note}</ItemName>}
+        </>
+      )}
       <Row label={D.shipping} value={<Money value={detail.order.shipping_charge} />} />
       {sep}
       <div className="flex items-baseline justify-between gap-3 text-[15px] font-bold">

@@ -6,6 +6,9 @@
  */
 
 import type { OrderDetail, OrderListItem } from "@/lib/api"
+import { bpsToPercentText } from "@/lib/consignment"
+import { toPersianDigits } from "@/lib/persian-numbers"
+import { D } from "./copy"
 
 /** sessionStorage key: the list's last query, so the detail crumb returns to the same filters. */
 export const LIST_QUERY_KEY = "orders:lastQuery"
@@ -72,6 +75,12 @@ export function itemsGross(detail: OrderDetail): number {
 
 export function itemsDiscount(detail: OrderDetail): number {
   return detail.items.reduce((sum, i) => sum + i.discount_amount, 0)
+}
+
+/** The percent and the reason of an order discount in one line («۱۰٪ · بلک فرایدی»); "" when it has neither. */
+export function orderDiscountNote(discount: NonNullable<OrderDetail["order"]["order_discount"]>): string {
+  const percent = discount.percent_bps == null ? null : toPersianDigits(bpsToPercentText(discount.percent_bps)).replace(".", "٫")
+  return D.orderDiscountNote(percent, discount.reason)
 }
 
 export function unitCount(detail: OrderDetail): number {

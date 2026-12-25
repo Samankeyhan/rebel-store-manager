@@ -162,8 +162,15 @@ export const T = {
   priceManual: (def: number) => `دستی · پیش‌فرض ${formatMoney(def)}`,
   addDiscount: "افزودن تخفیف",
   discountAmount: "مبلغ تخفیف",
-  discountReason: "دلیل تخفیف",
-  discountReasonPlaceholder: "مثلاً: مشتری ثابت",
+  orderDiscount: "تخفیف کل فاکتور", // NEW
+  addOrderDiscount: "افزودن تخفیف کل فاکتور", // NEW
+  discountPercent: "درصد تخفیف", // NEW
+  percentPlaceholder: "مثلاً ۱۰", // NEW
+  discountUnitAria: "نوع تخفیف: مبلغ یا درصد", // NEW
+  percentAmount: "مبلغ تخفیف:", // NEW
+  vPercent: "درصد باید عددی از ۰ تا ۱۰۰ با حداکثر دو رقم اعشار باشد.", // NEW
+  vOrderDiscount: (discount: number, items: number) =>
+    `تخفیف کل فاکتور (${formatMoney(discount)}) از جمع اقلام پس از تخفیف (${formatMoney(items)}) بیشتر است.`, // NEW
   removeDiscount: "حذف تخفیف",
   addRow: "افزودن ردیف",
   addProductMobile: "افزودن محصول",
@@ -277,7 +284,8 @@ export const T = {
   summaryAria: "خلاصه سفارش",
   customerPart: "پرداختی مشتری",
   itemsGross: (qty: number) => `جمع اقلام (${formatNumber(qty)} عدد)`,
-  discount: "تخفیف",
+  discount: "تخفیف ردیف‌ها", // NEW
+  orderDiscountRow: (percent: string | null) => (percent ? `تخفیف کل فاکتور (${percent}٪)` : "تخفیف کل فاکتور"), // NEW
   shipping: "هزینه ارسال",
   manualChip: "دستی",
   payable: "مبلغ قابل پرداخت",
@@ -297,7 +305,7 @@ export const T = {
   saveSale: "ثبت فروش",
   // ── «ویرایش سفارش» (the same form, in place; the invoice number stays) ──
   editTitle: "ویرایش سفارش", // NEW
-  editBody: "شمارهٔ فاکتور همین می‌ماند. تاریخ، پرداخت، اقلام (محصول، تعداد، قیمت و تخفیف)، هزینهٔ ارسال، بسته‌بندی، پست، مشتری و یادداشت را تغییر دهید؛ پیش از ذخیره، اثر هر تغییر را روی موجودی و حساب‌ها می‌بینید.", // NEW
+  editBody: "شمارهٔ فاکتور همین می‌ماند. تاریخ، پرداخت، اقلام (محصول، تعداد، قیمت و تخفیف)، تخفیف کل فاکتور، هزینهٔ ارسال، بسته‌بندی، پست، مشتری و یادداشت را تغییر دهید؛ پیش از ذخیره، اثر هر تغییر را روی موجودی و حساب‌ها می‌بینید.", // NEW
   editLinesClosed: "اقلام این سفارش در این وضعیت دیگر تغییر نمی‌کنند.", // NEW
   editStockWarn: (name: string, stock: number) => `موجودی «${name}» ${formatNumber(stock)} عدد است؛ برای افزودن این تعداد کافی نیست (بررسی نهایی با سرور است).`, // NEW
   editDuplicate: (name: string) => `«${name}» در دو ردیف آمده؛ هر محصول یک ردیف دارد.`, // NEW

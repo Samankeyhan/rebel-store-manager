@@ -6,6 +6,8 @@
 import type { Catalog, OrderCreate, OrderDetail, PaymentMethod, Schemas } from "@/lib/api"
 import type { CorrectionPrefill } from "@/lib/order-correction"
 import type { EditLocks, FullEditForm } from "@/lib/order-edit"
+// A relative path with its extension: `npm test` runs this file in Node, which has no "@/" alias.
+import { NO_ORDER_DISCOUNT, lineReasonBody, orderDiscountAmount, orderDiscountRequest, percentInvalid, type OrderDiscountForm } from "../../lib/order-discount.ts"
 import type { Channel, SaleStatus } from "./copy"
 
 export type Product = Schemas["ProductOut"]
@@ -20,6 +22,8 @@ export type Line = {
   priceEdited: boolean
   discountOpen: boolean
   discount: number
+  /** A preset reason; null = the typed `discountReason` ("" = none). */
+  discountReasonId: number | null
   discountReason: string
 }
 
@@ -70,7 +74,7 @@ export type ServerIssue =
  * sign, too large). Its last exact value stays in the
  * form; the field id is listed here, and while any is, nothing is submitted.
  */
-export type MoneyField = `price:${number}` | `discount:${number}` | "shipping" | "fee" | "postage"
+export type MoneyField = `price:${number}` | `discount:${number}` | "orderDiscount" | "shipping" | "fee" | "postage"
 
 export const priceField = (key: number): MoneyField => `price:${key}`
 export const discountField = (key: number): MoneyField => `discount:${key}`
@@ -79,6 +83,8 @@ export type FormState = {
   channel: Channel
   customerName: string
   lines: Line[]
+  /** «تخفیف کل فاکتور». */
+  orderDiscount: OrderDiscountForm
   /** null = the channel's default shipping charge. 0 is a real override. */
   shipping: number | null
   kit: KitChoice
@@ -134,6 +140,7 @@ export function emptyLine(key: number): Line {
     priceEdited: false,
     discountOpen: false,
     discount: 0,
+    discountReasonId: null,
     discountReason: "",
   }
 }
@@ -143,6 +150,7 @@ export function initialState(firstLineKey: number): FormState {
     channel: "WEBSITE",
     customerName: "",
     lines: [emptyLine(firstLineKey)],
+    orderDiscount: NO_ORDER_DISCOUNT,
     shipping: null,
     kit: { kind: "default" },
     payment: { kind: "default" },
@@ -190,8 +198,10 @@ export function editState(
       priceEdited: true,
       discountOpen: l.discount > 0,
       discount: l.discount,
+      discountReasonId: l.discountReasonId,
       discountReason: l.discountReason,
     })),
+    orderDiscount: prefill.orderDiscount,
     shipping: prefill.shipping,
     kit: prefill.kit,
     payment: prefill.payment,
@@ -213,17 +223,18 @@ export function defaultShipping(state: FormState, catalog: Catalog): number {
   return ch?.applies_shipping_charge ? catalog.settings.default_shipping_charge : 0
 }
 
+/** The lines after their own discounts: what the order discount is taken from. */
+export const itemsNetOf = (state: FormState): number =>
+  state.lines.reduce((sum, l) => sum + l.qty * l.unitPrice - (l.discountOpen ? l.discount : 0), 0)
+
 /**
- * The order's customer total — items after discount + shipping (the backend's
+ * The order's customer total — items after their discounts and the order discount + shipping (the backend's
  * customer_total, section 7 revenue). The fee preview is asked for exactly
  * this amount, and the summary's total is the same figure.
  */
 export function orderTotal(state: FormState, catalog: Catalog): number {
-  const itemsNet = state.lines.reduce(
-    (sum, l) => sum + l.qty * l.unitPrice - (l.discountOpen ? l.discount : 0),
-    0
-  )
-  return itemsNet + (state.shipping ?? defaultShipping(state, catalog))
+  const itemsNet = itemsNetOf(state)
+  return itemsNet - orderDiscountAmount(state.orderDiscount, itemsNet) + (state.shipping ?? defaultShipping(state, catalog))
 }
 
 /** WHOLESALE sells at wholesale_price; every other channel at retail_price. */
@@ -241,6 +252,8 @@ export type Action =
   | { type: "price"; key: number; value: number }
   | { type: "addLine"; key: number }
   | { type: "removeLine"; key: number }
+  /** `open: false` removes the discount with everything typed in it. */
+  | { type: "orderDiscount"; patch: Partial<OrderDiscountForm> }
   | { type: "shipping"; value: number | null }
   | { type: "kit"; choice: KitChoice }
   | { type: "fee"; value: number }
@@ -270,9 +283,9 @@ function withoutFields(invalid: MoneyField[], drop: (f: MoneyField) => boolean):
   return kept.length === invalid.length ? invalid : kept
 }
 
-/** True while a money field holds text that gives no exact Rial amount: the order can't be submitted. */
+/** True while a money field holds text that gives no exact Rial amount, or the percent is not one: the order can't be submitted. */
 export function moneyBlocked(state: FormState): boolean {
-  return state.invalidMoney.length > 0
+  return state.invalidMoney.length > 0 || percentInvalid(state.orderDiscount)
 }
 
 function patchLine(lines: Line[], key: number, patch: LinePatch): Line[] {
@@ -335,6 +348,17 @@ export function reducer(state: FormState, action: Action): FormState {
         lines: state.lines.filter((l) => l.key !== action.key),
         invalidMoney: withoutFields(state.invalidMoney, (f) => f === priceField(action.key) || f === discountField(action.key)),
       })
+    case "orderDiscount": {
+      const closed = action.patch.open === false
+      return edit(state, {
+        orderDiscount: closed ? NO_ORDER_DISCOUNT : { ...state.orderDiscount, ...action.patch },
+        // Removing it, or switching to a percent, drops an inexact amount typed in it.
+        invalidMoney:
+          closed || action.patch.mode === "percent"
+            ? withoutFields(state.invalidMoney, (f) => f === "orderDiscount")
+            : state.invalidMoney,
+      })
+    }
     case "shipping":
       return edit(state, { shipping: action.value })
     case "kit":
@@ -446,18 +470,20 @@ export function buildOrderBody(state: FormState, resolved: ResolvedMethod, today
   const reference = state.reference.trim()
   const paid = paidDateForBody(state, today)
   const customer = state.customerName.trim()
+  const orderDiscount = orderDiscountRequest(state.orderDiscount)
   return {
     channel: state.channel,
     items: state.lines.map((l) => {
-      const reason = l.discountReason.trim()
+      const discount = l.discountOpen ? l.discount : 0
       return {
         product_id: l.productId as number,
         quantity: l.qty,
         unit_price: l.unitPrice,
-        discount_amount: l.discountOpen ? l.discount : 0,
-        discount_reason: l.discountOpen && reason ? reason : null,
+        discount_amount: discount,
+        ...lineReasonBody(discount, { reasonId: l.discountReasonId, reason: l.discountReason }),
       }
     }),
+    ...(orderDiscount ? { order_discount: orderDiscount } : {}),
     customer_name: customer || null,
     // null = channel default; a number (including 0) is an override.
     shipping_charge: state.shipping,
@@ -498,8 +524,10 @@ export function fullEditForm(state: FormState, catalog: Catalog, resolved: Resol
       qty: l.qty,
       unitPrice: l.unitPrice,
       discount: l.discountOpen ? l.discount : 0,
+      discountReasonId: l.discountOpen ? l.discountReasonId : null,
       discountReason: l.discountOpen ? l.discountReason : "",
     })),
+    orderDiscount: orderDiscountRequest(state.orderDiscount),
     manualFee: state.feeMode === "manual" ? state.fee : null,
     reference: state.reference,
     customerName: state.customerName,

@@ -46,10 +46,10 @@ test("locks follow status, commit and settlement", () => {
   assert.equal(canEdit({ status: "CANCELLED" }), true)
 })
 
-const line = (productId, over = {}) => ({ productId, qty: 2, unitPrice: 900_000, discount: 0, discountReason: "", ...over })
+const line = (productId, over = {}) => ({ productId, qty: 2, unitPrice: 900_000, discount: 0, discountReasonId: null, discountReason: "", ...over })
 const initial = {
   orderDay: "2026-10-25", paid: true, paidDay: "2026-10-25", methodId: 3, shipping: 1_800_000, postage: 1_250_000,
-  kitId: 4, lines: [line(10), line(11, { qty: 1, unitPrice: 500_000 })], manualFee: null,
+  kitId: 4, lines: [line(10), line(11, { qty: 1, unitPrice: 500_000 })], manualFee: null, orderDiscount: null,
   reference: "", customerName: "مشتری الف", notes: "",
 }
 

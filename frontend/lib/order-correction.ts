@@ -6,6 +6,7 @@
  */
 
 import { detailNum, detailStr, hasCode, type CodedError, type ErrorCode } from "./error-codes.ts"
+import { orderDiscountForm, reasonChoice, type OrderDiscountForm, type StoredOrderDiscount } from "./order-discount.ts"
 
 /** The order the prefill reads (OrderDetailOut, only the fields used). */
 export type CorrectedOrder = {
@@ -19,8 +20,16 @@ export type CorrectedOrder = {
     status: string
     paid_date: string | null
     notes: string | null
+    order_discount: StoredOrderDiscount | null
   }
-  items: { product_id: number; quantity: number; list_unit_price: number; discount_amount: number; discount_reason: string | null }[]
+  items: {
+    product_id: number
+    quantity: number
+    list_unit_price: number
+    discount_amount: number
+    discount_reason: string | null
+    discount_reason_id: number | null
+  }[]
 }
 
 export type CorrectionStatus = "PENDING" | "PAID" | "COMPLETED"
@@ -29,7 +38,8 @@ export type CorrectionPrefill = {
   channel: string
   customerName: string
   /** unitPrice is the list unit price (what the customer saw); a discount stays a discount. */
-  lines: { productId: number; qty: number; unitPrice: number; discount: number; discountReason: string }[]
+  lines: { productId: number; qty: number; unitPrice: number; discount: number; discountReasonId: number | null; discountReason: string }[]
+  orderDiscount: OrderDiscountForm
   /** The old shipping charge, as an override (0 is a real zero). */
   shipping: number
   kit: { kind: "none" } | { kind: "kit"; id: number }
@@ -55,13 +65,18 @@ export function correctionPrefill(detail: CorrectedOrder, orderDay: string): Cor
   return {
     channel: o.channel,
     customerName: o.customer_name ?? "",
-    lines: detail.items.map((i) => ({
-      productId: i.product_id,
-      qty: i.quantity,
-      unitPrice: i.list_unit_price,
-      discount: i.discount_amount,
-      discountReason: i.discount_reason ?? "",
-    })),
+    lines: detail.items.map((i) => {
+      const reason = reasonChoice(i.discount_reason_id, i.discount_reason)
+      return {
+        productId: i.product_id,
+        qty: i.quantity,
+        unitPrice: i.list_unit_price,
+        discount: i.discount_amount,
+        discountReasonId: reason.reasonId,
+        discountReason: reason.reason,
+      }
+    }),
+    orderDiscount: orderDiscountForm(o.order_discount),
     shipping: o.shipping_charge,
     kit: o.packaging_kit_id == null ? { kind: "none" } : { kind: "kit", id: o.packaging_kit_id },
     payment: o.payment_method_id == null ? { kind: "none" } : { kind: "method", id: o.payment_method_id },

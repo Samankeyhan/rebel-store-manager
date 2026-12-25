@@ -482,6 +482,10 @@ export interface paths {
          *     **paid_date**: only for a PAID/COMPLETED order; defaults to the local day
          *     of order_date (or today). Never in the future.
          *
+         *     **order_discount**: one discount on the whole sale, an amount or a percent of the items after their own
+         *     discounts; above them = 422 `ORDER_DISCOUNT_TOO_LARGE`. A reason (here or on a line) is a preset of
+         *     `GET /discount-reasons` or a typed text; a deactivated preset = 422 `DISCOUNT_REASON_INACTIVE`.
+         *
          *     DRAFT orders commit no stock and freeze no costs until they leave DRAFT.
          */
         post: operations["create_order_orders_post"];
@@ -840,6 +844,47 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/discount-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Discount Reasons
+         * @description The preset reasons for line and order discounts, in the order they were made.
+         */
+        get: operations["read_discount_reasons_discount_reasons_get"];
+        put?: never;
+        /** Create Discount Reason */
+        post: operations["create_discount_reason_discount_reasons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discount-reasons/{reason_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Discount Reason
+         * @description Rename a reason (every discount that has it shows the new name) or (de)activate it. There is no delete.
+         */
+        patch: operations["patch_discount_reason_discount_reasons__reason_id__patch"];
         trace?: never;
     };
     "/suppliers": {
@@ -2397,6 +2442,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Discount Report
+         * @description What customers got off, by reason and Jalali month: line discounts and order discounts of the P&L's orders.
+         */
+        get: operations["read_discount_report_reports_discounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/cash-profit": {
         parameters: {
             query?: never;
@@ -3315,6 +3380,7 @@ export interface components {
             sale_moment: string;
             /** Awaiting Materials */
             awaiting_materials: number;
+            order_discount: components["schemas"]["OrderDiscountOut"] | null;
             /**
              * Customer Total
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -4660,6 +4726,153 @@ export interface components {
             /** Day */
             day: string | null;
         };
+        /** DiscountMonthOut */
+        DiscountMonthOut: {
+            /**
+             * Line Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_amount: number;
+            /**
+             * Order Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            order_amount: number;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+            /** Order Count */
+            order_count: number;
+            /** Jalali Year */
+            jalali_year: number;
+            /** Jalali Month */
+            jalali_month: number;
+            /** Reasons */
+            reasons: components["schemas"]["DiscountReasonRowOut"][];
+        };
+        /**
+         * DiscountReasonChangeOut
+         * @description `name` None = discounts with no reason; `reason_id` None = a typed reason, or none.
+         */
+        DiscountReasonChangeOut: {
+            /** Reason Id */
+            reason_id: number | null;
+            /** Name */
+            name: string | null;
+            /**
+             * Current
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            current: number;
+            /**
+             * Previous
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            previous: number;
+            /**
+             * Change
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            change: number;
+        };
+        /** DiscountReasonCreate */
+        DiscountReasonCreate: {
+            /** Name */
+            name: string;
+        };
+        /** DiscountReasonInactiveDetails */
+        DiscountReasonInactiveDetails: {
+            /** Discount Reason Id */
+            discount_reason_id: number;
+            /** Discount Reason Name */
+            discount_reason_name: string;
+        };
+        /** DiscountReasonNotFoundDetails */
+        DiscountReasonNotFoundDetails: {
+            /** Discount Reason Id */
+            discount_reason_id: number;
+        };
+        /** DiscountReasonOut */
+        DiscountReasonOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: number;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** DiscountReasonRowOut */
+        DiscountReasonRowOut: {
+            /**
+             * Line Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_amount: number;
+            /**
+             * Order Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            order_amount: number;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+            /** Order Count */
+            order_count: number;
+            /** Reason Id */
+            reason_id: number | null;
+            /** Name */
+            name: string | null;
+        };
+        /**
+         * DiscountReasonUpdate
+         * @description Only the fields sent change; neither can be cleared (null = unchanged).
+         */
+        DiscountReasonUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /**
+         * DiscountReportOut
+         * @description The discounts of the P&L's orders by reason and by Jalali month (section 9).
+         */
+        DiscountReportOut: {
+            /**
+             * Line Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            line_amount: number;
+            /**
+             * Order Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            order_amount: number;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+            /** Order Count */
+            order_count: number;
+            /** Reasons */
+            reasons: components["schemas"]["DiscountReasonRowOut"][];
+            /** Months */
+            months: components["schemas"]["DiscountMonthOut"][];
+            /**
+             * Consignment Price Cut
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            consignment_price_cut: number;
+        };
         /** DistributionDetailOut */
         DistributionDetailOut: {
             /** Id */
@@ -5116,6 +5329,36 @@ export interface components {
             code: "DATE_IN_FUTURE";
             details: components["schemas"]["DateInFutureDetails"];
         };
+        /** ErrorBodyDiscountReasonInactive */
+        ErrorBodyDiscountReasonInactive: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "DISCOUNT_REASON_INACTIVE";
+            details: components["schemas"]["DiscountReasonInactiveDetails"];
+        };
+        /** ErrorBodyDiscountReasonNotFound */
+        ErrorBodyDiscountReasonNotFound: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "DISCOUNT_REASON_NOT_FOUND";
+            details: components["schemas"]["DiscountReasonNotFoundDetails"];
+        };
         /** ErrorBodyEmpty */
         ErrorBodyEmpty: {
             /** Type */
@@ -5370,6 +5613,21 @@ export interface components {
              */
             code: "ORDER_BULK_NOT_ELIGIBLE";
             details: components["schemas"]["OrderBulkNotEligibleDetails"];
+        };
+        /** ErrorBodyOrderDiscountTooLarge */
+        ErrorBodyOrderDiscountTooLarge: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "ORDER_DISCOUNT_TOO_LARGE";
+            details: components["schemas"]["OrderDiscountTooLargeDetails"];
         };
         /** ErrorBodyOrderDuplicateItem */
         ErrorBodyOrderDuplicateItem: {
@@ -6004,7 +6262,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyStockWantedByWaiting"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyStockWantedByWaiting"] | components["schemas"]["ErrorBodyOrderDiscountTooLarge"] | components["schemas"]["ErrorBodyDiscountReasonNotFound"] | components["schemas"]["ErrorBodyDiscountReasonInactive"] | components["schemas"]["ErrorBodyBackupFailed"];
         };
         /**
          * ErrorItem
@@ -6148,6 +6406,11 @@ export interface components {
             before: string | null;
             /** After */
             after: string | null;
+        };
+        /** FigureOrderDiscountOut */
+        FigureOrderDiscountOut: {
+            before: components["schemas"]["OrderDiscountOut"] | null;
+            after: components["schemas"]["OrderDiscountOut"] | null;
         };
         /** FigureRialOrNoneOut */
         FigureRialOrNoneOut: {
@@ -7812,6 +8075,7 @@ export interface components {
             payment_reference?: string | null;
             /** Paid Date */
             paid_date?: string | null;
+            order_discount?: components["schemas"]["OrderDiscountIn"] | null;
             /**
              * Awaiting Materials
              * @default false
@@ -7831,6 +8095,46 @@ export interface components {
             /** Profit */
             profit: number | null;
         };
+        /**
+         * OrderDiscountIn
+         * @description `amount` (0 = no discount) or `percent_bps` (1..10000, of the items after their own discounts), exactly one of them;
+         *     `reason_id` (a preset) or `reason` (typed), or neither.
+         */
+        OrderDiscountIn: {
+            /** Amount */
+            amount?: number | null;
+            /** Percent Bps */
+            percent_bps?: number | null;
+            /** Reason Id */
+            reason_id?: number | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * OrderDiscountOut
+         * @description The discount on the whole sale (section 7): the amount taken, the percent when it was given as one (basis points)
+         *     and its reason: a preset (`reason_id`, `reason` = its name now), a typed text, or none.
+         */
+        OrderDiscountOut: {
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Percent Bps */
+            percent_bps: number | null;
+            /** Reason Id */
+            reason_id: number | null;
+            /** Reason */
+            reason: string | null;
+        };
+        /** OrderDiscountTooLargeDetails */
+        OrderDiscountTooLargeDetails: {
+            /** Amount */
+            amount: number;
+            /** Items Total */
+            items_total: number;
+        };
         /** OrderDuplicateItemDetails */
         OrderDuplicateItemDetails: {
             /** Index */
@@ -7842,8 +8146,9 @@ export interface components {
          * OrderEdit
          * @description An edit in place (accounting-rules section 20, "Light edit" and "Edit: lines and kit"): only the fields sent
          *     change; omitted = unchanged. Days are local "YYYY-MM-DD"; a new order_date is stored as a sale of that day (past: 23:59:59 local; today: now).
-         *     payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge or
-         *     items (omitted = recomputed). `items` is the full list of lines, at least one, one per product: a quantity may change,
+         *     payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge,
+         *     order_discount or items (omitted = recomputed). `order_discount` null = no order discount; omitted, a percent is computed
+         *     again when the lines change and an amount stays. `items` is the full list of lines, at least one, one per product: a quantity may change,
          *     a product may be added (a line that is not stored) or removed (a stored product that is not listed), and every
          *     price and discount; `packaging_kit_id` null = no kit.
          */
@@ -7870,6 +8175,7 @@ export interface components {
             customer_name?: string | null;
             /** Notes */
             notes?: string | null;
+            order_discount?: components["schemas"]["OrderDiscountIn"] | null;
             /**
              * Awaiting Materials
              * @default false
@@ -7932,6 +8238,8 @@ export interface components {
              * @default 0
              */
             discount_amount?: number;
+            /** Discount Reason Id */
+            discount_reason_id?: number | null;
             /** Discount Reason */
             discount_reason?: string | null;
         };
@@ -7992,6 +8300,7 @@ export interface components {
             status: string;
             /** Changes */
             changes: components["schemas"]["OrderEditChangeOut"][];
+            order_discount: components["schemas"]["FigureOrderDiscountOut"];
             figures: components["schemas"]["OrderEditFiguresOut"];
             /** Lines */
             lines: components["schemas"]["OrderEditLineOut"][];
@@ -8054,6 +8363,8 @@ export interface components {
              * @default 0
              */
             discount_amount?: number;
+            /** Discount Reason Id */
+            discount_reason_id?: number | null;
             /** Discount Reason */
             discount_reason?: string | null;
         };
@@ -8079,6 +8390,13 @@ export interface components {
             discount_amount: number;
             /** Discount Reason */
             discount_reason: string | null;
+            /** Discount Reason Id */
+            discount_reason_id: number | null;
+            /**
+             * Order Discount Share
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            order_discount_share: number;
             /**
              * List Unit Price
              * @description List price of one unit (list_price ÷ quantity, exact): what screens and the invoice show. Integer Rial.
@@ -8170,6 +8488,7 @@ export interface components {
             sale_moment: string;
             /** Awaiting Materials */
             awaiting_materials: number;
+            order_discount: components["schemas"]["OrderDiscountOut"] | null;
             /**
              * Customer Total
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -8265,6 +8584,7 @@ export interface components {
             sale_moment: string;
             /** Awaiting Materials */
             awaiting_materials: number;
+            order_discount: components["schemas"]["OrderDiscountOut"] | null;
             /** Replaces Invoice Number */
             replaces_invoice_number: string | null;
             /** Replaced By Order Id */
@@ -9425,6 +9745,8 @@ export interface components {
             partial: boolean;
             /** Expense Categories */
             expense_categories: components["schemas"]["ExpenseCategoryChangeOut"][];
+            /** Discount Reasons */
+            discount_reasons: components["schemas"]["DiscountReasonChangeOut"][];
         };
         /** ProfitAndLossOut */
         ProfitAndLossOut: {
@@ -9433,6 +9755,21 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             items_revenue: number;
+            /**
+             * Product Sales Gross
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            product_sales_gross: number;
+            /**
+             * Customer Line Discounts
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            customer_line_discounts: number;
+            /**
+             * Customer Order Discounts
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            customer_order_discounts: number;
             /**
              * Product Sales Revenue
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
@@ -11530,6 +11867,10 @@ export interface components {
          *     PAID_DATE_NOT_ALLOWED            -
          *     PACKAGING_KIT_NOT_FOUND          packaging_kit_id
          *     PACKAGING_KIT_INACTIVE           packaging_kit_id
+         *     ORDER_DISCOUNT_TOO_LARGE         amount, items_total (field order_discount.amount): the order discount is more than the
+         *                                      items after their own discounts
+         *     DISCOUNT_REASON_NOT_FOUND        discount_reason_id
+         *     DISCOUNT_REASON_INACTIVE         discount_reason_id, discount_reason_name: a new discount names a deactivated preset
          *     BACKUP_FAILED                    reason (disk_full | locked | integrity | folder | unknown)
          *     STOCKTAKE_STALE                  items: [{item_type, item_id, item_name, expected, actual}] whose live
          *                                      stock differs from the system_quantity the count was made against
@@ -11632,7 +11973,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "ORDER_DISCOUNT_TOO_LARGE" | "DISCOUNT_REASON_NOT_FOUND" | "DISCOUNT_REASON_INACTIVE" | "BACKUP_FAILED";
     };
     responses: never;
     parameters: never;
@@ -14487,6 +14828,186 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": unknown;
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_discount_reasons_discount_reasons_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountReasonOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_discount_reason_discount_reasons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountReasonCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountReasonOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_discount_reason_discount_reasons__reason_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reason_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountReasonUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountReasonOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -21077,6 +21598,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfitAndLossComparisonOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_discount_report_reports_discounts_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountReportOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */

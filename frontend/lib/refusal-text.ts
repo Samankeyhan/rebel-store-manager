@@ -144,6 +144,10 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   STOCK_WANTED_BY_WAITING: "سفارش‌های در انتظار متریال به این موجودی نیاز دارند؛ چیزی ذخیره نشد.", // NEW
   FULFIL_DATE_BEFORE_ORDER: "روز ساخت و ارسال نمی‌تواند پیش از روز ثبت سفارش باشد.", // NEW
 
+  ORDER_DISCOUNT_TOO_LARGE: "تخفیف کل فاکتور از جمع اقلام بیشتر است.", // NEW
+  DISCOUNT_REASON_NOT_FOUND: "این دلیل تخفیف پیدا نشد؛ دلیل دیگری انتخاب کنید.", // NEW
+  DISCOUNT_REASON_INACTIVE: (d) => `دلیل تخفیف${named(d, "discount_reason_name")} غیرفعال است؛ دلیل دیگری انتخاب کنید.`, // NEW
+
   BACKUP_FAILED: "پشتیبان‌گیری انجام نشد.", // NEW
 }
 

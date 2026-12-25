@@ -45,6 +45,7 @@ function CustomerRows({ s, mobile }: { s: Summary; mobile: boolean }) {
     <>
       <Row label={T.itemsGross(s.qtyTotal)} value={<Money value={s.itemsGross} />} />
       <Row label={T.discount} value={neg(s.discount)} />
+      {s.orderDiscount > 0 && <Row label={T.orderDiscountRow(s.orderDiscountPercent)} value={neg(s.orderDiscount)} />}
       <Row
         label={
           <>
