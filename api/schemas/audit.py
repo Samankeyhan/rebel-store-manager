@@ -20,7 +20,9 @@ class AuditEntryOut(BaseModel):
     after: dict[str, Any] | None = Field(
         description="UPDATE: the changed columns after. INSERT: the whole row. Money is integer Rial."
     )
-    actor: str | None
+    actor: str | None = Field(
+        description="Who did it: a username, or cli:<tool> for a command-line tool; null on rows from before there were users"
+    )
     op_id: str | None = Field(description="Shared by every row written by one business operation")
 
 

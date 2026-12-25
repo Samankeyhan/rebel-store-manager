@@ -154,4 +154,4 @@ def test_pages_and_payloads_are_revalidated_and_hashed_assets_cached_for_good(tm
             assert again.status_code == 304 and again.headers["cache-control"] == "no-cache", path
         asset = client.get("/_next/static/app.js")
         assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
-        assert "cache-control" not in client.get("/api/health").headers
+        assert client.get("/api/health").headers["cache-control"] == "no-store"

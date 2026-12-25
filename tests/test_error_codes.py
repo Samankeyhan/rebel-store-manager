@@ -88,10 +88,10 @@ def test_explicit_code_and_details_override_the_default():
     assert ConflictError("m", details=None).details == {}
 
 
-def test_every_specific_code_is_raised_in_db():
+def test_every_specific_code_is_raised_in_db_or_in_the_login_layer():
     """The specific codes, not the class defaults (covered above)."""
-    assert len(SPECIFIC_CODES) == 104
-    source = "\n".join(p.read_text(encoding="utf-8") for p in Path("db").glob("*.py") if p.name != "errors.py")
+    assert len(SPECIFIC_CODES) == 120
+    source = "\n".join(p.read_text(encoding="utf-8") for p in [*Path("db").glob("*.py"), *Path("api").glob("*.py")] if p.name != "errors.py")
     unused = [c.name for c in SPECIFIC_CODES if not re.search(rf"ErrorCode\.{c.name}\b", source)]
     assert unused == []
 
@@ -583,6 +583,6 @@ def test_request_validation_error_is_in_the_envelope(client):
 def test_openapi_lists_every_error_code():
     schemas = app.openapi()["components"]["schemas"]
     assert sorted(schemas["ErrorCode"]["enum"]) == sorted(c.value for c in ErrorCode)
-    assert len(schemas["ErrorCode"]["enum"]) == 109
+    assert len(schemas["ErrorCode"]["enum"]) == 125
     assert schemas["ErrorCode"]["type"] == "string"
     assert "ErrorEnvelope" in schemas

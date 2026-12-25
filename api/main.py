@@ -1,4 +1,4 @@
-"""FastAPI app: the lifespan (api/startup.py) runs `init_db` on the served DB (refuses to start if migrations can't apply) and makes the daily backup, CORS, `db/errors.py` → HTTP handlers, `/health`, routers."""
+"""FastAPI app: the lifespan (api/startup.py) runs `init_db` on the served DB (refuses to start if migrations can't apply) and makes the daily backup, the login in front of every route (api/auth.py), `db/errors.py` → HTTP handlers, `/health`, routers."""
 
 import logging
 import sqlite3
@@ -9,6 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from api.access import dev_origins
+from api.auth import CSRF_HEADER, RequireLogin
 from api.deps import get_db
 from api.logsetup import sanitized_traceback
 from api.startup import service_lifespan
@@ -17,6 +19,7 @@ from api.validation import validation_envelope
 from api.routers import (
     adjustments,
     audit,
+    auth,
     backups,
     bank_balances,
     catalog,
@@ -45,16 +48,16 @@ from api.routers import (
     supplier_payments,
     suppliers,
 )
-from db.errors import AppError, BackupError, ConflictError, ErrorCode, InsufficientStockError, NotFoundError, ValidationError
+from db.errors import AppError, BackupError, ConflictError, ErrorCode, InsufficientStockError, LoginError, LoginLockedError, NotAllowedError, NotFoundError, ValidationError
 from db.waiting_stock import taking_waiting_stock
 
 
-# App errors (db/errors.py) share one body. Declared for 400/404/409/422 so the
+# App errors (db/errors.py) share one body. Declared for these statuses so the
 # ErrorEnvelope / ErrorCode schemas reach the OpenAPI spec (and api-types.ts);
 # 422 is declared too: db/ ValidationErrors and request-shape errors (api/validation.py) both answer it with an ErrorEnvelope.
 _APP_ERROR_RESPONSES = {
     status: {"model": ErrorEnvelope, "description": "App error (see ErrorBody.code)"}
-    for status in (400, 404, 409, 422)
+    for status in (400, 401, 403, 404, 409, 422, 429)
 }
 
 app_log = logging.getLogger("rebel.app")
@@ -74,15 +77,6 @@ def _openapi_with_error_code() -> dict:
 
 app.openapi = _openapi_with_error_code
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
 def _log_error(request: Request | None, status_code: int, code: str) -> None:
     """One log line per handled error: code, status and path. Never the message, the query string or the body."""
     where = request.url.path if request is not None else "-"
@@ -93,8 +87,10 @@ def _log_error(request: Request | None, status_code: int, code: str) -> None:
 def _error_response(status_code: int, exc: AppError, request: Request | None = None) -> JSONResponse:
     """The ErrorEnvelope body: `code` and `details` are what clients act on."""
     _log_error(request, status_code, str(exc.code))
+    wait = exc.details.get("retry_after_seconds")
     return JSONResponse(
         status_code=status_code,
+        headers={"Retry-After": str(wait)} if wait is not None else None,
         content={
             "error": {
                 "type": type(exc).__name__,
@@ -140,9 +136,31 @@ def handle_conflict_error(request: Request, exc: ConflictError) -> JSONResponse:
     return _error_response(409, exc, request)
 
 
+def _refuse(exc: AppError, request: Request) -> JSONResponse:
+    """A request that may not go on (api/auth.py): 401 log in, 429 wait, 403 not you."""
+    status = 401 if isinstance(exc, LoginError) else 429 if isinstance(exc, LoginLockedError) else 403
+    return _error_response(status, exc, request)
+
+
+@app.exception_handler(LoginError)
+@app.exception_handler(LoginLockedError)
+@app.exception_handler(NotAllowedError)
+def handle_login_error(request: Request, exc: AppError) -> JSONResponse:
+    return _refuse(exc, request)
+
+
 @app.exception_handler(AppError)
 def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
     return _error_response(400, exc, request)
+
+
+# The one added last runs first: the two below, then CORS (development only), then the login, then the routes.
+app.add_middleware(RequireLogin, refuse=_refuse)
+if dev_origins():
+    app.add_middleware(
+        CORSMiddleware, allow_origins=dev_origins(), allow_credentials=True, allow_methods=["*"],
+        allow_headers=["content-type", CSRF_HEADER, "x-take-waiting-stock"],
+    )
 
 
 @app.middleware("http")
@@ -169,10 +187,12 @@ async def take_waiting_stock(request: Request, call_next):
 
 @app.get("/health")
 def health(conn: sqlite3.Connection = Depends(get_db)) -> dict:
+    """The only route besides the login that needs no session: it says that the app answers, and nothing else."""
     conn.execute("SELECT 1")
     return {"status": "ok", "db": "ok"}
 
 
+app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(recipes.router)
 app.include_router(materials.router)

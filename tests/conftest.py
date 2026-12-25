@@ -39,6 +39,34 @@ def _api_db_in_tmp(monkeypatch, tmp_path):
     monkeypatch.setenv("REBEL_DB", str(tmp_path / "rebel_db_guard.db"))
 
 
+TEST_USER = {"id": 1, "username": "test-manager", "role": "MANAGER", "must_change_password": 0}
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_login: the test logs in itself; the login layer runs as in the real app")
+
+
+@pytest.fixture(autouse=True)
+def _signed_in(request, monkeypatch):
+    """Every API test runs as a logged-in «مدیر», so it does not have to log in. This replaces the rule (api/auth.py
+    `authorize`) from outside: the app itself has no switch that turns the login off. Tests of the login are marked
+    `real_login` and get the real rule (tests/login_helpers.py)."""
+    monkeypatch.setattr("api.access.LOCAL_HOSTS", frozenset({"localhost", "127.0.0.1", "[::1]", "testserver"}))
+    if request.node.get_closest_marker("real_login"):
+        return
+
+    async def as_manager(request):
+        return dict(TEST_USER)
+
+    monkeypatch.setattr("api.auth.authorize", as_manager)
+
+
+@pytest.fixture(autouse=True)
+def _quick_password_hashes(monkeypatch):
+    """A real hash takes half a second on purpose; tests use a tiny cost (tests/test_passwords.py checks the real one)."""
+    monkeypatch.setattr("db.passwords.COST", (16, 8, 1))
+
+
 @pytest.fixture
 def test_db():
     with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as temp_file:

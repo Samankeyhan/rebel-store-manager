@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from api.access import public_origin
 from api.deps import db_path
 from api.integrity import StartupCheck, start_delay
 from api.logsetup import remove_logging, setup_logging
@@ -88,6 +89,7 @@ async def service_lifespan(app: FastAPI):
     applied file whose content changed — the server refuses to start rather than run against a half-migrated
     schema and 500 on every request. Then today's backup is made (best effort) and the hourly checker starts.
     """
+    public_origin()  # a wrong $REBEL_PUBLIC_URL stops the start with its own message
     path = db_path()
     handler = setup_logging(path)
     app_log.info("starting; database file: %s", absolute_db_path(path))

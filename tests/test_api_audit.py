@@ -49,7 +49,7 @@ def test_a_write_through_the_api_shows_up_with_its_operation_and_integer_money(c
         "INSERT", "add_material", str(material_id)
     )
     assert entry["after"]["unit_cost"] == 1_800_005 and isinstance(entry["after"]["unit_cost"], int)
-    assert entry["before"] is None and entry["actor"] is None and entry["op_id"]
+    assert entry["before"] is None and entry["actor"] == "test-manager" and entry["op_id"]
     assert entry["ts"].count("-") == 2 and ":" in entry["ts"]
 
 

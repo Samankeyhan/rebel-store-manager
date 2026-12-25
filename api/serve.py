@@ -2,6 +2,8 @@
 origin (no CORS, and Node is not needed to run, only to build the screens).
 The API cannot live at the root here: page and API paths share names (the page `/orders/` and the API `/orders`).
 `api.main:app` stays the API at the root (tests, development); this app mounts it under `/api`.
+The screens hold no data and open without a login; everything they show comes from the API, which asks for one (api/auth.py).
+`HostGuard` refuses an address the app does not serve ($REBEL_PUBLIC_URL, api/access.py).
 A mounted sub-app's lifespan does not run, so the service lifespan (logging, `init_db`, the daily backup, the hourly
 checker) belongs to THIS outer app and runs exactly once.
 Run: `python -m uvicorn api.serve:app --host 127.0.0.1 --port 8000` (tools/run_app does it for you)."""
@@ -13,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from starlette.staticfiles import StaticFiles
 
+from api.access import HostGuard
 from api.main import app as api_app
 from api.startup import service_lifespan
 from db.connection import PROJECT_ROOT
@@ -49,6 +52,7 @@ class ScreenFiles(StaticFiles):
 def create_app(frontend_dir: Path | str | None = None) -> FastAPI:
     directory = Path(frontend_dir) if frontend_dir is not None else FRONTEND_DIR
     root = FastAPI(title="Rebel Store Manager", lifespan=service_lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    root.add_middleware(HostGuard, open_paths=("/api/health",))
     root.mount("/api", api_app)  # API docs are at /api/docs
     if (directory / "index.html").is_file():
         # html=True: "/orders/" -> orders/index.html, "/orders" redirects to "/orders/", an unknown page gets 404.html
