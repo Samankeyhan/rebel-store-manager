@@ -124,7 +124,9 @@ export function OrderDiscountBlock({
           )}
           {/* A cap belongs to the items total it was made at: when the items change, the note goes. */}
           {!error && cappedAt === max && (
-            <InlineMessage severity="warn">{form.mode === "amount" ? T.maxDiscount(max) : T.maxPercent}</InlineMessage>
+            <InlineMessage severity="warn">
+              <span className="min-w-0 flex-1">{form.mode === "amount" ? T.maxDiscount(max) : T.maxPercent}</span>
+            </InlineMessage>
           )}
           {!error && form.mode === "percent" && (
             <Help>

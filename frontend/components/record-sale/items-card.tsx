@@ -106,7 +106,11 @@ function DiscountFields({
         tone={view.discountError ? "error" : null}
         className={mobile ? "h-11" : "h-9"}
       />
-      {!view.discountError && cappedAt === max && <InlineMessage severity="warn">{T.maxDiscount(max)}</InlineMessage>}
+      {!view.discountError && cappedAt === max && (
+        <InlineMessage severity="warn">
+          <span className="min-w-0 flex-1">{T.maxDiscount(max)}</span>
+        </InlineMessage>
+      )}
     </div>
   )
   const reason = (
