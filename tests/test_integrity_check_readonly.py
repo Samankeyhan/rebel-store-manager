@@ -105,9 +105,9 @@ ALLOWED_PRAGMAS = {"integrity_check", "foreign_key_check", "query_only", "table_
 
 
 def _tool_sources():
-    # go_live_reset, update_app and convert_to_consignment are deliberate writers (they reset, migrate, restore or convert a database; their own tests prove what they
+    # go_live_reset, update_app, convert_to_consignment and link_discount_reasons are deliberate writers (they reset, migrate, restore, convert or relabel a database; their own tests prove what they
     # write); every other tool stays read-only
-    return sorted(p for p in TOOLS.rglob("*.py") if not {"go_live_reset", "update_app", "convert_to_consignment"} & set(p.parts))
+    return sorted(p for p in TOOLS.rglob("*.py") if not {"go_live_reset", "update_app", "convert_to_consignment", "link_discount_reasons"} & set(p.parts))
 
 
 def _sql_text(node):

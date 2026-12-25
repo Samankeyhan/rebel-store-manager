@@ -243,6 +243,30 @@ cd C:\Users\Mohanna\rebel-store-manager
 
 The last lines of step 5 are the integrity check (`OK` at the end) and the new size of `data\shop.db`. If anything is refused or fails the tool says so and the database is as it was (an `--apply` that fails after the backup leaves the backup there). To undo a conversion that went through, stop the app and restore `data\backups\pre-convert-<time>.db` as in section 4; everything entered since is lost. Running step 5 a second time is refused («already converted»). The discount defaults to the person's own; add `--discount-bps 3000` (30 %) to set it.
 
+## 6d. Link the old discount reasons to the presets (once)
+
+Before the presets existed the reason of a line discount was typed by hand, in many spellings ("first", "black friday + first"...). This tool gives those lines the preset the owner approved for each spelling, so the discounts report shows one row per reason. The typed text stays, and **no amount, stock or profit changes**; closed periods are not affected. Spellings that are not in the approved list are printed and left as they are.
+
+Update first (the database must be at the newest schema). Keep the three names «خرید اول»، «بلک فرایدی» and «اعتبار» in Settings until this has run: the tool finds the presets by name and refuses if one was renamed. On the shop laptop, in PowerShell, in this order:
+
+```powershell
+cd C:\Users\Mohanna\rebel-store-manager
+
+# 1. Stop the app (the tool refuses to write while it runs).
+.\stop-rebel.cmd
+
+# 2. DRY RUN: writes nothing. Prints every line it would link, the totals and the integrity checks.
+.venv\Scripts\python -m tools.link_discount_reasons --db data\shop.db
+
+# 3. FOR REAL. It first makes data\backups\pre-link-reasons-<time>.db and prints the path.
+.venv\Scripts\python -m tools.link_discount_reasons --db data\shop.db --apply
+
+# 4. Start the app and look at «گزارش‌ها» -> «تخفیف‌ها».
+.\start-rebel.cmd
+```
+
+Step 3 ends with the integrity check (`OK`). If anything is refused or fails the tool says so and the database is as it was. Running it a second time is refused («already linked»). To undo it, stop the app and restore the `pre-link-reasons-` backup as in section 4; everything entered since is lost.
+
 ## 7. What starts how (for the curious)
 
 `start-rebel.cmd` runs `python -m tools.run_app`: it picks a free port (8000 first), starts **one** server process that serves both the screens and the data (the data lives under `/api`), waits until it answers, and opens the browser. The browser remembers things (an unfinished stocktake, the currency choice) **per address including the port**; if the port changes from one day to the next, the start window tells you.
