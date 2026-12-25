@@ -86,6 +86,19 @@ def test_the_reasons(client):
     assert client.delete(f"/discount-reasons/{reason}").status_code == 405
 
 
+def test_the_default_of_a_reason(client):
+    created = client.post("/discount-reasons", json={"name": "همکار", "default_discount": {"amount": 600_000}}).json()
+    assert created["default_discount"] == {"amount": 600_000, "percent_bps": None}
+    url = f"/discount-reasons/{created['id']}"
+    assert client.patch(url, json={"name": "همکاران"}).json()["default_discount"]["amount"] == 600_000  # not sent = unchanged
+    assert client.patch(url, json={"default_discount": {"percent_bps": 1000}}).json()["default_discount"] == {
+        "amount": None, "percent_bps": 1000}
+    assert client.patch(url, json={"default_discount": None}).json()["default_discount"] is None
+    assert client.post("/discount-reasons", json={"name": "ساده"}).json()["default_discount"] is None
+    for bad in ({"amount": 0}, {"amount": 1, "percent_bps": 1}, {"percent_bps": 10_001}, {"amount": 1.5}, {}):
+        _error(client.patch(url, json={"default_discount": bad}), 422)
+
+
 def test_the_reports(client, body):
     line = {**body["items"][0], "discount_amount": 2_000, "discount_reason": "typed"}
     assert client.post("/orders", json={**body, "items": [line], "order_discount": {"amount": 3_000}}).status_code == 201

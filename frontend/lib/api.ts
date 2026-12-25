@@ -1193,8 +1193,8 @@ export function listDiscountReasons(includeInactive = false): Promise<DiscountRe
   return apiFetch<DiscountReason[]>(`/discount-reasons?include_inactive=${includeInactive}`)
 }
 
-export function createDiscountReason(name: string): Promise<DiscountReason> {
-  return apiFetch<DiscountReason>("/discount-reasons", { method: "POST", body: JSON.stringify({ name }) })
+export function createDiscountReason(body: Schemas["DiscountReasonCreate"]): Promise<DiscountReason> {
+  return apiFetch<DiscountReason>("/discount-reasons", { method: "POST", body: JSON.stringify(body) })
 }
 
 export function updateDiscountReason(id: number, patch: Schemas["DiscountReasonUpdate"]): Promise<DiscountReason> {

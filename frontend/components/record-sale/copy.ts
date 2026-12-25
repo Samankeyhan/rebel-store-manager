@@ -166,7 +166,8 @@ export const T = {
   addOrderDiscount: "افزودن تخفیف کل فاکتور", // NEW
   discountPercent: "درصد تخفیف", // NEW
   percentPlaceholder: "مثلاً ۱۰", // NEW
-  discountUnitAria: "نوع تخفیف: مبلغ یا درصد", // NEW
+  maxDiscount: (max: number) => `حداکثر تخفیف: ${formatMoney(max)}`, // NEW
+  maxPercent: "حداکثر تخفیف: ۱۰۰٪", // NEW
   percentAmount: "مبلغ تخفیف:", // NEW
   vPercent: "درصد باید عددی از ۰ تا ۱۰۰ با حداکثر دو رقم اعشار باشد.", // NEW
   vOrderDiscount: (discount: number, items: number) =>

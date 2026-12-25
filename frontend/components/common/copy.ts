@@ -45,6 +45,9 @@ export const DR = {
   placeholder: "دلیل را بنویسید", // NEW
   inactive: (name: string) => `${name} (غیرفعال)`, // NEW
   kept: "دلیل فعلی سفارش", // NEW
+  type: "نوع تخفیف", // NEW
+  typeAmount: "نقدی", // NEW
+  typePercent: "درصدی", // NEW
   loadFailed: "فهرست دلایل بارگذاری نشد؛ می‌توانید دلیل را در «سایر» بنویسید.", // NEW
 }
 

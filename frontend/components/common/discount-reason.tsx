@@ -9,6 +9,36 @@ import { DR } from "./copy"
 const NONE = ""
 const OTHER = "other"
 
+/** «نوع تخفیف»: an amount («نقدی») or a percent («درصدی»). `none` adds a first choice for neither (Settings). */
+export function DiscountTypeField<T extends "amount" | "percent" | "none">({
+  id,
+  value,
+  onChange,
+  label = DR.type,
+  none,
+  className,
+}: {
+  id: string
+  value: T
+  onChange: (value: T) => void
+  label?: string
+  none?: string
+  className?: string
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id} className="text-xs">
+        {label}
+      </Label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} className={inputClass(null, className)}>
+        {none && <option value="none">{none}</option>}
+        <option value="amount">{DR.typeAmount}</option>
+        <option value="percent">{DR.typePercent}</option>
+      </select>
+    </div>
+  )
+}
+
 /**
  * The reason of a discount (a line's or the order's): a preset of Settings → «دلایل تخفیف», «سایر» with a typed text,
  * or none. An inactive preset is listed only while this discount already has it. `reasons` null = the list could not

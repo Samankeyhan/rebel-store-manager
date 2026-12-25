@@ -2,12 +2,23 @@
 
 import * as React from "react"
 import { Loader2, Pencil, Plus } from "lucide-react"
+import { DiscountTypeField } from "@/components/common/discount-reason"
 import { ItemName } from "@/components/common/item-name"
+import { Money } from "@/components/common/money"
 import { nameDuplicateMessage } from "@/components/common/copy"
 import { badgeBase } from "@/components/common/status"
-import { Alert, Btn, InlineMessage, cardClass, inputClass } from "@/components/record-sale/primitives"
+import { Alert, Btn, Help, InlineMessage, Label, MoneyInput, cardClass, inputClass } from "@/components/record-sale/primitives"
 import { ApiError, createDiscountReason, listDiscountReasons, updateDiscountReason, type DiscountReason } from "@/lib/api"
 import { duplicateEntity, isNameDuplicate } from "@/lib/error-codes"
+import {
+  capPercentText,
+  defaultForm,
+  defaultRequest,
+  percentTextOf,
+  sameDefault,
+  type DefaultDiscount,
+  type DefaultForm,
+} from "@/lib/order-discount"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
 
@@ -16,10 +27,12 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; rea
 const messageOf = (e: unknown) =>
   e instanceof ApiError && isNameDuplicate(e) ? nameDuplicateMessage(duplicateEntity(e)) : e instanceof Error ? e.message : String(e)
 
-function NameForm({
+type ReasonBody = { name: string; default_discount: Exclude<ReturnType<typeof defaultRequest>, undefined> }
+
+/** The name of a reason and its optional default («تخفیف پیش‌فرض»: a type and a value). */
+function ReasonForm({
   id,
   initial,
-  label,
   submit,
   busy,
   error,
@@ -28,36 +41,89 @@ function NameForm({
   onCancel,
 }: {
   id: string
-  initial: string
-  label: string
+  initial: DiscountReason | null
   submit: string
   busy: boolean
   error: string | null
   mobile: boolean
-  onSubmit: (name: string) => void
+  onSubmit: (body: ReasonBody) => void
   onCancel: () => void
 }) {
-  const [name, setName] = React.useState(initial)
+  const [name, setName] = React.useState(initial?.name ?? "")
+  const [form, setForm] = React.useState<DefaultForm>(() => defaultForm(initial?.default_discount))
+  const [tried, setTried] = React.useState(false)
   const size = mobile ? "h-11" : "h-9"
+  const request = defaultRequest(form)
+  // An inexact amount already has its own message in MoneyInput.
+  const valueError =
+    !tried || request !== undefined
+      ? null
+      : form.mode === "percent"
+        ? S.reasonPercentNeeded
+        : form.amount === null
+          ? null
+          : S.reasonDefaultNeeded
   return (
     <form
-      className="flex w-full flex-col gap-1.5"
+      className="flex w-full flex-col gap-2.5"
       onSubmit={(e) => {
         e.preventDefault()
-        if (name.trim() && !busy) onSubmit(name.trim())
+        setTried(true)
+        if (name.trim() && !busy && request !== undefined) onSubmit({ name: name.trim(), default_discount: request })
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          id={id}
-          autoFocus
-          aria-label={label}
-          placeholder={label}
-          maxLength={500}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className={inputClass(error ? "error" : null, cn("w-auto min-w-40 grow", size))}
+      <div className={cn("grid items-start gap-2.5", mobile ? "grid-cols-2" : "grid-cols-[minmax(0,1fr)_140px_170px]")}>
+        <div className={cn("flex min-w-0 flex-col gap-1.5", mobile && "col-span-2")}>
+          <Label htmlFor={id} className="text-xs">
+            {S.reasonName}
+          </Label>
+          <input
+            id={id}
+            autoFocus
+            maxLength={500}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={inputClass(error ? "error" : null, size)}
+          />
+        </div>
+        <DiscountTypeField
+          id={`${id}-type`}
+          label={S.reasonDefault}
+          none={S.reasonNoDefault}
+          value={form.mode}
+          onChange={(mode) => setForm({ ...form, mode })}
+          className={size}
         />
+        {form.mode !== "none" && (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={`${id}-value`} className="text-xs">
+              {form.mode === "amount" ? S.reasonDefaultAmount : S.reasonDefaultPercent}
+            </Label>
+            {form.mode === "amount" ? (
+              <MoneyInput
+                id={`${id}-value`}
+                value={form.amount}
+                onValue={(amount) => setForm({ ...form, amount: amount ?? null })}
+                tone={valueError ? "error" : null}
+                className={size}
+              />
+            ) : (
+              <input
+                id={`${id}-value`}
+                inputMode="decimal"
+                autoComplete="off"
+                value={form.percentText}
+                aria-invalid={!!valueError || undefined}
+                onChange={(e) => setForm({ ...form, percentText: capPercentText(e.target.value).text })}
+                className={inputClass(valueError ? "error" : null, cn("tabular-nums", size))}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      {form.mode !== "none" && <Help>{S.reasonDefaultHelp}</Help>}
+      {(valueError || error) && <InlineMessage severity="error">{valueError ?? error}</InlineMessage>}
+      <div className="flex items-center gap-2">
         <Btn type="submit" size="sm" variant="primary" className={size} disabled={!name.trim() || busy}>
           {busy && <Loader2 className="size-3.5 animate-spin" />}
           {submit}
@@ -66,8 +132,18 @@ function NameForm({
           {S.reasonCancel}
         </Btn>
       </div>
-      {error && <InlineMessage severity="error">{error}</InlineMessage>}
     </form>
+  )
+}
+
+/** «پیش‌فرض: ۱۰٪» beside a reason's name; nothing without a default. */
+function DefaultLabel({ value }: { value: DefaultDiscount | null }) {
+  if (!value) return null
+  return (
+    <span className="text-xs whitespace-nowrap text-text-3">
+      {S.reasonDefaultIs}{" "}
+      {value.amount != null ? <Money value={value.amount} /> : <span className="tabular-nums">{percentTextOf(value.percent_bps ?? 0)}٪</span>}
+    </span>
   )
 }
 
@@ -78,7 +154,7 @@ function NameForm({
 export function DiscountReasonsCard({ mobile, onToast }: { mobile: boolean; onToast: (text: string) => void }) {
   const [load, setLoad] = React.useState<Load>({ status: "loading" })
   const [attempt, setAttempt] = React.useState(0)
-  /** The row being renamed, "new" for the add form, or null. */
+  /** The row being edited, "new" for the add form, or null. */
   const [editing, setEditing] = React.useState<number | "new" | null>(null)
   const [busy, setBusy] = React.useState<number | "new" | null>(null)
   const [formError, setFormError] = React.useState<string | null>(null)
@@ -148,16 +224,15 @@ export function DiscountReasonsCard({ mobile, onToast }: { mobile: boolean; onTo
       )}
       {editing === "new" && (
         <div className={cn(pad, "border-b border-border py-3")}>
-          <NameForm
+          <ReasonForm
             id="reason-new"
-            initial=""
-            label={S.reasonName}
+            initial={null}
             submit={S.reasonSaveNew}
             busy={busy === "new"}
             error={formError}
             mobile={mobile}
             onCancel={() => open(null)}
-            onSubmit={(name) => void run("new", () => createDiscountReason(name), S.reasonAdded(name), true)}
+            onSubmit={(body) => void run("new", () => createDiscountReason(body), S.reasonAdded(body.name), true)}
           />
         </div>
       )}
@@ -190,29 +265,35 @@ export function DiscountReasonsCard({ mobile, onToast }: { mobile: boolean; onTo
           {load.reasons.map((r) => (
             <li key={r.id} className={cn(pad, "flex min-h-12 items-center justify-between gap-3 border-b border-border py-2 last:border-b-0")}>
               {editing === r.id ? (
-                <NameForm
+                <ReasonForm
                   id={`reason-${r.id}`}
-                  initial={r.name}
-                  label={S.reasonName}
+                  initial={r}
                   submit={S.reasonSave}
                   busy={busy === r.id}
                   error={formError}
                   mobile={mobile}
                   onCancel={() => open(null)}
-                  onSubmit={(name) =>
-                    name === r.name ? open(null) : void run(r.id, () => updateDiscountReason(r.id, { name }), S.reasonRenamed(name), true)
-                  }
+                  onSubmit={(body) => {
+                    // Only what changed is sent.
+                    const patch = {
+                      ...(body.name !== r.name ? { name: body.name } : {}),
+                      ...(sameDefault(body.default_discount, r.default_discount) ? {} : { default_discount: body.default_discount }),
+                    }
+                    if (Object.keys(patch).length === 0) open(null)
+                    else void run(r.id, () => updateDiscountReason(r.id, patch), S.reasonSaved(body.name), true)
+                  }}
                 />
               ) : (
                 <>
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                     <ItemName className={cn("text-sm font-semibold", r.is_active !== 1 && "text-text-3")}>{r.name}</ItemName>
                     {r.is_active !== 1 && <span className={cn(badgeBase, "bg-surface-2 text-text-3")}>{S.reasonInactive}</span>}
+                    <DefaultLabel value={r.default_discount} />
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
-                    <Btn size="sm" variant="ghost" aria-label={S.reasonRenameAria(r.name)} disabled={busy === r.id} onClick={() => open(r.id)}>
+                    <Btn size="sm" variant="ghost" aria-label={S.reasonEditAria(r.name)} disabled={busy === r.id} onClick={() => open(r.id)}>
                       <Pencil className="size-3.5" />
-                      {!mobile && S.reasonRename}
+                      {!mobile && S.reasonEdit}
                     </Btn>
                     <Btn
                       size="sm"

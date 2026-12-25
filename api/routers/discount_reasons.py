@@ -19,13 +19,13 @@ def read_discount_reasons(
 
 @router.post("/discount-reasons", response_model=DiscountReasonOut, status_code=201)
 def create_discount_reason(body: DiscountReasonCreate, conn: sqlite3.Connection = Depends(get_db)) -> DiscountReasonOut:
-    return DiscountReasonOut.model_validate(get_discount_reason(conn, add_discount_reason(conn, body.name)))
+    return DiscountReasonOut.model_validate(get_discount_reason(conn, add_discount_reason(conn, **body.model_dump())))
 
 
 @router.patch("/discount-reasons/{reason_id}", response_model=DiscountReasonOut)
 def patch_discount_reason(
     reason_id: int, body: DiscountReasonUpdate, conn: sqlite3.Connection = Depends(get_db)
 ) -> DiscountReasonOut:
-    """Rename a reason (every discount that has it shows the new name) or (de)activate it. There is no delete."""
+    """Rename a reason (every discount that has it shows the new name), (de)activate it, or set its default. There is no delete."""
     update_discount_reason(conn, reason_id, **body.model_dump(exclude_unset=True))
     return DiscountReasonOut.model_validate(get_discount_reason(conn, reason_id))

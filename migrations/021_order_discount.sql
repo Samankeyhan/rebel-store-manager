@@ -2,6 +2,7 @@
 -- Order discount («تخفیف کل فاکتور») and discount reasons («دلایل تخفیف»), docs/accounting-rules.md section 7
 --
 -- discount_reasons: the managed presets for line and order discounts (name_key is filled by init_db, db/name_keys.py).
+-- default_amount (Rial) or default_bps (basis points), never both: what the sale form fills in when the reason is picked.
 -- orders.order_discount_*: one discount on the whole sale: the amount taken, the percent when it was given as one (basis
 -- points), and its reason (a preset, or a typed text). order_items.order_discount_share: the line's part of it, so a line's
 -- revenue is list_price - discount_amount - order_discount_share. order_items.discount_reason_id: the preset of a line's own
@@ -18,8 +19,11 @@ CREATE TABLE discount_reasons (
     name        TEXT NOT NULL,
     name_key    TEXT,
     is_active   INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    default_amount INTEGER CHECK (default_amount IS NULL OR default_amount > 0),
+    default_bps INTEGER CHECK (default_bps IS NULL OR default_bps BETWEEN 1 AND 10000),
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at  TEXT
+    updated_at  TEXT,
+    CHECK (default_amount IS NULL OR default_bps IS NULL)
 );
 
 CREATE UNIQUE INDEX ux_discount_reasons_name_key ON discount_reasons(name_key) WHERE name_key IS NOT NULL;
@@ -27,7 +31,7 @@ CREATE UNIQUE INDEX ux_discount_reasons_name_key ON discount_reasons(name_key) W
 INSERT INTO discount_reasons (name) VALUES ('خرید اول'), ('بلک فرایدی'), ('اعتبار'), ('کد تخفیف'), ('مشتری ثابت');
 
 CREATE TRIGGER trg_discount_reasons_updated_at
-AFTER UPDATE OF name, is_active ON discount_reasons
+AFTER UPDATE OF name, is_active, default_amount, default_bps ON discount_reasons
 BEGIN
     UPDATE discount_reasons SET updated_at = datetime('now') WHERE id = NEW.id;
 END;
@@ -59,7 +63,7 @@ CREATE TRIGGER trg_audit_discount_reasons_ins AFTER INSERT ON discount_reasons
 BEGIN
     INSERT INTO audit_log (entity_type, entity_id, action, operation, after_json, actor, op_id)
     SELECT 'discount_reasons', CAST(NEW.id AS TEXT), 'INSERT', COALESCE(c.operation, 'UNLABELLED'),
-           json_object('id', NEW.id, 'name', NEW.name, 'is_active', NEW.is_active, 'created_at', NEW.created_at), c.actor, c.op_id
+           json_object('id', NEW.id, 'name', NEW.name, 'is_active', NEW.is_active, 'default_amount', NEW.default_amount, 'default_bps', NEW.default_bps, 'created_at', NEW.created_at), c.actor, c.op_id
     FROM (SELECT 1) AS one LEFT JOIN audit_context AS c ON c.id = 1;
 END;
 
@@ -72,6 +76,8 @@ BEGIN
         SELECT 'id' AS k, OLD.id AS o, NEW.id AS n
         UNION ALL SELECT 'name' AS k, OLD.name AS o, NEW.name AS n
         UNION ALL SELECT 'is_active' AS k, OLD.is_active AS o, NEW.is_active AS n
+        UNION ALL SELECT 'default_amount' AS k, OLD.default_amount AS o, NEW.default_amount AS n
+        UNION ALL SELECT 'default_bps' AS k, OLD.default_bps AS o, NEW.default_bps AS n
         UNION ALL SELECT 'created_at' AS k, OLD.created_at AS o, NEW.created_at AS n
     ) AS d
     LEFT JOIN audit_context AS c ON c.id = 1
@@ -83,7 +89,7 @@ CREATE TRIGGER trg_audit_discount_reasons_del AFTER DELETE ON discount_reasons
 BEGIN
     INSERT INTO audit_log (entity_type, entity_id, action, operation, before_json, actor, op_id)
     SELECT 'discount_reasons', CAST(OLD.id AS TEXT), 'DELETE', COALESCE(c.operation, 'UNLABELLED'),
-           json_object('id', OLD.id, 'name', OLD.name, 'is_active', OLD.is_active, 'created_at', OLD.created_at), c.actor, c.op_id
+           json_object('id', OLD.id, 'name', OLD.name, 'is_active', OLD.is_active, 'default_amount', OLD.default_amount, 'default_bps', OLD.default_bps, 'created_at', OLD.created_at), c.actor, c.op_id
     FROM (SELECT 1) AS one LEFT JOIN audit_context AS c ON c.id = 1;
 END;
 

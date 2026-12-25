@@ -2,12 +2,10 @@
 
 import * as React from "react"
 import { Tag } from "lucide-react"
-import { DiscountReasonField } from "@/components/common/discount-reason"
+import { DiscountReasonField, DiscountTypeField } from "@/components/common/discount-reason"
 import { Money } from "@/components/common/money"
-import { Segment } from "@/components/common/segment"
 import type { DiscountReason } from "@/lib/api"
-import { currencyLabel } from "@/lib/money"
-import type { OrderDiscountForm } from "@/lib/order-discount"
+import { capPercentText, orderDefaultFill, type OrderDiscountForm } from "@/lib/order-discount"
 import { cn } from "@/lib/utils"
 import { T } from "./copy"
 import { moneyProps } from "./money-field"
@@ -16,11 +14,12 @@ import type { Action, MoneyField } from "./state"
 
 /**
  * «تخفیف کل فاکتور»: one discount on the whole sale, an amount (the default) or a percent of the lines after their own
- * discounts, with its reason. The amount shown for a percent is a preview; the server computes and splits it.
+ * discounts, with its reason. An entry above the maximum is lowered to it; a reason's default fills the type and value. The amount shown for a percent is a preview; the server computes and splits it.
  */
 export function OrderDiscountBlock({
   form,
   amount,
+  itemsNet,
   error,
   invalidMoney,
   reasons,
@@ -31,6 +30,8 @@ export function OrderDiscountBlock({
   form: OrderDiscountForm
   /** What it takes off now (derive.ts summary.orderDiscount). */
   amount: number
+  /** The lines after their own discounts, without shipping: the most an amount can be. */
+  itemsNet: number
   error: string | null
   invalidMoney: MoneyField[]
   reasons: DiscountReason[] | null
@@ -38,6 +39,9 @@ export function OrderDiscountBlock({
   mobile: boolean
   locked: boolean
 }) {
+  const max = Math.max(itemsNet, 0)
+  /** The maximum an entry was just lowered to; null = the last entry was within it. */
+  const [cappedAt, setCappedAt] = React.useState<number | null>(null)
   const patch = (p: Partial<OrderDiscountForm>) => dispatch({ type: "orderDiscount", patch: p })
   if (!form.open) {
     if (locked) return null
@@ -63,48 +67,64 @@ export function OrderDiscountBlock({
           <Tag className="size-4" aria-hidden />
           {T.orderDiscount}
         </span>
-        <Btn variant="ghost" size="sm" onClick={() => patch({ open: false })}>
+        <Btn
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setCappedAt(null)
+            patch({ open: false })
+          }}
+        >
           {T.removeDiscount}
         </Btn>
       </div>
-      <div className={cn("grid items-start gap-3", mobile ? "grid-cols-1" : "grid-cols-2")}>
+      <div className={cn("grid items-start gap-3", mobile ? "grid-cols-[112px_minmax(0,1fr)]" : "grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)]")}>
+        <DiscountTypeField
+          id="order-discount-type"
+          value={form.mode}
+          onChange={(mode) => {
+            setCappedAt(null)
+            patch({ mode })
+          }}
+          className={height}
+        />
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor="order-discount" className="text-xs">
             {form.mode === "amount" ? T.discountAmount : T.discountPercent}
           </Label>
-          <div className="flex items-start gap-2">
-            {form.mode === "amount" ? (
-              <MoneyInput
-                id="order-discount"
-                {...moneyProps({ invalidMoney }, dispatch, "orderDiscount", form.amount, (n) => patch({ amount: n }))}
-                tone={error ? "error" : null}
-                className={height}
-              />
-            ) : (
-              <input
-                id="order-discount"
-                inputMode="decimal"
-                autoComplete="off"
-                value={form.percentText}
-                placeholder={T.percentPlaceholder}
-                aria-invalid={!!error || undefined}
-                onChange={(e) => patch({ percentText: e.target.value })}
-                className={inputClass(error ? "error" : null, cn("tabular-nums", height))}
-              />
-            )}
-            <Segment
-              label={T.discountUnitAria}
-              value={form.mode}
-              options={[["amount", currencyLabel()], ["percent", "٪"]]}
-              onChange={(mode) => patch({ mode })}
-              mobile={mobile}
-              className="shrink-0"
+          {form.mode === "amount" ? (
+            <MoneyInput
+              id="order-discount"
+              {...moneyProps({ invalidMoney }, dispatch, "orderDiscount", form.amount, (n) => patch({ amount: n }))}
+              maxRial={max}
+              onCapped={(capped) => setCappedAt(capped ? max : null)}
+              tone={error ? "error" : null}
+              className={height}
             />
-          </div>
+          ) : (
+            <input
+              id="order-discount"
+              inputMode="decimal"
+              autoComplete="off"
+              value={form.percentText}
+              placeholder={T.percentPlaceholder}
+              aria-invalid={!!error || undefined}
+              onChange={(e) => {
+                const { text, capped } = capPercentText(e.target.value)
+                setCappedAt(capped ? max : null)
+                patch({ percentText: text })
+              }}
+              className={inputClass(error ? "error" : null, cn("tabular-nums", height))}
+            />
+          )}
           {error && (
             <InlineMessage severity="error">
               <span className="min-w-0 flex-1">{error}</span>
             </InlineMessage>
+          )}
+          {/* A cap belongs to the items total it was made at: when the items change, the note goes. */}
+          {!error && cappedAt === max && (
+            <InlineMessage severity="warn">{form.mode === "amount" ? T.maxDiscount(max) : T.maxPercent}</InlineMessage>
           )}
           {!error && form.mode === "percent" && (
             <Help>
@@ -112,13 +132,20 @@ export function OrderDiscountBlock({
             </Help>
           )}
         </div>
-        <DiscountReasonField
-          id="order-discount-reason"
-          reasons={reasons}
-          value={form}
-          onChange={(choice) => patch(choice)}
-          className={height}
-        />
+        <div className={cn("min-w-0", mobile && "col-span-2")}>
+          <DiscountReasonField
+            id="order-discount-reason"
+            reasons={reasons}
+            value={form}
+            onChange={(choice) => {
+              const preset = choice.reasonId != null ? reasons?.find((r) => r.id === choice.reasonId)?.default_discount : null
+              const fill = orderDefaultFill(preset, max)
+              if (fill.mode) setCappedAt(fill.amount !== undefined && fill.amount !== preset?.amount ? max : null)
+              patch({ ...choice, ...fill })
+            }}
+            className={height}
+          />
+        </div>
       </div>
     </fieldset>
   )

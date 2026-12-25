@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { DiscountReasonField } from "@/components/common/discount-reason"
 import { Money } from "@/components/common/money"
 import type { DiscountReason } from "@/lib/api"
-import type { OrderDiscountForm } from "@/lib/order-discount"
+import { lineDefaultFill, type OrderDiscountForm } from "@/lib/order-discount"
 import { T, type Channel } from "./copy"
 import type { LineView } from "./derive"
 import { moneyProps } from "./money-field"
@@ -90,6 +90,9 @@ function DiscountFields({
 }) {
   const { line } = view
   const key = line.key
+  const max = Math.max(view.gross, 0)
+  /** The maximum an entry was just lowered to (the line's total then); null = the last entry was within it. */
+  const [cappedAt, setCappedAt] = React.useState<number | null>(null)
   const amount = (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={`disc-${key}`} className="text-xs font-semibold">
@@ -98,9 +101,12 @@ function DiscountFields({
       <MoneyInput
         id={`disc-${key}`}
         {...moneyProps(invalid, dispatch, discountField(key), line.discount, (n) => dispatch({ type: "line", key, patch: { discount: n } }))}
+        maxRial={max}
+        onCapped={(capped) => setCappedAt(capped ? max : null)}
         tone={view.discountError ? "error" : null}
         className={mobile ? "h-11" : "h-9"}
       />
+      {!view.discountError && cappedAt === max && <InlineMessage severity="warn">{T.maxDiscount(max)}</InlineMessage>}
     </div>
   )
   const reason = (
@@ -108,7 +114,12 @@ function DiscountFields({
       id={`reason-${key}`}
       reasons={reasons}
       value={{ reasonId: line.discountReasonId, reason: line.discountReason }}
-      onChange={(c) => dispatch({ type: "line", key, patch: { discountReasonId: c.reasonId, discountReason: c.reason } })}
+      onChange={(c) => {
+        const preset = c.reasonId != null ? reasons?.find((r) => r.id === c.reasonId)?.default_discount : null
+        const fill = lineDefaultFill(preset, max)
+        if (fill.discount !== undefined) setCappedAt(fill.discount !== preset?.amount ? max : null)
+        dispatch({ type: "line", key, patch: { discountReasonId: c.reasonId, discountReason: c.reason, ...fill } })
+      }}
       className={mobile ? "h-11" : "h-9"}
     />
   )
@@ -283,6 +294,7 @@ export function ItemsCard(props: ItemsProps) {
     <OrderDiscountBlock
       form={props.orderDiscount}
       amount={props.orderDiscountAmount}
+      itemsNet={props.itemsNet}
       error={props.orderDiscountError}
       invalidMoney={props.invalidMoney}
       reasons={props.reasons}

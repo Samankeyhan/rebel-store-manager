@@ -166,11 +166,15 @@ const fieldOf = (value: number | null | undefined, currency: Currency): MoneyFie
  * stores `number | null` and must treat null as a blocking error (don't
  * submit); the second argument says why, for a form that repeats the reason
  * in its own validation. With `allowEmpty`, an empty field reports undefined.
+ * With `maxRial`, a typed or pasted amount above it becomes `maxRial`, and
+ * `onCapped` says so (true) or that the last entry was within it (false).
  */
 export function MoneyInput({
   value,
   onValue,
   allowEmpty = false,
+  maxRial,
+  onCapped,
   tone,
   className,
   wrapperClassName,
@@ -180,6 +184,8 @@ export function MoneyInput({
   value: number | null | undefined
   onValue: (rial: number | null | undefined, error: MoneyInputError | null) => void
   allowEmpty?: boolean
+  maxRial?: number
+  onCapped?: (capped: boolean) => void
   tone?: "error" | "warn" | null
   wrapperClassName?: string
 }) {
@@ -210,6 +216,13 @@ export function MoneyInput({
           value={shown}
           onChange={(e) => {
             const { text, rial, error } = parseMoneyInput(e.target.value, currency, allowEmpty)
+            const capped = maxRial !== undefined && (error === "tooLarge" || (rial != null && rial > maxRial))
+            onCapped?.(capped)
+            if (capped) {
+              setField(fieldOf(maxRial, currency))
+              onValue(maxRial, null)
+              return
+            }
             setField({ value: rial, currency, text, error })
             onValue(rial, error)
           }}

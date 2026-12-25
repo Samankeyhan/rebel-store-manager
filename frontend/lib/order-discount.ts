@@ -6,7 +6,7 @@
  */
 
 import { bpsToPercentText, percentTextToBps } from "./consignment.ts"
-import { toPersianDigits } from "./persian-numbers.ts"
+import { toLatinDigits, toPersianDigits } from "./persian-numbers.ts"
 
 /** A discount's reason: a preset (`reasonId`), else a typed text ("" = no reason). */
 export type ReasonChoice = { reasonId: number | null; reason: string }
@@ -33,6 +33,54 @@ export const NO_ORDER_DISCOUNT: OrderDiscountForm = {
   reason: "",
 }
 
+/** A preset's default (DiscountReasonOut.default_discount): exactly one of the two is set. */
+export type DefaultDiscount = { amount: number | null; percent_bps: number | null }
+
+/** Basis points as the text a percent field holds: Persian digits, «٫» for the decimal mark. */
+export const percentTextOf = (bps: number): string => toPersianDigits(bpsToPercentText(bps)).replace(".", "٫")
+
+/** A typed percent, lowered to 100 when it is more; anything that is not a number stays as typed (`percentInvalid`). */
+export function capPercentText(text: string): { text: string; capped: boolean } {
+  const latin = toLatinDigits(text.trim()).replace(/٫/g, ".")
+  const capped = /^\d+(\.\d*)?$/.test(latin) && Number(latin) > 100
+  return capped ? { text: percentTextOf(10000), capped } : { text, capped }
+}
+
+/** An amount no higher than `max`. With nothing to discount yet (`max` 0, no item picked) a default is kept whole. */
+const capDefault = (amount: number, max: number) => (max > 0 ? Math.min(amount, max) : amount)
+
+/** What picking a reason fills in the order discount: its default's type and value; nothing without a default. */
+export function orderDefaultFill(d: DefaultDiscount | null | undefined, itemsNet: number): Partial<OrderDiscountForm> {
+  if (d?.percent_bps != null) return { mode: "percent", percentText: percentTextOf(d.percent_bps) }
+  if (d?.amount != null) return { mode: "amount", amount: capDefault(d.amount, itemsNet) }
+  return {}
+}
+
+/** The same for a line discount, which is always an amount: a percent default fills nothing. */
+export const lineDefaultFill = (d: DefaultDiscount | null | undefined, gross: number): { discount?: number } =>
+  d?.amount != null ? { discount: capDefault(d.amount, gross) } : {}
+
+/** A preset's default as Settings edits it. `amount` null = the typed amount is not exact. */
+export type DefaultForm = { mode: "none" | "amount" | "percent"; amount: number | null; percentText: string }
+
+export const defaultForm = (d: DefaultDiscount | null | undefined): DefaultForm => ({
+  mode: d?.percent_bps != null ? "percent" : d?.amount != null ? "amount" : "none",
+  amount: d?.amount ?? 0,
+  percentText: d?.percent_bps != null ? percentTextOf(d.percent_bps) : "",
+})
+
+/** The `default_discount` of a body: null = no default; undefined = a type without a valid value above 0. */
+export function defaultRequest(form: DefaultForm): { amount: number } | { percent_bps: number } | null | undefined {
+  if (form.mode === "none") return null
+  if (form.mode === "amount") return form.amount ? { amount: form.amount } : undefined
+  const bps = percentTextToBps(form.percentText)
+  return bps ? { percent_bps: bps } : undefined
+}
+
+/** Whether a body's default is the stored one. */
+export const sameDefault = (a: ReturnType<typeof defaultRequest>, stored: DefaultDiscount | null): boolean =>
+  JSON.stringify(a) === JSON.stringify(defaultRequest(defaultForm(stored)))
+
 /** A stored reason as a choice: the preset, else the typed text. */
 export const reasonChoice = (id: number | null | undefined, text: string | null): ReasonChoice =>
   id != null ? { reasonId: id, reason: "" } : { reasonId: null, reason: text ?? "" }
@@ -45,7 +93,7 @@ export function orderDiscountForm(stored: StoredOrderDiscount | null | undefined
     open: true,
     mode: percent ? "percent" : "amount",
     amount: percent ? 0 : stored.amount,
-    percentText: percent ? toPersianDigits(bpsToPercentText(stored.percent_bps as number)).replace(".", "٫") : "",
+    percentText: percent ? percentTextOf(stored.percent_bps as number) : "",
     ...reasonChoice(stored.reason_id, stored.reason),
   }
 }

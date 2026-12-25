@@ -882,7 +882,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Discount Reason
-         * @description Rename a reason (every discount that has it shows the new name) or (de)activate it. There is no delete.
+         * @description Rename a reason (every discount that has it shows the new name), (de)activate it, or set its default. There is no delete.
          */
         patch: operations["patch_discount_reason_discount_reasons__reason_id__patch"];
         trace?: never;
@@ -4719,6 +4719,26 @@ export interface components {
             today: string;
         };
         /**
+         * DefaultDiscountIn
+         * @description `amount` (over 0) or `percent_bps` (1..10000), exactly one of them.
+         */
+        DefaultDiscountIn: {
+            /** Amount */
+            amount?: number | null;
+            /** Percent Bps */
+            percent_bps?: number | null;
+        };
+        /**
+         * DefaultDiscountOut
+         * @description What the sale form fills in when the reason is picked: an amount (Rial) or a percent (basis points), one of them.
+         */
+        DefaultDiscountOut: {
+            /** Amount */
+            amount: number | null;
+            /** Percent Bps */
+            percent_bps: number | null;
+        };
+        /**
          * DepositRelease
          * @description `day` null undoes the release.
          */
@@ -4781,6 +4801,7 @@ export interface components {
         DiscountReasonCreate: {
             /** Name */
             name: string;
+            default_discount?: components["schemas"]["DefaultDiscountIn"] | null;
         };
         /** DiscountReasonInactiveDetails */
         DiscountReasonInactiveDetails: {
@@ -4802,6 +4823,7 @@ export interface components {
             name: string;
             /** Is Active */
             is_active: number;
+            default_discount: components["schemas"]["DefaultDiscountOut"] | null;
             /** Created At */
             created_at: string;
             /** Updated At */
@@ -4833,13 +4855,14 @@ export interface components {
         };
         /**
          * DiscountReasonUpdate
-         * @description Only the fields sent change; neither can be cleared (null = unchanged).
+         * @description Only the fields sent change. `default_discount` null = no default; null for the other two = unchanged.
          */
         DiscountReasonUpdate: {
             /** Name */
             name?: string | null;
             /** Is Active */
             is_active?: boolean | null;
+            default_discount?: components["schemas"]["DefaultDiscountIn"] | null;
         };
         /**
          * DiscountReportOut

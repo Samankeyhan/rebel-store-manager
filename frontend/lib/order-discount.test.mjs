@@ -4,7 +4,7 @@ import { initialState, moneyBlocked, orderTotal, reducer, buildOrderBody } from 
 import { correctionPrefill } from "./order-correction.ts"
 import { fullEditBody } from "./order-edit.ts"
 import {
-  NO_ORDER_DISCOUNT, lineReasonBody, orderDiscountAmount, orderDiscountForm, orderDiscountRequest, percentInvalid, percentOf,
+  NO_ORDER_DISCOUNT, capPercentText, defaultForm, defaultRequest, lineDefaultFill, lineReasonBody, orderDefaultFill, sameDefault, orderDiscountAmount, orderDiscountForm, orderDiscountRequest, percentInvalid, percentOf,
 } from "./order-discount.ts"
 
 const amount = (n, over = {}) => ({ ...NO_ORDER_DISCOUNT, open: true, amount: n, ...over })
@@ -104,4 +104,50 @@ test("a stored percent is shown in Persian digits and reads back as the same per
     assert.doesNotMatch(form.percentText, /[0-9.]/)
     assert.equal(orderDiscountRequest(form).percent_bps, bps)
   }
+})
+
+test("a typed percent above 100 becomes 100; anything else stays as typed", () => {
+  for (const text of ["101", "۱۵۰", "1000", "100.5", "۱۰۰٫۰۱", "٢٠٠"]) assert.deepEqual(capPercentText(text), { text: "۱۰۰", capped: true }, text)
+  for (const text of ["", "۱۰۰", "100", "12.5", "۱۲٫", "abc", "-200"]) assert.deepEqual(capPercentText(text), { text, capped: false }, text)
+})
+
+const TEN = { amount: null, percent_bps: 1000 }
+const SIXTY = { amount: 600_000, percent_bps: null }
+
+test("a reason's default fills the order discount's type and value, never above the items", () => {
+  assert.deepEqual(orderDefaultFill(TEN, 500_000), { mode: "percent", percentText: "۱۰" })
+  assert.deepEqual(orderDefaultFill(SIXTY, 5_000_000), { mode: "amount", amount: 600_000 })
+  assert.deepEqual(orderDefaultFill(SIXTY, 500_000), { mode: "amount", amount: 500_000 })
+  assert.deepEqual(orderDefaultFill(SIXTY, 0), { mode: "amount", amount: 600_000 }) // no item picked yet
+  assert.deepEqual([orderDefaultFill(null, 5), orderDefaultFill(undefined, 5)], [{}, {}])
+  // In the form: it replaces the type and value, an inexact amount too, and can still be changed.
+  let s = reducer(sale(), { type: "orderDiscount", patch: { open: true, mode: "percent", percentText: "50" } })
+  s = reducer(s, { type: "orderDiscount", patch: { reasonId: 2, reason: "", ...orderDefaultFill(SIXTY, 1_500_000) } })
+  assert.deepEqual(orderDiscountRequest(s.orderDiscount), { amount: 600_000, reason_id: 2 })
+  s = reducer(s, { type: "moneyInvalid", field: "orderDiscount", invalid: true })
+  s = reducer(s, { type: "orderDiscount", patch: orderDefaultFill(SIXTY, 1_500_000) })
+  assert.equal(moneyBlocked(s), false)
+  s = reducer(s, { type: "orderDiscount", patch: { amount: 7 } })
+  assert.deepEqual(orderDiscountRequest(s.orderDiscount), { amount: 7, reason_id: 2 })
+})
+
+test("a line discount takes only an amount default", () => {
+  assert.deepEqual(lineDefaultFill(SIXTY, 2_000_000), { discount: 600_000 })
+  assert.deepEqual(lineDefaultFill(SIXTY, 200_000), { discount: 200_000 })
+  assert.deepEqual([lineDefaultFill(TEN, 5), lineDefaultFill(null, 5)], [{}, {}])
+  let s = reducer(sale(), { type: "moneyInvalid", field: "discount:1", invalid: true })
+  s = reducer(s, { type: "line", key: 1, patch: { discountReasonId: 9, ...lineDefaultFill(TEN, 5) } })
+  assert.equal(moneyBlocked(s), true) // the reason alone does not touch the amount
+  s = reducer(s, { type: "line", key: 1, patch: { discountReasonId: 9, ...lineDefaultFill(SIXTY, 2_000_000) } })
+  assert.deepEqual([moneyBlocked(s), s.lines[0].discount], [false, 600_000])
+})
+
+test("the default in Settings: a type needs a value above 0, and the stored one reads back unchanged", () => {
+  for (const stored of [null, TEN, SIXTY, { amount: null, percent_bps: 1250 }]) assert.equal(sameDefault(defaultRequest(defaultForm(stored)), stored), true)
+  assert.equal(sameDefault({ amount: 5 }, SIXTY), false)
+  assert.equal(sameDefault(null, SIXTY), false)
+  assert.deepEqual(defaultRequest({ mode: "percent", amount: 5, percentText: "۱۲٫۵" }), { percent_bps: 1250 })
+  assert.equal(defaultRequest({ mode: "none", amount: 5, percentText: "10" }), null)
+  for (const bad of [{ mode: "amount", amount: 0 }, { mode: "amount", amount: null }, { mode: "percent", percentText: "" }, { mode: "percent", percentText: "0" }])
+    assert.equal(defaultRequest({ amount: 5, percentText: "", ...bad }), undefined)
 })

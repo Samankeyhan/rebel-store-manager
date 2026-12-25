@@ -48,13 +48,21 @@ export const S = {
   reasonSaveNew: "افزودن", // NEW
   reasonSave: "ذخیره", // NEW
   reasonCancel: "انصراف", // NEW
-  reasonRename: "تغییر نام", // NEW
-  reasonRenameAria: (name: string) => `تغییر نام «${name}»`, // NEW
+  reasonEdit: "ویرایش", // NEW
+  reasonEditAria: (name: string) => `ویرایش «${name}»`, // NEW
+  reasonDefault: "تخفیف پیش‌فرض", // NEW
+  reasonNoDefault: "بدون پیش‌فرض", // NEW
+  reasonDefaultAmount: "مبلغ پیش‌فرض", // NEW
+  reasonDefaultPercent: "درصد پیش‌فرض", // NEW
+  reasonDefaultHelp: "با انتخاب این دلیل در فروش، نوع و مقدار تخفیف پر می‌شود و قابل تغییر است. پیش‌فرض درصدی فقط روی تخفیف کل فاکتور اعمال می‌شود.", // NEW
+  reasonDefaultNeeded: "مبلغ پیش‌فرض باید بیشتر از صفر باشد.", // NEW
+  reasonPercentNeeded: "درصد پیش‌فرض باید بیشتر از صفر و حداکثر ۱۰۰ باشد، با حداکثر دو رقم اعشار.", // NEW
+  reasonDefaultIs: "پیش‌فرض:", // NEW
   reasonDeactivate: "غیرفعال کردن", // NEW
   reasonReactivate: "فعال کردن", // NEW
   reasonInactive: "غیرفعال", // NEW
   reasonAdded: (name: string) => `دلیل «${name}» اضافه شد`, // NEW
-  reasonRenamed: (name: string) => `نام دلیل به «${name}» تغییر کرد`, // NEW
+  reasonSaved: (name: string) => `دلیل «${name}» ذخیره شد`, // NEW
   reasonDeactivated: (name: string) => `دلیل «${name}» غیرفعال شد؛ روی سفارش‌های قبلی می‌ماند`, // NEW
   reasonReactivated: (name: string) => `دلیل «${name}» فعال شد`, // NEW
   reasonsLoading: "در حال بارگذاری…", // NEW

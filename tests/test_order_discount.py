@@ -3,6 +3,7 @@ settled and closed orders, waiting orders, the fee base, the reports and integri
 
 import itertools
 import random
+import sqlite3
 from fractions import Fraction
 
 import pytest
@@ -14,7 +15,7 @@ from db.awaiting import fulfil_orders
 from db.closings import close_period
 from db.consignees import add_consignee
 from db.consignments import get_handover, record_consignment_sale, record_handover
-from db.discount_reasons import add_discount_reason, list_discount_reasons, update_discount_reason
+from db.discount_reasons import add_discount_reason, get_discount_reason, list_discount_reasons, update_discount_reason
 from db.discount_report import get_discount_report
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.order_discount import allocate, amount_of
@@ -301,6 +302,38 @@ def test_the_managed_list(test_db):
     assert [(e["action"], e["operation"]) for e in log] == [("UPDATE", "update_discount_reason"), ("INSERT", "add_discount_reason")]
 
 
+def test_the_default_of_a_reason(test_db, shop):
+    first = shop["reasons"]["خرید اول"]
+    assert all(r["default_discount"] is None for r in list_discount_reasons(test_db))
+    percent = add_discount_reason(test_db, "همکار", {"percent_bps": 1250})
+    assert get_discount_reason(test_db, percent)["default_discount"] == {"amount": None, "percent_bps": 1250}
+    update_discount_reason(test_db, first, default_discount={"amount": 600_000})
+    assert get_discount_reason(test_db, first)["default_discount"] == {"amount": 600_000, "percent_bps": None}
+    update_discount_reason(test_db, first, default_discount={"percent_bps": 1000})  # the other type replaces it
+    assert get_discount_reason(test_db, first)["default_discount"] == {"amount": None, "percent_bps": 1000}
+    update_discount_reason(test_db, first, name="سفارش اول")  # not sent = unchanged
+    assert get_discount_reason(test_db, first)["default_discount"]["percent_bps"] == 1000
+
+    # it is never applied by the server: the order gets what it was sent, and a changed default changes no order
+    order_id = _sell(test_db, shop, {"amount": 5_000, "reason_id": first})
+    before = dict(_row(test_db, order_id))
+    update_discount_reason(test_db, first, default_discount=None)
+    assert get_discount_reason(test_db, first)["default_discount"] is None
+    assert dict(_row(test_db, order_id)) == before and before["order_discount_amount"] == 5_000
+
+    for bad, field in (({}, "default_discount"), ({"amount": 1, "percent_bps": 1}, "default_discount"), (5, "default_discount"),
+                       ({"amount": 0}, "default_discount.amount"), ({"amount": 1.5}, "default_discount.amount"),
+                       ({"amount": 2**53}, "default_discount.amount"), ({"percent_bps": 10_001}, "default_discount.percent_bps"),
+                       ({"percent_bps": 0}, "default_discount.percent_bps"), ({"bps": 1}, "default_discount.bps")):
+        for call in (lambda: add_discount_reason(test_db, "تازه", bad),
+                     lambda: update_discount_reason(test_db, first, default_discount=bad)):
+            with pytest.raises(ValidationError) as caught:
+                call()
+            assert caught.value.field == field
+    with pytest.raises(sqlite3.IntegrityError):
+        test_db.execute("UPDATE discount_reasons SET default_amount = 1, default_bps = 1 WHERE id = ?", (first,))
+
+
 # ------------------------------------------------------------------------------------------------ edits
 
 
@@ -505,6 +538,63 @@ def test_the_report_by_reason_and_month(test_db, shop):
         comparison["current"]["customer_line_discounts"] + comparison["current"]["customer_order_discounts"])
     assert comparison["change"]["customer_order_discounts"] == 110_000 - 100_000
     assert get_profit_and_loss_comparison(test_db)["discount_reasons"] == []
+
+
+def _named(rows, *fields):
+    return {row["name"]: tuple(row[field] for field in fields) for row in rows}
+
+
+def test_a_rename_keeps_every_past_sale_under_the_new_name(test_db, shop):
+    first = shop["reasons"]["خرید اول"]
+    mehr = _sell(test_db, shop, {"amount": 100_000, "reason_id": first})  # with a line discount of 400,000
+    _sell(test_db, shop, {"amount": 50_000, "reason_id": first}, items=_items(shop)[1:], order_date="2026-11-02")  # Aban
+    period = ("2026-10-23", "2026-11-21")  # Aban against Mehr
+    before, compared = get_discount_report(test_db), get_profit_and_loss_comparison(test_db, *period)["discount_reasons"]
+    pnl = get_profit_and_loss(test_db)
+
+    update_discount_reason(test_db, first, name="سفارش اول")
+    after = get_discount_report(test_db)
+    renamed = lambda rows: [{**row, "name": "سفارش اول"} for row in rows]
+    assert after["reasons"] == renamed(before["reasons"]) and len(after["reasons"]) == 1
+    assert [m["reasons"] for m in after["months"]] == [renamed(m["reasons"]) for m in before["months"]] and len(after["months"]) == 2
+    assert _named(after["reasons"], "reason_id", "total", "order_count") == {"سفارش اول": (first, 550_000, 2)}
+    now = get_profit_and_loss_comparison(test_db, *period)["discount_reasons"]
+    assert now == renamed(compared) and _named(now, "current", "previous") == {"سفارش اول": (50_000, 500_000)}
+    assert get_profit_and_loss(test_db) == pnl
+    assert get_order(test_db, mehr)["order"]["order_discount"]["reason"] == "سفارش اول"
+
+    # a new preset with the old name starts empty: the past stays with the renamed one
+    add_discount_reason(test_db, "خرید اول")
+    assert get_discount_report(test_db) == after
+    _consistent(test_db)
+
+
+def test_a_rename_also_keeps_the_sales_typed_before_the_preset_existed(test_db, shop):
+    typed = [{**_items(shop)[0], "discount_reason_id": None, "discount_reason": "Friend"}]
+    mehr = _sell(test_db, shop, {"amount": 70_000, "reason": "friend "}, items=typed)
+    _sell(test_db, shop, {"amount": 30_000, "reason": "Friend"}, items=_items(shop)[1:], order_date="2026-11-02")
+    other = _sell(test_db, shop, {"amount": 9_000, "reason": "Friends"}, items=_items(shop)[1:], order_date="2026-11-02")
+    _consignment_sale(test_db, shop)
+    amounts = "SELECT id, list_price, discount_amount, order_discount_share, unit_price FROM order_items ORDER BY id"
+    rows, pnl = [tuple(r) for r in test_db.execute(amounts)], get_profit_and_loss(test_db)
+    preset = add_discount_reason(test_db, "friend")
+    assert _named(get_discount_report(test_db)["reasons"], "reason_id", "total") == {"friend": (preset, 500_000), "Friends": (None, 9_000)}
+
+    update_discount_reason(test_db, preset, name="دوست")
+    report = get_discount_report(test_db)
+    assert _named(report["reasons"], "reason_id", "total") == {"دوست": (preset, 500_000), "Friends": (None, 9_000)}
+    assert [_named(m["reasons"], "total").get("دوست") for m in report["months"]] == [(30_000,), (470_000,)]
+    # only the label moved: the line keeps its typed text, the other text and every amount stay
+    line = test_db.execute("SELECT discount_reason_id, discount_reason FROM order_items WHERE order_id = ?", (mehr,)).fetchone()
+    assert tuple(line) == (preset, "Friend")
+    assert (_row(test_db, mehr)["order_discount_reason_id"], _row(test_db, mehr)["order_discount_reason"]) == (preset, None)
+    assert _row(test_db, other)["order_discount_reason"] == "Friends"
+    assert [tuple(r) for r in test_db.execute(amounts)] == rows and get_profit_and_loss(test_db) == pnl
+    edit_order(test_db, mehr, order_discount={"amount": 80_000, "reason_id": preset})
+    assert get_order(test_db, mehr)["order"]["order_discount"]["reason"] == "دوست"
+    operations = {e["operation"] for e in list_audit_log(test_db)["items"] if e["action"] == "UPDATE" and e["entity_type"] == "discount_reasons"}
+    assert operations == {"update_discount_reason"}
+    _consistent(test_db)
 
 
 def test_the_cash_profit_agrees_with_the_p_and_l(test_db, shop):

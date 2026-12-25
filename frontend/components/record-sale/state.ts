@@ -331,9 +331,9 @@ export function reducer(state: FormState, action: Action): FormState {
     case "line":
       return edit(state, {
         lines: patchLine(state.lines, action.key, action.patch),
-        // Closing the discount drops whatever was typed in it.
+        // Closing the discount, or a new exact amount (typed, or a reason's default), drops an inexact one.
         invalidMoney:
-          action.patch.discountOpen === false
+          action.patch.discountOpen === false || action.patch.discount !== undefined
             ? withoutFields(state.invalidMoney, (f) => f === discountField(action.key))
             : state.invalidMoney,
       })
@@ -352,9 +352,9 @@ export function reducer(state: FormState, action: Action): FormState {
       const closed = action.patch.open === false
       return edit(state, {
         orderDiscount: closed ? NO_ORDER_DISCOUNT : { ...state.orderDiscount, ...action.patch },
-        // Removing it, or switching to a percent, drops an inexact amount typed in it.
+        // Removing it, switching to a percent, or a new exact amount drops an inexact amount typed in it.
         invalidMoney:
-          closed || action.patch.mode === "percent"
+          closed || action.patch.mode === "percent" || action.patch.amount !== undefined
             ? withoutFields(state.invalidMoney, (f) => f === "orderDiscount")
             : state.invalidMoney,
       })
