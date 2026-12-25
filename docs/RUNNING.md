@@ -8,12 +8,38 @@ open the folder in File Explorer, click the address bar, type `powershell`, pres
 - **Start:** double-click **`start-rebel.cmd`** in the project folder (or in PowerShell: `.\start-rebel.cmd`).
   A window shows what it does and stays for a few seconds. The browser opens by itself at an address like `http://localhost:8000/`.
   The window also prints the **database file in use**, the **backups folder** and the **logs folder**. Read the first lines once: they must say `data\shop.db`.
-- **Stop:** double-click **`stop-rebel.cmd`** (or `.\stop-rebel.cmd`). It first asks the app for a backup (if that fails it tells you and still stops).
+- **Stop:** double-click **`stop-rebel.cmd`** (or `.\stop-rebel.cmd`). It first makes a backup straight from the database file, so it needs no login (if that fails it tells you and still stops).
   Closing the browser tab does **not** stop the app; it keeps running quietly until you stop it or switch off the computer.
 - Start it twice by accident? The second start only opens the browser again.
-- The app listens only on your own computer (`127.0.0.1`). Nobody else on the network can reach it.
+- The app listens only on your own computer (`127.0.0.1`). Nobody else on the network can reach it. (For a server on the internet, later: `docs/nginx-example.conf`.)
 
 If something is missing, the start window tells you exactly what and how to fix it (see section 8).
+
+## 1a. Logging in and users
+
+The app opens with a login page. **There is no ready-made username or password.** Two roles:
+
+- **مدیر** (manager): everything, and the screen **کاربران** (users).
+- **بازدیدکننده** (viewer): sees every screen and figure, changes nothing. The buttons are hidden and the server refuses as well.
+
+**The first time** (a new install, or the day the login arrives with an update): the page says «هنوز کاربری ساخته نشده است».
+Double-click **`users-rebel.cmd`**, choose 1, and type a username, your name and a password (at least 10 characters; nothing shows
+while you type). Then press «تازه کردن» on the page and log in. The app can stay open meanwhile.
+
+**More people:** make them on the screen **کاربران**. The app makes a one-time password and shows it **once**; give it to the person,
+who must choose their own at the first login. The same screen gives a new password, turns a user off or on, and changes a role.
+A user is never deleted, because the history of changes names them. The last active «مدیر» cannot be turned off.
+
+**Your own password and mobile number:** the round icon at the top → «حساب من». Changing the password ends your other logins.
+
+**A login lasts** 3 days without use, and at most 30 days. If it ends while you are typing, a login box comes over the page and what
+you typed stays.
+
+**Locked out?** After 5 wrong passwords in 15 minutes the login waits 15 minutes. `users-rebel.cmd` also unlocks a user (3) and
+gives a forgotten password (2), without a login: whoever sits at this computer already has the file.
+
+A practice copy has the users and passwords of the day it was copied. A copy from before the login has none; make one in the copy:
+`.venv\Scripts\python -m tools.users --db data\restore-test\shop.db create`. The same goes for a restored backup.
 
 ## 2. Where everything is
 
@@ -42,10 +68,10 @@ Get-Content data\logs\app.log -Tail 50
 
 - The app makes **one backup per day automatically**: when it starts, then it checks every hour while it is running (a backup is made only if none exists for today), and once more when you stop it.
 - It keeps the **newest 60** daily backups and deletes older ones **only after a new backup was checked and found healthy**. It never deletes the `shop-…` safety copies or anything else in the folder. If a backup fails, nothing old is deleted and the failure is logged and shown.
-- **Make a backup right now:** Settings → **پشتیبان‌گیری** → **پشتیبان‌گیری اکنون**. Or in PowerShell (while the app runs; replace 8000 with the port the start window showed):
+- **Make a backup right now:** Settings → **پشتیبان‌گیری** → **پشتیبان‌گیری اکنون**. Or in PowerShell (needs no login, and works whether the app runs or not):
 
   ```powershell
-  Invoke-RestMethod -Method Post http://localhost:8000/api/backups
+  .venv\Scripts\python -m tools.backup
   ```
 
 - The same card shows the last backup (time and result), how many are kept, the folder, and the newest ones.

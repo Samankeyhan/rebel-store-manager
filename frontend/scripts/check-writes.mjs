@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url"
 const root = join(fileURLToPath(import.meta.url), "..", "..")
 const read = (rel) => readFileSync(join(root, rel), "utf8").replaceAll("\r\n", "\n")
 
-/** Sent with POST but saving nothing (api/auth.py allows a viewer the same ones), or the user's own account. */
+/** Sent with POST but saving nothing (only the forms use them), or the user's own account. */
 const NOT_WRITES = /^(preview\w+|stockCheck|getEditPreview|suggestLoanPayment|login|logout|changePassword|updateMyMobile)$/
 const GUARD = /<Write(Btn|Only|Fields)\b|\buse(CanWrite|Can)\(/
 const OPENED = /\/\/ writes: opened only from ([^\n]+)/

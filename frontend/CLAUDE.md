@@ -18,8 +18,10 @@
 - A failed preview request shows `PreviewError` (`components/common/preview-error.tsx`): the real reason and «تلاش دوباره».
 - API access only through `lib/api.ts` (`apiFetch`, `ApiError`, typed helpers). Tell API errors apart by `ApiError.code` / `details` (`lib/error-codes.ts`; codes documented on `db/errors.py` `ErrorCode`), or `field`; never by matching `message` text. Persian error text lives in the feature `copy.ts`; the fallback for every code is `lib/refusal-text.ts`, which `lib/api.ts` puts on `ApiError.message` (a new code needs a text there or `tsc` fails), so a screen with no wording of its own still shows Persian. An error display's `code` is `e.code` when there is one, so «کد خطا» stays hidden for known refusals. Never hand-edit `lib/api-types.ts`; after any `api/schemas` change run `npm run gen:api` (imports `api.main` with the repo `.venv`; no server, no DB).
 - Static export (`output: "export"`): no data-fetching server components, route handlers, middleware or `next/image` optimization, no dynamic routes without `generateStaticParams`. Fetch client-side (`"use client"`); read anything time-dependent (e.g. today) on the client, not at build time.
+- What the user may do: `useCanWrite()` / `useCan()` (`lib/use-session.ts`), or `<WriteBtn>`, `<WriteOnly>`, `<WriteFields>` (`components/common/write-only.tsx`). A «بازدیدکننده» sees every figure and no button that changes something. `npm run check:writes` must pass; it cannot see a guard on the wrong button, so look at the screen as a viewer too. A screen only for entering data gets `needs: "write"` in `lib/nav.ts`.
+- The app's name, the shop's name, the logo, icons, colours and font are in `branding/` only (names through `lib/brand.ts`).
 - Navigation lives in `lib/nav.ts` (sidebar, top bar and `PageStub` read it). Add a screen = its nav item + `app/<slug>/page.tsx`.
-- Colours: theme tokens from `app/globals.css` (`bg-primary`, `bg-sidebar`, `bg-brand-red`, `text-navy`…), never raw hex. Brand: logo red `#F03045`, button red `#D21F37`, navy `#26364C`.
+- Colours: theme tokens (`bg-primary`, `bg-sidebar`, `bg-brand-red`, `text-navy`…; values in `branding/theme.css`, Tailwind names in `app/globals.css`), never raw hex.
 - Copy lives in `frontend/components/common/copy.ts` plus a `copy.ts` per feature folder (`frontend/components/<feature>/copy.ts`); mark new strings `// NEW`.
 - A name refused as taken (create or rename): `isNameDuplicate(e)` (`lib/error-codes.ts`; `NAME_DUPLICATE` and the two older duplicate codes), message from `nameDuplicateMessage(duplicateEntity(e))` (`components/common/copy.ts`) under the name field; keep the typed input.
 - Product/material rows already include `category_name`/`parent_category_name`; don't fetch categories per row.
@@ -27,9 +29,10 @@
 
 ## Commands
 - Backend (repo root, scratch DB only): `$env:REBEL_DB = "<scratch copy>"; .venv\Scripts\uvicorn api.main:app --port 8000`
-- Frontend: `npm run dev` → http://localhost:3000 (API URL via `NEXT_PUBLIC_API_URL`, see `.env.example`); same `REBEL_DB` rule for the API it talks to.
+- Frontend: `npm run dev` → http://localhost:3000 (API URL via `NEXT_PUBLIC_API_URL`, see `.env.example`); same `REBEL_DB` rule for the API it talks to, which also needs `REBEL_DEV_ORIGINS=http://localhost:3000`.
 - `npm run build` (writes `out/`), `npm run lint`, `npx tsc --noEmit`, `npm run gen:api`.
 - `npm run check:money`: fails on a hard-coded currency unit, `formatNumber` on money, a money `IntInput`, or ×10 / ÷10 / `RIAL_PER_TOMAN` outside `lib/money.ts`. Run it before finishing any screen.
+- `npm run check:writes`: fails on a file that can change something without asking whether the user may (rules at the top of the script).
 - `npm test`: Node's built-in runner over `lib/**/*.test.mjs`, for dependency-free `lib/` helpers only (no test framework is installed).
 - Stocktake (`lib/stocktake.ts`): the count and its difference are exact BigInt decimals mirroring `db/stocktake.py`; ambiguous number text (`,` or `/`) is refused, not guessed. The draft lives only in `localStorage` (key `rebel.stocktake.draft.v1`), every access wrapped in try/catch.
 - Loans (`components/loans/`, routes `/loans`, `/loans/view?id=`): the schedule, the split of a payment and the preview of terms all come from the API (`previewLoan`, `suggestLoanPayment`); the screen only adds the two parts it sends. Expenses made by a loan show «از وام» (link) instead of the edit menu.
