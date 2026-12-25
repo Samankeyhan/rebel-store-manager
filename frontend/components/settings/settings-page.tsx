@@ -22,6 +22,8 @@ import { GeneralCard } from "./general-card"
 import { PaymentMethodsCard } from "./payment-methods-card"
 import { PostageCard, heroFigure } from "./postage-card"
 import { useSettingsData } from "./use-settings-data"
+import { WriteBtn, WriteFields, WriteOnly } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 const SECTIONS = [
   { hash: "#ship", label: S.navShip },
@@ -57,6 +59,7 @@ export function SettingsPage() {
   const [toast, setToast] = React.useState<string | null>(null)
   const closeToast = React.useCallback(() => setToast(null), [])
   const currency = useCurrency()
+  const canWrite = useCanWrite()
   const [currencyBusy, setCurrencyBusy] = React.useState(false)
   const [currencyError, setCurrencyError] = React.useState<string | null>(null)
 
@@ -201,16 +204,23 @@ export function SettingsPage() {
 
   const cards = (
     <>
-      <ChannelsCard
-        draft={draft}
-        kits={kits}
-        methods={methods}
-        estimate={hero.estimate}
-        shippingError={errorFor("default_shipping_charge")}
-        onShipping={setMoney("default_shipping_charge")}
-        onChannel={setChannel}
-        mobile={mobile}
-      />
+      {!canWrite && (
+        <p role="note" className="rounded-[10px] bg-info-soft px-4 py-3 text-[13px] text-text-2">
+          {S.readOnly}
+        </p>
+      )}
+      <WriteFields>
+        <ChannelsCard
+          draft={draft}
+          kits={kits}
+          methods={methods}
+          estimate={hero.estimate}
+          shippingError={errorFor("default_shipping_charge")}
+          onShipping={setMoney("default_shipping_charge")}
+          onChannel={setChannel}
+          mobile={mobile}
+        />
+      </WriteFields>
       <PaymentMethodsCard
         methods={methods}
         settings={settings}
@@ -220,23 +230,27 @@ export function SettingsPage() {
         onToast={setToast}
       />
       <DiscountReasonsCard mobile={mobile} onToast={setToast} />
-      <PostageCard
-        draft={draft}
-        hero={hero}
-        windowError={errorFor("postage_estimate_window")}
-        defaultError={errorFor("default_postage_estimate")}
-        onWindow={setGlobal("postage_estimate_window")}
-        onDefault={setMoney("default_postage_estimate")}
-        mobile={mobile}
-      />
-      <GeneralCard
-        timezone={settings.timezone}
-        currency={currency}
-        onCurrency={changeCurrency}
-        currencyBusy={currencyBusy}
-        currencyError={currencyError}
-        mobile={mobile}
-      />
+      <WriteFields>
+        <PostageCard
+          draft={draft}
+          hero={hero}
+          windowError={errorFor("postage_estimate_window")}
+          defaultError={errorFor("default_postage_estimate")}
+          onWindow={setGlobal("postage_estimate_window")}
+          onDefault={setMoney("default_postage_estimate")}
+          mobile={mobile}
+        />
+      </WriteFields>
+      <WriteFields>
+        <GeneralCard
+          timezone={settings.timezone}
+          currency={currency}
+          onCurrency={changeCurrency}
+          currencyBusy={currencyBusy}
+          currencyError={currencyError}
+          mobile={mobile}
+        />
+      </WriteFields>
       <BackupCard timeZone={settings.timezone} mobile={mobile} onToast={setToast} />
     </>
   )
@@ -248,18 +262,20 @@ export function SettingsPage() {
       <div className="flex flex-col gap-3 pb-32">
         {errorAlert}
         {cards}
-        <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t border-border bg-card px-4 pt-3 pb-5">
-          {dirty.length > 0 && (
-            <div className="flex items-center justify-between gap-3 text-[13px]" role="status">
-              <span className="font-semibold">{S.unsavedMobile(dirty.length)}</span>
-              <Btn variant="ghost" size="sm" disabled={busy} onClick={revert}>
-                {S.revert}
-              </Btn>
-            </div>
-          )}
-          {invalidNote}
-          {saveButton("lg", "w-full")}
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t border-border bg-card px-4 pt-3 pb-5">
+            {dirty.length > 0 && (
+              <div className="flex items-center justify-between gap-3 text-[13px]" role="status">
+                <span className="font-semibold">{S.unsavedMobile(dirty.length)}</span>
+                <Btn variant="ghost" size="sm" disabled={busy} onClick={revert}>
+                  {S.revert}
+                </Btn>
+              </div>
+            )}
+            {invalidNote}
+            {saveButton("lg", "w-full")}
+          </div>
+        </WriteOnly>
         {toastNode}
       </div>
     )
@@ -297,14 +313,14 @@ export function SettingsPage() {
               {S.unsaved(dirty.length, joinList(dirty))}
               {invalid && <span className="ms-2 font-bold">{S.invalid}</span>}
             </span>
-            <Btn
+            <WriteBtn
               size="sm"
               className="border-white/30 bg-transparent text-background hover:bg-white/10"
               disabled={busy}
               onClick={revert}
             >
               {S.revert}
-            </Btn>
+            </WriteBtn>
             {saveButton("sm")}
           </div>
         )}

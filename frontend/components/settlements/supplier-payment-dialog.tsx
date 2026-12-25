@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/settlements/payables-tab.tsx
 import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import { Loader2 } from "lucide-react"

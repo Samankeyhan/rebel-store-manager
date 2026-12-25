@@ -1,3 +1,4 @@
+// writes: opened only from components/settings/settings-page.tsx
 /**
  * The settings screen edits a local draft and saves it in one go. The API has
  * no batch endpoint, so a save is a sequence of calls: PUT /settings/{key} for

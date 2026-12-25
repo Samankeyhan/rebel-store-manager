@@ -24,6 +24,7 @@ import { A } from "./copy"
 import { rowKind, rowValue } from "./figures"
 import { KindBadge } from "./kind-badge"
 import { WasteMenu, type WasteAction } from "./waste-actions"
+import { WriteBtn } from "@/components/common/write-only"
 
 export type KindFilter = "all" | "waste" | "correction"
 
@@ -92,10 +93,10 @@ export function HistoryCard({
         title={A.emptyTitle}
         body={A.emptyBody}
         action={
-          <Btn variant="primary" className="mt-1.5" onClick={onEmptyCta}>
+          <WriteBtn variant="primary" className="mt-1.5" onClick={onEmptyCta}>
             <Plus className="size-4" />
             {A.emptyCta}
-          </Btn>
+          </WriteBtn>
         }
       />
     )

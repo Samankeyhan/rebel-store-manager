@@ -33,6 +33,7 @@ import { CancelledTag, PurchaseSheet } from "./purchase-sheet"
 import { TypeTag } from "./type-tag"
 import { toRow, usePurchasesData, type PurchaseRow, type RefreshedItem, type TypeFilter } from "./use-purchases-data"
 import { useCurrency } from "@/lib/use-currency"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const TYPE_LABELS: Record<TypeFilter, string> = {
@@ -177,7 +178,9 @@ export function PurchasesPage() {
     else
       content = (
         <>
-          <section className={cn(cardClass, "p-3.5")}>{form}</section>
+          <WriteOnly>
+            <section className={cn(cardClass, "p-3.5")}>{form}</section>
+          </WriteOnly>
           {list.status === "ready" && list.rows.length === 0 ? (
             <StateShell icon={ShoppingCart} mobile title={U.emptyTitle} body={U.emptyBodyMobile} />
           ) : (
@@ -204,19 +207,21 @@ export function PurchasesPage() {
               ))}
             </>
           )}
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-            <Btn
-              variant="primary"
-              size="lg"
-              className="w-full"
-              disabled={formBusy}
-              aria-busy={formBusy || undefined}
-              onClick={() => formRef.current?.submit()}
-            >
-              {formBusy ? <Loader2 className="size-[18px] animate-spin" /> : <Check className="size-[18px]" />}
-              {U.submit}
-            </Btn>
-          </div>
+          <WriteOnly>
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
+              <Btn
+                variant="primary"
+                size="lg"
+                className="w-full"
+                disabled={formBusy}
+                aria-busy={formBusy || undefined}
+                onClick={() => formRef.current?.submit()}
+              >
+                {formBusy ? <Loader2 className="size-[18px] animate-spin" /> : <Check className="size-[18px]" />}
+                {U.submit}
+              </Btn>
+            </div>
+          </WriteOnly>
         </>
       )
     return (
@@ -320,10 +325,10 @@ export function PurchasesPage() {
           }
         />
       </div>
-      <Btn variant="primary" disabled={catalog.status !== "ready"} onClick={() => setDrawerOpen(true)}>
+      <WriteBtn variant="primary" disabled={catalog.status !== "ready"} onClick={() => setDrawerOpen(true)}>
         <Plus className="size-4" />
         {U.add}
-      </Btn>
+      </WriteBtn>
     </div>
   )
 
@@ -338,10 +343,10 @@ export function PurchasesPage() {
         title={U.emptyTitle}
         body={U.emptyBody}
         action={
-          <Btn variant="primary" className="mt-1.5" onClick={() => setDrawerOpen(true)}>
+          <WriteBtn variant="primary" className="mt-1.5" onClick={() => setDrawerOpen(true)}>
             <Plus className="size-4" />
             {U.emptyCta}
-          </Btn>
+          </WriteBtn>
         }
       />
     )

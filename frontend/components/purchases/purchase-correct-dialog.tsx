@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/purchases/purchase-sheet.tsx
 import * as React from "react"
 import { PreviewError } from "@/components/common/preview-error"
 import { Loader2 } from "lucide-react"

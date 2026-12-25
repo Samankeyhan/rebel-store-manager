@@ -25,6 +25,8 @@ import { attachReferences, groupTitle, isMonthGroup as isMonthLike, referenceMap
 import { cn } from "@/lib/utils"
 import { S, differenceText } from "./copy"
 import { RecordDialog, type RecordTarget } from "./record-dialog"
+import { WriteBtn } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 type Row = PendingOrder & { payment_reference: string | null }
 type Data =
@@ -276,7 +278,7 @@ function groupState(group: PendingGroup, selected: Set<number> | null) {
 function MonthButton({ group, disabled, onClick, mobile }: { group: PendingGroup; disabled: boolean; onClick: () => void; mobile: boolean }) {
   if (!isMonthGroup(group)) return null
   return (
-    <Btn
+    <WriteBtn
       variant={group.can_settle ? "primary" : "outline"}
       size={mobile ? "lg" : "sm"}
       className={mobile ? "w-full" : undefined}
@@ -284,7 +286,7 @@ function MonthButton({ group, disabled, onClick, mobile }: { group: PendingGroup
       onClick={onClick}
     >
       {S.settleMonth}
-    </Btn>
+    </WriteBtn>
   )
 }
 
@@ -308,6 +310,9 @@ function MethodCard({
   footer: React.ReactNode
 }) {
   const monthly = method.settlement_rule === MONTHLY
+  const canWrite = useCanWrite()
+  // Orders are ticked only to settle them.
+  const pickable = !monthly && canWrite
   const byId = new Map(rows.map((r) => [r.id, r]))
   const headingId = `pm-${method.payment_method_id}`
 
@@ -360,7 +365,7 @@ function MethodCard({
         <table className="w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
-              {!monthly && (
+              {pickable && (
                 <th scope="col" className="w-10">
                   <span className="sr-only">{S.selectedSum}</span>
                 </th>
@@ -382,7 +387,7 @@ function MethodCard({
             return (
               <tbody key={groupKey(g)}>
                 <tr className="[&>td]:border-b [&>td]:border-border [&>td]:bg-surface-2 [&>td]:px-4 [&>td]:py-2.5 [&>td]:align-middle">
-                  {!monthly && (
+                  {pickable && (
                     <td>
                       <Check checked={all} indeterminate={some} label={S.selectGroup(title)} onChange={(on) => onPick(ids, on)} />
                     </td>
@@ -428,7 +433,7 @@ function MethodCard({
                         on ? "[&>td]:bg-navy-soft" : "hover:[&>td]:bg-surface-2"
                       )}
                     >
-                      {!monthly && (
+                      {pickable && (
                         <td>
                           <Check checked={on} label={S.selectOrder(o.invoice_number ?? S.nil)} onChange={(v) => onPick([o.id], v)} />
                         </td>
@@ -501,6 +506,7 @@ function MobileGroup({
   onPick: (ids: number[], on: boolean) => void
   onSettleMonth: (group: PendingMonthGroup) => void
 }) {
+  const pickable = useCanWrite() && !monthly
   const [open, setOpen] = React.useState(false)
   const id = React.useId()
   const title = groupTitle(group)
@@ -508,7 +514,7 @@ function MobileGroup({
   return (
     <div className="flex flex-col rounded-[10px] border border-border">
       <div className="flex items-center gap-3 px-3 py-2.5">
-        {!monthly && (
+        {pickable && (
           <span className="flex size-11 shrink-0 items-center justify-center -my-2 -ms-2">
             <Check
               checked={all}
@@ -557,7 +563,7 @@ function MobileGroup({
                   key={o.id}
                   className={cn("flex gap-2.5 rounded-lg border border-border px-3 py-2.5", on && "border-heading bg-navy-soft")}
                 >
-                  {!monthly && (
+                  {pickable && (
                     <span className="flex size-11 shrink-0 items-center justify-center -my-2 -ms-2">
                       <Check checked={on} label={S.selectOrder(o.invoice_number ?? S.nil)} onChange={(v) => onPick([o.id], v)} className="size-5" />
                     </span>

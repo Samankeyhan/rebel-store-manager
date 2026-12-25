@@ -3,12 +3,13 @@
 import * as React from "react"
 import { Trash2 } from "lucide-react"
 import { Collapsible } from "@/components/common/collapsible"
-import { Btn, cardClass } from "@/components/record-sale/primitives"
+import { cardClass } from "@/components/record-sale/primitives"
 import type { ShareSets } from "@/lib/api"
 import { bpText } from "@/lib/partners"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
 import { ConfirmDialog, monthName } from "./shared"
+import { WriteBtn } from "@/components/common/write-only"
 
 /** Every share set, newest first; a current or future change can be deleted. */
 export function ShareHistory({ shares, onDelete }: { shares: ShareSets; onDelete: (id: number) => void }) {
@@ -26,10 +27,10 @@ export function ShareHistory({ shares, onDelete }: { shares: ShareSets; onDelete
               </span>
             ))}
             {s.deletable === 1 && (
-              <Btn variant="ghost" size="sm" className="ms-auto" onClick={() => setDeleting(s)}>
+              <WriteBtn variant="ghost" size="sm" className="ms-auto" onClick={() => setDeleting(s)}>
                 <Trash2 className="size-3.5" aria-hidden />
                 {S.deleteSet}
-              </Btn>
+              </WriteBtn>
             )}
           </li>
         ))}

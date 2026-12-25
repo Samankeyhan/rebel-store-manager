@@ -5,7 +5,7 @@ import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Ban, CircleUserRound, Eraser, Info, Lock, PencilLine, Printer, SquarePen, Undo2 } from "lucide-react"
 import { ChannelBadge, StatusBadge, statusName } from "@/components/common/status"
-import { Btn, btnClass, cardClass } from "@/components/record-sale/primitives"
+import { btnClass, cardClass } from "@/components/record-sale/primitives"
 import { categoryPath } from "@/lib/category-path"
 import { invoicePdfUrl, type Catalog, type OrderDetail } from "@/lib/api"
 import { formatJalali, formatJalaliDateTime } from "@/lib/jalali"
@@ -28,6 +28,8 @@ import {
   unitCount,
 } from "../order-figures"
 import { kitName } from "./dialogs"
+import { WriteBtn } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 const TERMINAL_NOTE: Record<string, string> = {
   COMPLETED: D.terminalCompleted,
@@ -92,7 +94,8 @@ export function HeaderCard({
   const { order } = detail
   const waiting = order.awaiting_materials === 1
   // A waiting order cannot be completed (nothing has been sent): only PENDING -> PAID moves it (section 25).
-  const forward = waiting ? (order.status === "PENDING" ? ["PAID"] : []) : (FORWARD[order.status] ?? [])
+  const canWrite = useCanWrite()
+  const forward = !canWrite ? [] : waiting ? (order.status === "PENDING" ? ["PAID"] : []) : (FORWARD[order.status] ?? [])
   const kit = kitName(detail, catalog)
   const when = formatJalaliDateTime(order.order_date, timeZone)
   // An order that waited was made on an earlier moment than it is booked: show both.
@@ -129,21 +132,21 @@ export function HeaderCard({
           <Money value={detail.customer_total} className="text-xl" unitClassName="text-xs" />
         </div>
         {forward.slice(0, -1).map((s) => (
-          <Btn key={s} className="h-12 w-full" disabled={actions.busy} onClick={() => actions.onForward(s)}>
+          <WriteBtn key={s} className="h-12 w-full" disabled={actions.busy} onClick={() => actions.onForward(s)}>
             {D.mobileTransition(statusName(s))}
-          </Btn>
+          </WriteBtn>
         ))}
         <div className={cn("grid gap-2", last ? "grid-cols-[1fr_48px]" : "grid-cols-1")}>
           {last ? (
-            <Btn variant="primary" className="h-12" disabled={actions.busy} onClick={() => actions.onForward(last)}>
+            <WriteBtn variant="primary" className="h-12" disabled={actions.busy} onClick={() => actions.onForward(last)}>
               {D.mobileTransition(statusName(last))}
-            </Btn>
-          ) : (
+            </WriteBtn>
+          ) : TERMINAL_NOTE[order.status] ? (
             <span className="flex items-center gap-1.5 text-[13px] text-text-3">
               <Info className="size-4 shrink-0" aria-hidden />
               {TERMINAL_NOTE[order.status]}
             </span>
-          )}
+          ) : null}
           {last ? print : null}
         </div>
         {!last && <div className="flex justify-end">{print}</div>}
@@ -185,49 +188,49 @@ export function HeaderCard({
           <>
             <span className="me-1 text-xs font-bold text-text-3">{D.transitionsLabel}</span>
             {forward.map((s, i) => (
-              <Btn
+              <WriteBtn
                 key={s}
                 variant={i === forward.length - 1 ? "primary" : "outline"}
                 disabled={actions.busy}
                 onClick={() => actions.onForward(s)}
               >
                 {statusName(s)}
-              </Btn>
+              </WriteBtn>
             ))}
           </>
-        ) : (
+        ) : TERMINAL_NOTE[order.status] ? (
           <span className="flex items-center gap-1.5 text-[13px] text-text-3">
             <Info className="size-4" aria-hidden />
             {TERMINAL_NOTE[order.status]}
           </span>
-        )}
+        ) : null}
         {print}
         <EditButton actions={actions} />
         <BackToPaidButton order={order} actions={actions} />
         <span className="grow" />
         {CAN_CANCEL.has(order.status) && (
-          <Btn
+          <WriteBtn
             className="border-loss-border text-loss hover:bg-loss-soft"
             disabled={actions.busy}
             onClick={actions.onCancel}
           >
             <Ban className="size-4" />
             {D.cancelOrder}
-          </Btn>
+          </WriteBtn>
         )}
         {CAN_REFUND.has(order.status) && !waiting && (
-          <Btn
+          <WriteBtn
             className="border-loss-border text-loss hover:bg-loss-soft"
             disabled={actions.busy}
             onClick={actions.onRefund}
           >
             <Undo2 className="size-4 -scale-x-100" />
             {D.refundOrder}
-          </Btn>
+          </WriteBtn>
         )}
         {actions.canVoid && <VoidButtons actions={actions} />}
       </div>
-      {actions.canVoid && actions.voidBlocked && <VoidBlockedNote texts={actions.voidBlocked} />}
+      {canWrite && actions.canVoid && actions.voidBlocked && <VoidBlockedNote texts={actions.voidBlocked} />}
     </section>
   )
 }
@@ -237,7 +240,7 @@ function VoidButtons({ actions, mobile = false }: { actions: Actions; mobile?: b
   const disabled = actions.busy || actions.voidBlocked != null
   return (
     <>
-      <Btn
+      <WriteBtn
         size={mobile ? "lg" : "md"}
         className={cn("border-loss-border text-loss hover:bg-loss-soft", mobile && "w-full")}
         disabled={disabled}
@@ -245,7 +248,7 @@ function VoidButtons({ actions, mobile = false }: { actions: Actions; mobile?: b
       >
         <Eraser className="size-4" />
         {D.voidOrder}
-      </Btn>
+      </WriteBtn>
     </>
   )
 }
@@ -267,10 +270,10 @@ function VoidBlockedNote({ texts }: { texts: string[] }) {
 function EditButton({ actions, mobile = false }: { actions: Actions; mobile?: boolean }) {
   if (!actions.canEdit) return null
   return (
-    <Btn size={mobile ? "lg" : "md"} className={mobile ? "h-12 w-full" : undefined} disabled={actions.busy} onClick={actions.onEdit}>
+    <WriteBtn size={mobile ? "lg" : "md"} className={mobile ? "h-12 w-full" : undefined} disabled={actions.busy} onClick={actions.onEdit}>
       <SquarePen className="size-4" />
       {D.editOrder}
-    </Btn>
+    </WriteBtn>
   )
 }
 
@@ -278,10 +281,10 @@ function EditButton({ actions, mobile = false }: { actions: Actions; mobile?: bo
 function BackToPaidButton({ order, actions, mobile = false }: { order: OrderDetail["order"]; actions: Actions; mobile?: boolean }) {
   if (order.status !== "COMPLETED") return null
   return (
-    <Btn size={mobile ? "lg" : "md"} className={mobile ? "h-12 w-full" : undefined} disabled={actions.busy} onClick={actions.onBack}>
+    <WriteBtn size={mobile ? "lg" : "md"} className={mobile ? "h-12 w-full" : undefined} disabled={actions.busy} onClick={actions.onBack}>
       <Undo2 className="size-4 -scale-x-100" />
       {D.backToPaid}
-    </Btn>
+    </WriteBtn>
   )
 }
 
@@ -332,13 +335,14 @@ export function CorrectionBanner({ detail, timeZone }: { detail: OrderDetail; ti
 /** Mobile «عملیات حساس»: the destructive pair in its own section. */
 export function SensitiveActions({ detail, actions }: { detail: OrderDetail; actions: Actions }) {
   const s = detail.order.status
+  const canWrite = useCanWrite()
   const refundable = CAN_REFUND.has(s) && detail.order.awaiting_materials !== 1
-  if (!CAN_CANCEL.has(s) && !refundable && !actions.canVoid) return null
+  if (!canWrite || (!CAN_CANCEL.has(s) && !refundable && !actions.canVoid)) return null
   return (
     <section className="flex flex-col gap-2 border-t border-dashed border-border-strong pt-3.5">
       <h2 className="text-xs font-bold text-text-3">{D.sensitive}</h2>
       {CAN_CANCEL.has(s) && (
-        <Btn
+        <WriteBtn
           size="lg"
           className="w-full border-loss-border text-loss hover:bg-loss-soft"
           disabled={actions.busy}
@@ -346,10 +350,10 @@ export function SensitiveActions({ detail, actions }: { detail: OrderDetail; act
         >
           <Ban className="size-4" />
           {D.cancelOrder}
-        </Btn>
+        </WriteBtn>
       )}
       {refundable && (
-        <Btn
+        <WriteBtn
           size="lg"
           className="w-full border-loss-border text-loss hover:bg-loss-soft"
           disabled={actions.busy}
@@ -357,7 +361,7 @@ export function SensitiveActions({ detail, actions }: { detail: OrderDetail; act
         >
           <Undo2 className="size-4 -scale-x-100" />
           {D.refundOrder}
-        </Btn>
+        </WriteBtn>
       )}
       {actions.canVoid && <VoidButtons actions={actions} mobile />}
       {actions.canVoid && actions.voidBlocked && <VoidBlockedNote texts={actions.voidBlocked} />}
@@ -571,9 +575,9 @@ function PaymentBlock({ detail, actions }: { detail: OrderDetail; actions: Actio
       )}
       {actions && canChangePaidDate(order) && (
         <div className="flex justify-end">
-          <Btn size="sm" variant="ghost" disabled={actions.busy} onClick={actions.onChangePaidDate}>
+          <WriteBtn size="sm" variant="ghost" disabled={actions.busy} onClick={actions.onChangePaidDate}>
             {D.changePaidDate}
-          </Btn>
+          </WriteBtn>
         </div>
       )}
     </div>

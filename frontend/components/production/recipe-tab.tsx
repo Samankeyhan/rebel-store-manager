@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils"
 import { R } from "./copy"
 import { ProductFilterBar } from "./product-filter-bar"
 import type { RecipeEntry } from "./use-production-data"
+import { WriteBtn, WriteFields } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 type Basis = "PER_UNIT" | "PER_BATCH"
 
@@ -86,6 +88,7 @@ export function RecipeTab({
   mobile: boolean
 }) {
   const active = products.filter((p) => p.is_active === 1)
+  const canWrite = useCanWrite()
   // The list shows what the filter lets through; the editor keeps the picked product even if it is filtered out.
   const visible = filterProducts(active, filter).filter((p) => !noRecipeOnly || recipes[p.id]?.status === "missing")
   const filtering = isFiltering(filter) || noRecipeOnly
@@ -232,7 +235,7 @@ export function RecipeTab({
           <h2 id="recipe-title" className="text-base font-bold text-heading">
             {R.editorTitle(product.name)}
           </h2>
-          <span className="text-xs text-text-3">{R.editorCaption}</span>
+          <span className="text-xs text-text-3">{canWrite && R.editorCaption}</span>
         </div>
       </div>
       <Collapsible key={product.id} label={R.recipeDetails} className={mobile ? "px-3.5 py-2" : "px-5 py-3"}>
@@ -278,7 +281,7 @@ export function RecipeTab({
                   inputMode="decimal"
                   aria-label={`${R.colLineQty} — ${item.material_name}`}
                   value={drafts[item.material_id] ?? quantityText(item.quantity_needed)}
-                  disabled={rowBusy}
+                  disabled={rowBusy || !canWrite}
                   onChange={(e) => setDrafts((d) => ({ ...d, [item.material_id]: e.target.value }))}
                   onBlur={() => saveQty(item)}
                   onKeyDown={(e) => {
@@ -295,17 +298,19 @@ export function RecipeTab({
               </div>
             )
             const basis = (
-              <Segment<Basis>
-                value={item.cost_basis as Basis}
-                options={[
-                  ["PER_UNIT", R.perUnit],
-                  ["PER_BATCH", R.perBatch],
-                ]}
-                onChange={(b) => setBasis(item, b)}
-                label={`${R.colLineBasis} — ${item.material_name}`}
-                mobile={mobile}
-                className="[&_button]:text-[12.5px]"
-              />
+              <WriteFields>
+                <Segment<Basis>
+                  value={item.cost_basis as Basis}
+                  options={[
+                    ["PER_UNIT", R.perUnit],
+                    ["PER_BATCH", R.perBatch],
+                  ]}
+                  onChange={(b) => setBasis(item, b)}
+                  label={`${R.colLineBasis} — ${item.material_name}`}
+                  mobile={mobile}
+                  className="[&_button]:text-[12.5px]"
+                />
+              </WriteFields>
             )
             const cost = (
               <span className="text-[13px] font-bold tabular-nums">
@@ -315,7 +320,7 @@ export function RecipeTab({
               </span>
             )
             const del = (
-              <Btn
+              <WriteBtn
                 variant="ghost"
                 size="sm"
                 className="size-8 px-0"
@@ -324,7 +329,7 @@ export function RecipeTab({
                 onClick={() => remove(item)}
               >
                 {rowBusy ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-              </Btn>
+              </WriteBtn>
             )
             const name = (
               <span className="flex min-w-0 flex-col">
@@ -383,7 +388,7 @@ export function RecipeTab({
             )
           })}
 
-          {entry?.status !== "loading" && (
+          {entry?.status !== "loading" && canWrite && (
             <div className="flex flex-col gap-1.5">
               <div className={mobile ? "w-full" : "w-[320px]"}>
                 <AddLine

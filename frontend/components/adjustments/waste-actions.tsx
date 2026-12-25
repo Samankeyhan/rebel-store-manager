@@ -13,11 +13,14 @@ import { dateToISO, utcToLocal } from "@/lib/jalali"
 import { formatQuantity, parseDecimal, quantityText } from "@/lib/persian-numbers"
 import { cn } from "@/lib/utils"
 import { A } from "./copy"
+import { useCanWrite } from "@/lib/use-session"
 
 export type WasteAction = { mode: "edit" | "undo"; row: Adjustment }
 
 /** «⋯» of a waste row: edit or undo. */
 export function WasteMenu({ row, mobile, onPick }: { row: Adjustment; mobile?: boolean; onPick: (a: WasteAction) => void }) {
+  const canWrite = useCanWrite()
+  if (!canWrite) return null
   return (
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>

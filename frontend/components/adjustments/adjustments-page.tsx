@@ -17,6 +17,8 @@ import { HistoryCard, RecentList, type ItemFilter, type KindFilter } from "./his
 import { useAdjustmentsData } from "./use-adjustments-data"
 import { useCurrency } from "@/lib/use-currency"
 import { WasteDialog, type WasteAction } from "./waste-actions"
+import { WriteOnly } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const KINDS = ["all", "waste", "correction"] as const
@@ -35,6 +37,7 @@ export function AdjustmentsPage() {
   const pathname = usePathname()
   const params = useSearchParams()
   const mobile = useIsMobile()
+  const canWrite = useCanWrite()
 
   const [now] = React.useState(() => new Date())
   const defaultRange = React.useMemo(() => jalaliMonthRange(now), [now])
@@ -146,7 +149,7 @@ export function AdjustmentsPage() {
     />
   )
 
-  const form = (
+  const form = canWrite && (
     <AdjustmentForm
       ref={formRef}
       products={products}
@@ -164,19 +167,21 @@ export function AdjustmentsPage() {
       <div className="flex flex-col gap-3 pb-24">
         {form}
         <RecentList list={list} unitOf={unitOf} timeZone={data.timeZone} onRetry={data.reload} onWaste={setWaste} />
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-          <Btn
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={formBusy}
-            aria-busy={formBusy || undefined}
-            onClick={() => formRef.current?.submit()}
-          >
-            {formBusy ? <Loader2 className="size-[18px] animate-spin" /> : <Check className="size-[18px]" />}
-            {A.submit}
-          </Btn>
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
+            <Btn
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={formBusy}
+              aria-busy={formBusy || undefined}
+              onClick={() => formRef.current?.submit()}
+            >
+              {formBusy ? <Loader2 className="size-[18px] animate-spin" /> : <Check className="size-[18px]" />}
+              {A.submit}
+            </Btn>
+          </div>
+        </WriteOnly>
         {wasteDialog}
         {toastNode}
       </div>

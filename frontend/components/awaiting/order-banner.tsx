@@ -3,12 +3,13 @@
 import * as React from "react"
 import Link from "next/link"
 import { Hourglass, PackageCheck } from "lucide-react"
-import { Btn, cardClass } from "@/components/record-sale/primitives"
+import { cardClass } from "@/components/record-sale/primitives"
 import { getAwaiting, type AwaitingOrder, type FulfilResult, type OrderDetail } from "@/lib/api"
 import { formatJalaliDateTime } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 import { A } from "./copy"
 import { FulfilDialog } from "./fulfil-dialog"
+import { WriteBtn } from "@/components/common/write-only"
 
 /**
  * The order page's banner for an order waiting for materials (accounting-rules section 25): what waiting means, what it
@@ -66,10 +67,10 @@ export function AwaitingBanner({
       {row?.problem === "PRODUCT_NO_UNIT_COST" && <p className="text-[13px] text-loss">{A.problemNoCost}</p>}
       {row?.problem === "PRODUCT_NO_RECIPE" && <p className="text-[13px] text-loss">{A.problemNoRecipe}</p>}
       <div className={cn("flex gap-2", mobile ? "flex-col" : "flex-wrap items-center")}>
-        <Btn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? "w-full" : undefined} onClick={() => setOpen(true)}>
+        <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? "w-full" : undefined} onClick={() => setOpen(true)}>
           <PackageCheck className="size-4" />
           {A.fulfil}
-        </Btn>
+        </WriteBtn>
         <Link href="/orders/awaiting/" className="text-[13px] font-medium text-heading underline">
           {A.openList}
         </Link>

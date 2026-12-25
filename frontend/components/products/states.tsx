@@ -3,6 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Btn, cardClass } from "@/components/record-sale/primitives"
 import { cn } from "@/lib/utils"
 import { P } from "./copy"
+import { WriteBtn } from "@/components/common/write-only"
 
 const sk = "rounded-[10px] bg-surface-2"
 
@@ -78,10 +79,10 @@ export function EmptyState({ kind, onAdd, mobile }: { kind: "products" | "materi
       title={products ? P.emptyTitle : P.emptyMatTitle}
       body={products ? (mobile ? P.emptyBodyMobile : P.emptyBody) : P.emptyMatBody}
       action={
-        <Btn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={onAdd}>
+        <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={onAdd}>
           <Plus className="size-4" />
           {products ? (mobile ? P.emptyCtaMobile : P.emptyCta) : P.emptyMatCta}
-        </Btn>
+        </WriteBtn>
       }
     />
   )

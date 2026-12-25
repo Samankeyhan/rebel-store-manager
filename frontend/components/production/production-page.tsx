@@ -17,6 +17,7 @@ import { RecipeTab } from "./recipe-tab"
 import { RunTab } from "./run-tab"
 import { useProductionData } from "./use-production-data"
 import { useCurrency } from "@/lib/use-currency"
+import { useCanWrite } from "@/lib/use-session"
 
 const TABS = ["run", "recipe", "history"] as const
 type Tab = (typeof TABS)[number]
@@ -34,8 +35,9 @@ export function ProductionPage() {
   const pathname = usePathname()
   const params = useSearchParams()
   const mobile = useIsMobile()
+  const canWrite = useCanWrite()
   const tabParam = params.get("tab")
-  const tab: Tab = isTab(tabParam) ? tabParam : "run"
+  const tab: Tab = isTab(tabParam) && (canWrite || tabParam !== "run") ? tabParam : canWrite ? "run" : "history"
   const productParam = Number(params.get("product"))
   const productId = Number.isInteger(productParam) && productParam > 0 ? productParam : null
   // The search and category filter of the recipe and history tabs live in the URL too (?q=, ?cat=, ?norecipe=1).
@@ -156,15 +158,17 @@ export function ProductionPage() {
   const tabs = mobile ? (
     <Segment<Tab>
       value={tab}
-      options={[
-        ["run", R.segRun],
-        ["recipe", R.segRecipe],
-        ["history", R.segHistory],
-      ]}
+      options={(
+        [
+          ["run", R.segRun],
+          ["recipe", R.segRecipe],
+          ["history", R.segHistory],
+        ] as const
+      ).filter(([id]) => canWrite || id !== "run")}
       onChange={(t) => setParams({ tab: t })}
       label={R.tabsLabel}
       mobile
-      className="grid grid-cols-3"
+      className={cn("grid", canWrite ? "grid-cols-3" : "grid-cols-2")}
     />
   ) : (
     <div role="tablist" aria-label={R.tabsLabel} className="flex gap-1 border-b border-border">
@@ -174,7 +178,7 @@ export function ProductionPage() {
           ["recipe", R.tabRecipe, PencilLine],
           ["history", R.tabHistory, Clock],
         ] as const
-      ).map(([id, label, Icon]) => {
+      ).filter(([id]) => canWrite || id !== "run").map(([id, label, Icon]) => {
         const on = tab === id
         return (
           <button

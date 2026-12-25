@@ -7,7 +7,7 @@ import { ConfirmShell, Effect } from "@/components/orders/detail/confirm-shell"
 import { Switch } from "@/components/products/drawer-shell"
 import { PM, feeText, ruleText } from "@/components/payment-methods/copy"
 import { CHANNEL_IDS, CHANNELS, type Channel } from "@/components/record-sale/copy"
-import { Alert, Btn, cardClass } from "@/components/record-sale/primitives"
+import { Alert, cardClass } from "@/components/record-sale/primitives"
 import { badgeBase } from "@/components/common/status"
 import {
   ApiError,
@@ -19,6 +19,7 @@ import {
 import { cn } from "@/lib/utils"
 import { S, joinList } from "./copy"
 import { PaymentMethodDrawer } from "./payment-method-drawer"
+import { WriteBtn } from "@/components/common/write-only"
 
 function ActiveBadge({ active }: { active: boolean }) {
   return (
@@ -85,16 +86,16 @@ export function PaymentMethodsCard({
 
   const rowActions = (m: PaymentMethod) => (
     <div className="flex items-center justify-end gap-1.5">
-      <Btn size="sm" variant="ghost" aria-label={S.payEditAria(m.name)} disabled={busyId === m.id} onClick={() => edit(m)}>
+      <WriteBtn size="sm" variant="ghost" aria-label={S.payEditAria(m.name)} disabled={busyId === m.id} onClick={() => edit(m)}>
         <Pencil className="size-3.5" />
         {!mobile && S.payEdit}
-      </Btn>
+      </WriteBtn>
       {m.is_active === 1 ? (
-        <Btn size="sm" variant="ghost" className="text-loss" disabled={busyId === m.id} onClick={() => setDeactivating(m)}>
+        <WriteBtn size="sm" variant="ghost" className="text-loss" disabled={busyId === m.id} onClick={() => setDeactivating(m)}>
           {S.payDeactivate}
-        </Btn>
+        </WriteBtn>
       ) : (
-        <Btn
+        <WriteBtn
           size="sm"
           variant="ghost"
           disabled={busyId === m.id}
@@ -103,7 +104,7 @@ export function PaymentMethodsCard({
         >
           {busyId === m.id && <Loader2 className="size-3.5 animate-spin" />}
           {S.payReactivate}
-        </Btn>
+        </WriteBtn>
       )}
     </div>
   )
@@ -126,10 +127,10 @@ export function PaymentMethodsCard({
             <span aria-hidden>{S.payShowInactive}</span>
           </label>
         )}
-        <Btn size="sm" variant="primary" onClick={() => edit(null)}>
+        <WriteBtn size="sm" variant="primary" onClick={() => edit(null)}>
           <Plus className="size-4" />
           {S.payAdd}
-        </Btn>
+        </WriteBtn>
       </div>
     </div>
   )

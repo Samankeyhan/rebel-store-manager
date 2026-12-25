@@ -17,6 +17,8 @@ export const S = {
 
   titleNew: "تأمین‌کننده جدید", // NEW
   titleEdit: "ویرایش تأمین‌کننده",
+  titleView: "مشخصات تأمین‌کننده", // NEW
+  view: "مشاهده", // NEW
   close: "بستن",
   fieldName: "نام",
   fieldPhone: "شماره تماس",

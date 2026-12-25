@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/loans/loan-page.tsx
 import * as React from "react"
 import { Loader2 } from "lucide-react"
 import { ClosedDayWarning } from "@/components/common/closed-day-warning"

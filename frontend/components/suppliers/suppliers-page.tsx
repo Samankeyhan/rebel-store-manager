@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
-import { Building2, Pencil, Plus, Search, SearchX } from "lucide-react"
+import { Building2, Eye, Pencil, Plus, Search, SearchX } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { Toast } from "@/components/common/toast"
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils"
 import { S } from "./copy"
 import { SupplierDrawer } from "./supplier-drawer"
 import { useSuppliersData, type SupplierStats } from "./use-suppliers-data"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 type DrawerState = { open: boolean; supplier: Supplier | null; key: number }
 
@@ -35,6 +37,7 @@ function Phone({ value }: { value: string | null }) {
  */
 export function SuppliersPage() {
   const mobile = useIsMobile()
+  const canWrite = useCanWrite()
   const { list, stats, timeZone, reload, upsert } = useSuppliersData()
   const [search, setSearch] = React.useState("")
   const [drawer, setDrawer] = React.useState<DrawerState>({ open: false, supplier: null, key: 0 })
@@ -88,10 +91,10 @@ export function SuppliersPage() {
         title={S.emptyTitle}
         body={mobile ? S.emptyBodyMobile : S.emptyBody}
         action={
-          <Btn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={() => openDrawer(null)}>
+          <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={() => openDrawer(null)}>
             <Plus className="size-4" />
             {S.emptyCta}
-          </Btn>
+          </WriteBtn>
         }
       />
     )
@@ -156,7 +159,7 @@ export function SuppliersPage() {
                 </th>
                 <th scope="col">{S.colLast}</th>
                 <th scope="col" className="w-14">
-                  <span className="sr-only">{S.edit}</span>
+                  <span className="sr-only">{canWrite ? S.edit : S.view}</span>
                 </th>
               </tr>
             </thead>
@@ -186,13 +189,13 @@ export function SuppliersPage() {
                         variant="ghost"
                         size="sm"
                         className="size-8 px-0"
-                        aria-label={`${S.edit} — ${s.name}`}
+                        aria-label={`${canWrite ? S.edit : S.view} — ${s.name}`}
                         onClick={(e) => {
                           e.stopPropagation()
                           openDrawer(s)
                         }}
                       >
-                        <Pencil className="size-4" />
+                        {canWrite ? <Pencil className="size-4" /> : <Eye className="size-4" />}
                       </Btn>
                     </td>
                   </tr>
@@ -226,12 +229,14 @@ export function SuppliersPage() {
       <div className="flex flex-col gap-3 pb-24">
         {searchBox}
         {body}
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-          <Btn variant="primary" size="lg" className="w-full" onClick={() => openDrawer(null)}>
-            <Plus className="size-[18px]" />
-            {S.add}
-          </Btn>
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
+            <Btn variant="primary" size="lg" className="w-full" onClick={() => openDrawer(null)}>
+              <Plus className="size-[18px]" />
+              {S.add}
+            </Btn>
+          </div>
+        </WriteOnly>
         {drawerNode}
         {toastNode}
       </div>
@@ -241,10 +246,10 @@ export function SuppliersPage() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
         {searchBox}
-        <Btn variant="primary" onClick={() => openDrawer(null)}>
+        <WriteBtn variant="primary" onClick={() => openDrawer(null)}>
           <Plus className="size-4" />
           {S.add}
-        </Btn>
+        </WriteBtn>
       </div>
       {body}
       {drawerNode}

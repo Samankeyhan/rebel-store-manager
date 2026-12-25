@@ -17,6 +17,7 @@ import { profitView } from "../order-figures"
 import { ProfitFigure } from "../profit"
 import { orderHref, pageTotals } from "./orders-table"
 import { PageSizePicker } from "./page-size-picker"
+import { WriteOnly } from "@/components/common/write-only"
 
 /** Mobile list: one card per order (the whole card is the link), load-more paging. */
 export function OrderCards({
@@ -77,29 +78,33 @@ export function OrderCards({
           </b>
         </span>
       </div>
-      <label className="flex h-9 cursor-pointer items-center gap-2.5 text-[13px] text-text-2">
-        <input
-          type="checkbox"
-          checked={shownState === "all"}
-          ref={(el) => {
-            if (el) el.indeterminate = shownState === "some"
-          }}
-          onChange={() => onTogglePage(shownIds, shownState !== "all")}
-          className="size-5 cursor-pointer accent-primary"
-        />
-        {L.selectShownMobile}
-      </label>
+      <WriteOnly>
+        <label className="flex h-9 cursor-pointer items-center gap-2.5 text-[13px] text-text-2">
+          <input
+            type="checkbox"
+            checked={shownState === "all"}
+            ref={(el) => {
+              if (el) el.indeterminate = shownState === "some"
+            }}
+            onChange={() => onTogglePage(shownIds, shownState !== "all")}
+            className="size-5 cursor-pointer accent-primary"
+          />
+          {L.selectShownMobile}
+        </label>
+      </WriteOnly>
       {visible.map((o) => (
         <div key={o.id} className="flex items-stretch gap-2">
-          <label className="flex w-9 shrink-0 cursor-pointer items-center justify-center">
-            <input
-              type="checkbox"
-              aria-label={L.selectRow(o.invoice_number ?? `#${o.id}`)}
-              checked={selected.has(o.id)}
-              onChange={() => onToggle(o.id)}
-              className="size-5 cursor-pointer accent-primary"
-            />
-          </label>
+          <WriteOnly>
+            <label className="flex w-9 shrink-0 cursor-pointer items-center justify-center">
+              <input
+                type="checkbox"
+                aria-label={L.selectRow(o.invoice_number ?? `#${o.id}`)}
+                checked={selected.has(o.id)}
+                onChange={() => onToggle(o.id)}
+                className="size-5 cursor-pointer accent-primary"
+              />
+            </label>
+          </WriteOnly>
           <Link
             href={orderHref(o.id)}
             className={cn(

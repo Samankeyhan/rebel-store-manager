@@ -9,6 +9,8 @@ import { ApiError, createSupplier, updateSupplier, type Supplier, type SupplierU
 import { duplicateEntity, isNameDuplicate } from "@/lib/error-codes"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
+import { WriteBtn, WriteFields } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 const FIELDS = ["phone", "email", "website", "notes"] as const
 type Optional = (typeof FIELDS)[number]
@@ -49,6 +51,7 @@ export function SupplierDrawer({
 }) {
   const [draft, setDraft] = React.useState<Draft>(() => toDraft(supplier))
   const [busy, setBusy] = React.useState(false)
+  const canWrite = useCanWrite()
   const [nameError, setNameError] = React.useState<string | null>(null)
   const [error, setError] = React.useState<{ message: string; code: string } | null>(null)
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -116,66 +119,68 @@ export function SupplierDrawer({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       mobile={mobile}
-      title={supplier ? S.titleEdit : S.titleNew}
+      title={supplier ? (canWrite ? S.titleEdit : S.titleView) : S.titleNew}
       busy={busy}
       footer={
         <>
-          <Btn variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={submit}>
+          <WriteBtn variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={submit}>
             {busy && <Loader2 className="size-4 animate-spin" />}
             {S.save}
-          </Btn>
+          </WriteBtn>
           <Btn disabled={busy} onClick={onClose}>
-            {S.cancel}
+            {canWrite ? S.cancel : S.close}
           </Btn>
         </>
       }
     >
-      <form
-        className="flex flex-col gap-3.5"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit()
-        }}
-      >
-        {error && <SaveError {...error} />}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sup-name">{S.fieldName}</Label>
-          {input("sup-name", "name")}
-          {nameError && <FieldError>{nameError}</FieldError>}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sup-phone" optional>
-            {S.fieldPhone}
-          </Label>
-          {input("sup-phone", "phone", { ltr: true, placeholder: S.phonePlaceholder, type: "tel" })}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sup-email" optional>
-            {S.fieldEmail}
-          </Label>
-          {input("sup-email", "email", { ltr: true, placeholder: S.emailPlaceholder, type: "email" })}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sup-website" optional>
-            {S.fieldWebsite}
-          </Label>
-          {input("sup-website", "website", { placeholder: S.websitePlaceholder })}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sup-notes" optional>
-            {S.fieldNotes}
-          </Label>
-          <textarea
-            id="sup-notes"
-            value={draft.notes}
-            onChange={set("notes")}
-            placeholder={S.notesPlaceholder}
-            className="h-20 w-full resize-none rounded-lg border border-border-strong bg-card px-3 py-2.5 text-sm outline-none placeholder:text-text-3 focus:border-heading focus:ring-3 focus:ring-ring/30"
-          />
-        </div>
-        {/* Enter in a field submits. */}
-        <button type="submit" hidden />
-      </form>
+      <WriteFields>
+        <form
+          className="flex flex-col gap-3.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            submit()
+          }}
+        >
+          {error && <SaveError {...error} />}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="sup-name">{S.fieldName}</Label>
+            {input("sup-name", "name")}
+            {nameError && <FieldError>{nameError}</FieldError>}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="sup-phone" optional>
+              {S.fieldPhone}
+            </Label>
+            {input("sup-phone", "phone", { ltr: true, placeholder: S.phonePlaceholder, type: "tel" })}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="sup-email" optional>
+              {S.fieldEmail}
+            </Label>
+            {input("sup-email", "email", { ltr: true, placeholder: S.emailPlaceholder, type: "email" })}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="sup-website" optional>
+              {S.fieldWebsite}
+            </Label>
+            {input("sup-website", "website", { placeholder: S.websitePlaceholder })}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="sup-notes" optional>
+              {S.fieldNotes}
+            </Label>
+            <textarea
+              id="sup-notes"
+              value={draft.notes}
+              onChange={set("notes")}
+              placeholder={S.notesPlaceholder}
+              className="h-20 w-full resize-none rounded-lg border border-border-strong bg-card px-3 py-2.5 text-sm outline-none placeholder:text-text-3 focus:border-heading focus:ring-3 focus:ring-ring/30"
+            />
+          </div>
+          {/* Enter in a field submits. */}
+          <button type="submit" hidden />
+        </form>
+      </WriteFields>
     </DrawerShell>
   )
 }

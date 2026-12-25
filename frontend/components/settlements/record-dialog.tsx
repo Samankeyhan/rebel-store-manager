@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/settlements/edit-dialog.tsx, components/settlements/pending-tab.tsx, components/settlements/supplier-payment-dialog.tsx
 import * as React from "react"
 import { Loader2, X } from "lucide-react"
 import { DateField } from "@/components/common/date-field"

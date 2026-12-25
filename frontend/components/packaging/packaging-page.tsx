@@ -25,6 +25,7 @@ import { KitEditor } from "./kit-editor"
 import { NewKitDialog } from "./new-kit-dialog"
 import { usePackagingData } from "./use-packaging-data"
 import { useCurrency } from "@/lib/use-currency"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 /** Channels whose default kit is `kitId` (null = no kit), in the app's channel order. */
 function channelsWithDefault(settings: Settings, kitId: number | null): string[] {
@@ -97,10 +98,10 @@ export function PackagingPage() {
         title={K.emptyTitle}
         body={mobile ? K.emptyBodyMobile : K.emptyBody}
         action={
-          <Btn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={() => setNewOpen(true)}>
+          <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={() => setNewOpen(true)}>
             <Plus className="size-4" />
             {mobile ? K.emptyCtaMobile : K.emptyCta}
-          </Btn>
+          </WriteBtn>
         }
       />
     )
@@ -182,10 +183,10 @@ export function PackagingPage() {
             <span className="text-[13px] text-text-3">{K.hint}</span>
             <span className="flex items-center gap-4">
               {inactiveSwitch}
-              <Btn variant="primary" onClick={() => setNewOpen(true)}>
+              <WriteBtn variant="primary" onClick={() => setNewOpen(true)}>
                 <Plus className="size-4" />
                 {K.newKit}
-              </Btn>
+              </WriteBtn>
             </span>
           </div>
           {body}
@@ -202,12 +203,14 @@ export function PackagingPage() {
       {body}
 
       {mobile && ready && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-          <Btn variant="primary" size="lg" className="w-full" onClick={() => setNewOpen(true)}>
-            <Plus className="size-[18px]" />
-            {K.newKit}
-          </Btn>
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
+            <Btn variant="primary" size="lg" className="w-full" onClick={() => setNewOpen(true)}>
+              <Plus className="size-[18px]" />
+              {K.newKit}
+            </Btn>
+          </div>
+        </WriteOnly>
       )}
 
       {mobile && ready && selected && (
@@ -330,10 +333,10 @@ function KitCard({
             {`${K.availLow(avail.count)} — ${K.limiting(avail.limiting.name, avail.limiting.stock, unitLabel(avail.limiting.unit))}`}
           </div>
         )}
-        <Btn className="h-11" onClick={onEdit}>
+        <WriteBtn className="h-11" onClick={onEdit}>
           <Pencil className="size-4" />
           {K.editKit}
-        </Btn>
+        </WriteBtn>
       </div>
     )
   }

@@ -9,6 +9,7 @@ import { formatNumber } from "@/lib/persian-numbers"
 const fa = formatNumber
 
 export const S = {
+  readOnly: "تنظیمات را فقط مدیر تغییر می‌دهد؛ شما آن‌ها را می‌بینید.", // NEW
   // section nav
   navAria: "بخش‌های تنظیمات",
   navShip: "ارسال و کانال‌ها",

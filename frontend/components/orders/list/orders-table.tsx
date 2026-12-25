@@ -23,6 +23,7 @@ import { L } from "../copy"
 import { REVENUE_ELIGIBLE, profitView } from "../order-figures"
 import { ProfitFigure, profitTone } from "../profit"
 import { PageSizePicker } from "./page-size-picker"
+import { WriteOnly } from "@/components/common/write-only"
 
 export const orderHref = (id: number) => `/orders/view/?id=${id}`
 
@@ -151,17 +152,19 @@ export function OrdersTable({
             <thead>
               <tr className="text-xs font-semibold text-text-3 [&>th]:h-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-surface-2 [&>th]:px-4 [&>th]:text-start [&>th]:whitespace-nowrap">
                 <th scope="col" className="sticky start-0 z-20 w-10 pe-0!">
-                  <input
-                    type="checkbox"
-                    aria-label={L.selectShown}
-                    checked={shown === "all"}
-                    ref={(el) => {
-                      if (el) el.indeterminate = shown === "some"
-                    }}
-                    disabled={pageIds.length === 0}
-                    onChange={() => onTogglePage(pageIds, shown !== "all")}
-                    className="size-4 cursor-pointer accent-primary"
-                  />
+                  <WriteOnly>
+                    <input
+                      type="checkbox"
+                      aria-label={L.selectShown}
+                      checked={shown === "all"}
+                      ref={(el) => {
+                        if (el) el.indeterminate = shown === "some"
+                      }}
+                      disabled={pageIds.length === 0}
+                      onChange={() => onTogglePage(pageIds, shown !== "all")}
+                      className="size-4 cursor-pointer accent-primary"
+                    />
+                  </WriteOnly>
                 </th>
                 <th scope="col">{L.colInvoice}</th>
                 <th scope="col">{L.colDate}</th>
@@ -193,13 +196,15 @@ export function OrdersTable({
                   )}
                 >
                   <td className="sticky start-0 z-10 bg-card pe-0!" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      aria-label={L.selectRow(o.invoice_number ?? `#${o.id}`)}
-                      checked={selected.has(o.id)}
-                      onChange={() => onToggle(o.id)}
-                      className="size-4 cursor-pointer accent-primary"
-                    />
+                    <WriteOnly>
+                      <input
+                        type="checkbox"
+                        aria-label={L.selectRow(o.invoice_number ?? `#${o.id}`)}
+                        checked={selected.has(o.id)}
+                        onChange={() => onToggle(o.id)}
+                        className="size-4 cursor-pointer accent-primary"
+                      />
+                    </WriteOnly>
                   </td>
                   <td>
                     <Link

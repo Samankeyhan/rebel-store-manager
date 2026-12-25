@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/expenses/expense-dialog.tsx, components/expenses/expenses-page.tsx
 import * as React from "react"
 import { DrawerShell, FieldError, SaveError, textInputClass } from "@/components/products/drawer-shell"
 import { Btn } from "@/components/record-sale/primitives"

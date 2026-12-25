@@ -16,6 +16,7 @@ import type { CategoryKind, CategoryTree } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { C } from "./copy"
 import type { CategoryNode, Count } from "./logic"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 export type CategoryActions = {
   onAddSub: (parent: CategoryTree) => void
@@ -96,9 +97,9 @@ function Notes({ row, kind, onMove }: { row: Row; kind: CategoryKind; onMove?: (
           <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
           <span>{C.strandedNote(row.count.total, kind, row.node.name)}</span>
           {onMove && (
-            <Btn variant="link" className="text-xs" onClick={onMove}>
+            <WriteBtn variant="link" className="text-xs" onClick={onMove}>
               {C.moveShort}
-            </Btn>
+            </WriteBtn>
           )}
         </span>
       )}
@@ -139,10 +140,10 @@ export function CategoriesTab({
         title={C.emptyTitle(kind)}
         body={C.emptyBody(kind)}
         action={
-          <Btn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={onAdd}>
+          <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={onAdd}>
             <Plus className="size-4" />
             {C.emptyCta}
-          </Btn>
+          </WriteBtn>
         }
       />
     )
@@ -213,22 +214,24 @@ export function CategoriesTab({
                       <ActiveBadge active={active} />
                     </td>
                     <td>
-                      <span className="flex justify-end gap-1">
-                        {rowActions(row, actions).map((act) => (
-                          <Btn
-                            key={act.key}
-                            variant="ghost"
-                            size="sm"
-                            className="size-8 px-0"
-                            aria-label={`${act.label} — ${row.node.name}`}
-                            title={act.label}
-                            disabled={act.disabled}
-                            onClick={act.run}
-                          >
-                            <act.icon className="size-4" />
-                          </Btn>
-                        ))}
-                      </span>
+                      <WriteOnly>
+                        <span className="flex justify-end gap-1">
+                          {rowActions(row, actions).map((act) => (
+                            <Btn
+                              key={act.key}
+                              variant="ghost"
+                              size="sm"
+                              className="size-8 px-0"
+                              aria-label={`${act.label} — ${row.node.name}`}
+                              title={act.label}
+                              disabled={act.disabled}
+                              onClick={act.run}
+                            >
+                              <act.icon className="size-4" />
+                            </Btn>
+                          ))}
+                        </span>
+                      </WriteOnly>
                     </td>
                   </tr>
                 )
@@ -250,7 +253,7 @@ export function CategoriesTab({
                   <td />
                   <td>
                     <span className="flex justify-end">
-                      <Btn
+                      <WriteBtn
                         variant="ghost"
                         size="sm"
                         className="size-8 px-0"
@@ -259,7 +262,7 @@ export function CategoriesTab({
                         onClick={() => actions.onMove(null)}
                       >
                         <ArrowLeftRight className="size-4" />
-                      </Btn>
+                      </WriteBtn>
                     </span>
                   </td>
                 </tr>
@@ -308,10 +311,10 @@ function MobileList({
             <span className="font-bold text-text-2">{C.uncategorised}</span>
             <span className="text-xs text-text-3">{C.itemCount(uncategorised.total, kind)}</span>
           </div>
-          <Btn size="lg" className="h-11" onClick={() => actions.onMove(null)}>
+          <WriteBtn size="lg" className="h-11" onClick={() => actions.onMove(null)}>
             <ArrowLeftRight className="size-4" />
             {C.moveShort}
-          </Btn>
+          </WriteBtn>
         </section>
       )}
       <p className="text-xs text-text-3">{C.footnote}</p>
@@ -335,21 +338,23 @@ function MobileRow({ row, kind, actions }: { row: Row; kind: CategoryKind; actio
         </span>
         <Notes row={row} kind={kind} />
       </div>
-      <DropdownMenu dir="rtl">
-        <DropdownMenuTrigger asChild>
-          <Btn variant="ghost" className="size-11 px-0" aria-label={C.moreActions(row.node.name)}>
-            <MoreHorizontal className="size-5" />
-          </Btn>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          {rowActions(row, actions).map((act) => (
-            <DropdownMenuItem key={act.key} disabled={act.disabled} onSelect={act.run} className="min-h-11 gap-2.5">
-              <act.icon className="size-4" />
-              {act.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <WriteOnly>
+        <DropdownMenu dir="rtl">
+          <DropdownMenuTrigger asChild>
+            <Btn variant="ghost" className="size-11 px-0" aria-label={C.moreActions(row.node.name)}>
+              <MoreHorizontal className="size-5" />
+            </Btn>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            {rowActions(row, actions).map((act) => (
+              <DropdownMenuItem key={act.key} disabled={act.disabled} onSelect={act.run} className="min-h-11 gap-2.5">
+                <act.icon className="size-4" />
+                {act.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </WriteOnly>
     </div>
   )
 }

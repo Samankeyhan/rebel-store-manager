@@ -10,7 +10,7 @@ import { RowMenu } from "@/components/common/row-menu"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { METHOD_LABELS } from "@/components/purchases/copy"
 import { PayStatusTag } from "@/components/purchases/pay-status-tag"
-import { Btn, cardClass } from "@/components/record-sale/primitives"
+import { cardClass } from "@/components/record-sale/primitives"
 import {
   ApiError,
   deleteSupplierPayment,
@@ -26,6 +26,7 @@ import { itemsSummary } from "@/lib/purchase-lines"
 import { cn } from "@/lib/utils"
 import { P, S } from "./copy"
 import { dayOf, SupplierPaymentDialog, SupplierPaymentEditDialog } from "./supplier-payment-dialog"
+import { WriteBtn } from "@/components/common/write-only"
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; payables: Payables; payments: SupplierPayment[] }
 
@@ -249,9 +250,9 @@ function SupplierCard({
               {P.purchasesLink}
             </Link>
           )}
-          <Btn size="sm" variant="primary" onClick={onPay}>
+          <WriteBtn size="sm" variant="primary" onClick={onPay}>
             {P.record}
-          </Btn>
+          </WriteBtn>
         </span>
       </footer>
     </article>

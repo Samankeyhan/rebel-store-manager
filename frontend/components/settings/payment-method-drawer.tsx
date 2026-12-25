@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/settings/payment-methods-card.tsx
 import * as React from "react"
 import { Loader2, Lock } from "lucide-react"
 import { DrawerShell, FieldError, SaveError, textInputClass } from "@/components/products/drawer-shell"

@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/partners/partners-page.tsx
 import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import { Loader2, UserPlus, X } from "lucide-react"

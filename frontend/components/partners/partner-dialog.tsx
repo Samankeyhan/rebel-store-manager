@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/partners/partner-view.tsx
 import * as React from "react"
 import { Loader2 } from "lucide-react"
 import { nameDuplicateMessage } from "@/components/common/copy"

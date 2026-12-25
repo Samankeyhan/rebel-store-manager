@@ -9,6 +9,7 @@ import { backupFailureReason } from "@/lib/error-codes"
 import { formatJalaliDateTime } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
+import { WriteBtn } from "@/components/common/write-only"
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; data: BackupsOut }
 type Failure = { reason: string }
@@ -54,10 +55,10 @@ export function BackupCard({ timeZone, mobile, onToast }: { timeZone: string; mo
         <ShieldCheck className="size-4 text-text-2" aria-hidden />
         {S.backupTitle}
       </h2>
-      <Btn variant="primary" size={mobile ? "md" : "sm"} disabled={busy || state.status !== "ready"} aria-busy={busy || undefined} onClick={run}>
+      <WriteBtn variant="primary" size={mobile ? "md" : "sm"} disabled={busy || state.status !== "ready"} aria-busy={busy || undefined} onClick={run}>
         {busy && <Loader2 className="size-4 animate-spin" />}
         {busy ? S.backupRunning : S.backupNow}
-      </Btn>
+      </WriteBtn>
     </div>
   )
 

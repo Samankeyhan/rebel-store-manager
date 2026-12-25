@@ -28,6 +28,8 @@ import { Money } from "@/components/common/money"
 import { cn } from "@/lib/utils"
 import { K } from "./copy"
 import { LOW_KITS, kitAvailability } from "./figures"
+import { WriteBtn } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 type Item = KitDetail["items"][number]
 
@@ -131,6 +133,7 @@ export function KitEditor({
   }
 
   const active = kit.is_active === 1
+  const canWrite = useCanWrite()
   const materialById = React.useMemo(() => new Map(materials.map((m) => [m.id, m])), [materials])
   const avail = kitAvailability(kit, materialById)
 
@@ -200,7 +203,7 @@ export function KitEditor({
           inputMode="decimal"
           aria-label={`${K.colQty} — ${item.material_name}`}
           value={drafts[item.material_id] ?? quantityText(item.quantity)}
-          disabled={!active || rowBusy}
+          disabled={!active || !canWrite || rowBusy}
           onChange={(e) => setDrafts((d) => ({ ...d, [item.material_id]: e.target.value }))}
           onBlur={() => saveQty(item)}
           onKeyDown={(e) => {
@@ -219,7 +222,7 @@ export function KitEditor({
     const unitCost = <span className="text-[13px] text-text-3 tabular-nums">{K.unitCost(item.material_unit_cost, unit)}</span>
     // This line's share only; kit_cost (rounded once over all lines) comes from the API.
     const lineCostCell = <Money value={lineCost(item.quantity, item.material_unit_cost)} className="font-bold" />
-    const del = active && (
+    const del = active && canWrite && (
       <Btn
         variant="ghost"
         size="sm"
@@ -271,7 +274,7 @@ export function KitEditor({
             <h2 id="kit-title" className="min-w-0 text-base font-bold text-heading">
               <ItemName>{kit.name}</ItemName>
             </h2>
-            {newName === null && (
+            {newName === null && canWrite && (
               <button
                 type="button"
                 aria-label={K.rename}
@@ -315,18 +318,18 @@ export function KitEditor({
             </div>
           )}
           {renameError && newName !== null && <InlineMessage severity="error">{renameError}</InlineMessage>}
-          <span className="text-xs text-text-3">{active ? K.savesNote : K.inactiveNote}</span>
+          <span className="text-xs text-text-3">{active ? canWrite && K.savesNote : K.inactiveNote}</span>
         </div>
         {active ? (
-          <Btn size="sm" className="border-loss-border text-loss hover:bg-loss-soft" onClick={onDeactivate}>
+          <WriteBtn size="sm" className="border-loss-border text-loss hover:bg-loss-soft" onClick={onDeactivate}>
             <Ban className="size-3.5" />
             {K.deactivate}
-          </Btn>
+          </WriteBtn>
         ) : (
-          <Btn size="sm" disabled={reactivating} aria-busy={reactivating || undefined} onClick={reactivate}>
+          <WriteBtn size="sm" disabled={reactivating} aria-busy={reactivating || undefined} onClick={reactivate}>
             {reactivating ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
             {K.reactivate}
-          </Btn>
+          </WriteBtn>
         )}
         {reactivateError && (
           <div className="w-full">
@@ -346,7 +349,7 @@ export function KitEditor({
         )}
         {rows}
         {kit.items.length === 0 && <p className="py-3 text-[13px] text-text-3">{K.emptyKit}</p>}
-        {active && (
+        {active && canWrite && (
           <div className="flex flex-col gap-1.5">
             <div className={cn("relative [&>button]:border-dashed", mobile ? "w-full" : "w-[300px]")}>
               <ItemPicker

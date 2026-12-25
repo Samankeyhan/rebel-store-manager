@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/cash-position/cash-position-page.tsx
 import * as React from "react"
 import { Loader2 } from "lucide-react"
 import { DrawerShell, SaveError, textInputClass } from "@/components/products/drawer-shell"

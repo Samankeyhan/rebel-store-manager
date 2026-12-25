@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils"
 import { S, signedMoney } from "./copy"
 import { EditDialog } from "./edit-dialog"
 import { differenceTone } from "./record-dialog"
+import { WriteBtn } from "@/components/common/write-only"
 
 type List = { status: "loading" } | { status: "error"; code: string } | { status: "ready"; rows: SettlementListItem[] }
 type Detail = { status: "loading" } | { status: "error" } | { status: "ready"; settlement: Settlement }
@@ -225,10 +226,10 @@ export function HistoryTab({
                   {short(s.settled_date)} · {periodText(s)}
                 </span>
               </span>
-              <Btn size="sm" className="h-10 shrink-0" disabled={!today} onClick={() => setEditing(s)}>
+              <WriteBtn size="sm" className="h-10 shrink-0" disabled={!today} onClick={() => setEditing(s)}>
                 <Pencil className="size-3.5" aria-hidden />
                 {S.edit}
-              </Btn>
+              </WriteBtn>
             </span>
             <Line label={S.colExpectedShort}>
               <Money value={s.expected_amount} />
@@ -318,10 +319,10 @@ export function HistoryTab({
                         <ItemName truncate>{s.note || S.nil}</ItemName>
                       </td>
                       <td>
-                        <Btn size="sm" disabled={!today} onClick={() => setEditing(s)}>
+                        <WriteBtn size="sm" disabled={!today} onClick={() => setEditing(s)}>
                           <Pencil className="size-3.5" aria-hidden />
                           {S.edit}
-                        </Btn>
+                        </WriteBtn>
                       </td>
                     </tr>
                     {open && (

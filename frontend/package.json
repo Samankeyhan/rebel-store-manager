@@ -9,6 +9,7 @@
     "lint": "eslint",
     "gen:api": "node scripts/gen-api.mjs",
     "check:money": "node scripts/check-money.mjs",
+    "check:writes": "node scripts/check-writes.mjs",
     "test": "node --test \"lib/**/*.test.mjs\""
   },
   "dependencies": {

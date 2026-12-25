@@ -29,6 +29,7 @@ import { useCurrency } from "@/lib/use-currency"
 import { cn } from "@/lib/utils"
 import { codeOf, dayText, StatTile, useStoreDay } from "./bits"
 import { C, errorText } from "./copy"
+import { WriteBtn } from "@/components/common/write-only"
 
 type Load = { status: "loading" } | { status: "missing" } | { status: "error"; code: string } | { status: "ready"; handover: Handover }
 type Dialog = "edit" | "cancel" | null
@@ -131,14 +132,14 @@ export function HandoverPage() {
             </a>
             {isActive && (
               <>
-                <Btn size={size} onClick={() => setDialog("edit")}>
+                <WriteBtn size={size} onClick={() => setDialog("edit")}>
                   <Pencil className="size-4" />
                   {C.hoEdit}
-                </Btn>
-                <Btn size={size} disabled={blockerTexts.length > 0 || cancelPreview === null} onClick={() => setDialog("cancel")}>
+                </WriteBtn>
+                <WriteBtn size={size} disabled={blockerTexts.length > 0 || cancelPreview === null} onClick={() => setDialog("cancel")}>
                   <XCircle className="size-4" />
                   {C.hoCancel}
-                </Btn>
+                </WriteBtn>
               </>
             )}
           </div>

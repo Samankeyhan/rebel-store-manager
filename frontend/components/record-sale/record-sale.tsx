@@ -1,5 +1,6 @@
 "use client"
 
+// writes: screen /sales/new
 import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useIsMobile } from "@/hooks/use-mobile"

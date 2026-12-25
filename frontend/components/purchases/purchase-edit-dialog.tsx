@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/purchases/purchase-sheet.tsx
 import * as React from "react"
 import { Pencil } from "lucide-react"
 import { DateField } from "@/components/common/date-field"

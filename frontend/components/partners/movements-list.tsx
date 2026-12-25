@@ -12,6 +12,7 @@ import { formatJalali } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
 import { errorText } from "./shared"
+import { WriteOnly } from "@/components/common/write-only"
 
 const kindText = (r: PartnerMovement) => (r.kind === "WITHDRAWAL" ? S.withdrawal : S.deposit)
 const day = (r: PartnerMovement) => formatJalali(r.day, "yyyy/MM/dd")
@@ -56,23 +57,25 @@ export function MovementsList({
     r.from_payout ? (
       <span className="text-xs text-text-3">{S.fromPayout}</span>
     ) : (
-      <span className="flex gap-1">
-        <Btn variant="ghost" size="sm" onClick={() => onEdit(r)}>
-          <Pencil className="size-3.5" aria-hidden />
-          {S.edit}
-        </Btn>
-        <Btn
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setError(null)
-            setDeleting(r)
-          }}
-        >
-          <Trash2 className="size-3.5" aria-hidden />
-          {S.remove}
-        </Btn>
-      </span>
+      <WriteOnly>
+        <span className="flex gap-1">
+          <Btn variant="ghost" size="sm" onClick={() => onEdit(r)}>
+            <Pencil className="size-3.5" aria-hidden />
+            {S.edit}
+          </Btn>
+          <Btn
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setError(null)
+              setDeleting(r)
+            }}
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            {S.remove}
+          </Btn>
+        </span>
+      </WriteOnly>
     )
 
   const kind = (r: PartnerMovement) => (

@@ -7,13 +7,15 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { Collapsible } from "@/components/common/collapsible"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { Toast } from "@/components/common/toast"
-import { Alert, Btn, cardClass } from "@/components/record-sale/primitives"
+import { Alert, cardClass } from "@/components/record-sale/primitives"
 import { getBankBalances, getMoneyPosition, type BankBalances, type BankMonth, type MoneyPosition } from "@/lib/api"
 import { useCurrency } from "@/lib/use-currency"
 import { cn } from "@/lib/utils"
 import { BankDialog } from "./bank-dialog"
 import { C, monthTitle } from "./copy"
 import { MissingMonthRow, PositionCard } from "./position-card"
+import { WriteBtn } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 type Data = { status: "loading" } | { status: "error" } | { status: "ready"; banks: BankBalances; position: MoneyPosition }
 
@@ -27,6 +29,7 @@ const monthKey = (m: { jalali_year: number; jalali_month: number }) => `${m.jala
 export function CashPositionPage() {
   useCurrency()
   const mobile = useIsMobile()
+  const canWrite = useCanWrite()
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -49,7 +52,7 @@ export function CashPositionPage() {
         if (enter) {
           enterRef.current = null
           const month = banks.months.find((m) => monthKey(m) === enter.replace(/^(\d+)-0?(\d+)$/, "$1-$2"))
-          if (month) setEditing(month)
+          if (month && canWrite) setEditing(month)
           router.replace(pathname, { scroll: false })
         }
       },
@@ -58,7 +61,7 @@ export function CashPositionPage() {
     return () => {
       cancelled = true
     }
-  }, [reloadKey, pathname, router])
+  }, [reloadKey, pathname, router, canWrite])
   const reload = () => {
     if (data.status === "error") setData({ status: "loading" })
     setReloadKey((k) => k + 1)
@@ -86,9 +89,9 @@ export function CashPositionPage() {
           tone="warn"
           icon="triangle"
           action={
-            <Btn size="sm" variant="primary" onClick={openMissing}>
+            <WriteBtn size="sm" variant="primary" onClick={openMissing}>
               {C.reminderCta}
-            </Btn>
+            </WriteBtn>
           }
         >
           {C.reminder(monthTitle(missing))}

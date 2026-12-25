@@ -25,6 +25,7 @@ import { LoanChip, RowChip, errorLine, todayOf } from "./bits"
 import { L } from "./copy"
 import { LoanDialog } from "./loan-dialog"
 import { PaymentDialog, type PaymentMode } from "./payment-dialog"
+import { WriteBtn } from "@/components/common/write-only"
 
 const day = (iso: string) => formatJalali(iso, "yyyy/MM/dd")
 
@@ -198,18 +199,18 @@ export function LoanPage() {
           <div className="flex flex-wrap gap-2">
             {open && (
               <>
-                <Btn variant="primary" size={mobile ? "lg" : "md"} onClick={() => setPaying({ kind: "INSTALLMENT" })}>
+                <WriteBtn variant="primary" size={mobile ? "lg" : "md"} onClick={() => setPaying({ kind: "INSTALLMENT" })}>
                   {L.payNext}
-                </Btn>
-                <Btn size={mobile ? "lg" : "md"} onClick={() => setPaying({ kind: "EXTRA" })}>
+                </WriteBtn>
+                <WriteBtn size={mobile ? "lg" : "md"} onClick={() => setPaying({ kind: "EXTRA" })}>
                   {L.payExtra}
-                </Btn>
+                </WriteBtn>
               </>
             )}
-            <Btn size={mobile ? "lg" : "md"} onClick={() => setEditing(true)}>
+            <WriteBtn size={mobile ? "lg" : "md"} onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden />
               {L.edit}
-            </Btn>
+            </WriteBtn>
           </div>
         </div>
         <div className={cn("grid gap-4", mobile ? "grid-cols-2" : "grid-cols-4")}>
@@ -244,13 +245,13 @@ export function LoanPage() {
                   {data.deposit_released_day ? L.depositReleasedOn(day(data.deposit_released_day)) : L.depositHeld}
                 </span>
                 {data.deposit_released_day ? (
-                  <Btn size="sm" variant="ghost" onClick={() => void releaseLoanDeposit(data.id, null).then(() => refreshed(L.toastDepositReleased))}>
+                  <WriteBtn size="sm" variant="ghost" onClick={() => void releaseLoanDeposit(data.id, null).then(() => refreshed(L.toastDepositReleased))}>
                     {L.undoRelease}
-                  </Btn>
+                  </WriteBtn>
                 ) : (
-                  <Btn size="sm" onClick={() => setReleasing(true)}>
+                  <WriteBtn size="sm" onClick={() => setReleasing(true)}>
                     {L.releaseDeposit}
-                  </Btn>
+                  </WriteBtn>
                 )}
               </span>
             </Fact>
@@ -362,9 +363,9 @@ export function LoanPage() {
 
       {data.payment_count === 0 && (
         <div>
-          <Btn variant="ghost" className="text-loss" onClick={() => setDeletingLoan(true)}>
+          <WriteBtn variant="ghost" className="text-loss" onClick={() => setDeletingLoan(true)}>
             {L.deleteLoan}
-          </Btn>
+          </WriteBtn>
         </div>
       )}
 

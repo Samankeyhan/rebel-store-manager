@@ -21,6 +21,8 @@ import { ActiveBadge, Chip, TypeBadge } from "./badges"
 import { P } from "./copy"
 import { inventoryValue, unitLabel } from "./figures"
 import { SetCostField } from "./set-cost"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 const pillClass = "inline-flex h-[22px] items-center rounded-md px-2 text-[11.5px] font-semibold whitespace-nowrap tabular-nums"
 
@@ -52,6 +54,7 @@ function NoCostMaterials({
   onSetCost: (m: Material, cost: number) => Promise<void>
   onCostAlreadySet: () => void
 }) {
+  const canWrite = useCanWrite()
   if (materials.length === 0) return null
   return (
     <section
@@ -65,6 +68,7 @@ function NoCostMaterials({
           <li key={m.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-2.5">
             <button
               type="button"
+              disabled={!canWrite}
               onClick={() => onEdit(m)}
               className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-xs outline-none hover:bg-surface-2 focus-visible:ring-3 focus-visible:ring-ring/30"
             >
@@ -73,20 +77,22 @@ function NoCostMaterials({
                 <span className="text-text-3">{P.noCostMaterialStock(`${formatQuantity(m.current_stock)} ${unitLabel(m.unit)}`)}</span>
               )}
             </button>
-            <div className="flex flex-wrap items-start gap-2">
-              <SetCostField
-                compact
-                mobile={mobile}
-                item={{ kind: "material", id: m.id, name: m.name, type: m.type, unit: unitLabel(m.unit), current_stock: m.current_stock }}
-                onSave={(cost) => onSetCost(m, cost)}
-                onAlreadySet={onCostAlreadySet}
-              />
-              {m.type === "STOCK" && (
-                <Link href={stocktakeMaterialHref(m.id)} className={cn(btnClass("outline", mobile ? "md" : "sm"), mobile && "h-11")}>
-                  {P.setCostInStocktake}
-                </Link>
-              )}
-            </div>
+            <WriteOnly>
+              <div className="flex flex-wrap items-start gap-2">
+                <SetCostField
+                  compact
+                  mobile={mobile}
+                  item={{ kind: "material", id: m.id, name: m.name, type: m.type, unit: unitLabel(m.unit), current_stock: m.current_stock }}
+                  onSave={(cost) => onSetCost(m, cost)}
+                  onAlreadySet={onCostAlreadySet}
+                />
+                {m.type === "STOCK" && (
+                  <Link href={stocktakeMaterialHref(m.id)} className={cn(btnClass("outline", mobile ? "md" : "sm"), mobile && "h-11")}>
+                    {P.setCostInStocktake}
+                  </Link>
+                )}
+              </div>
+            </WriteOnly>
           </li>
         ))}
       </ul>
@@ -132,30 +138,32 @@ export function MaterialsTab({
                 <ItemName className="font-bold">{m.name}</ItemName>
                 <span className="flex items-center gap-1">
                   <StockCell m={m} />
-                  <DropdownMenu dir="rtl">
-                      <DropdownMenuTrigger asChild>
-                        <Btn variant="ghost" className="size-11 px-0" aria-label={P.rowActions}>
-                          <MoreHorizontal className="size-4" />
-                        </Btn>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => onEdit(m)}>
-                          <Pencil />
-                          {P.edit}
-                        </DropdownMenuItem>
-                        {active ? (
-                          <DropdownMenuItem onSelect={() => onDeactivate(m)} className="text-loss">
-                            <Ban />
-                            {P.deactivate}
+                  <WriteOnly>
+                    <DropdownMenu dir="rtl">
+                        <DropdownMenuTrigger asChild>
+                          <Btn variant="ghost" className="size-11 px-0" aria-label={P.rowActions}>
+                            <MoreHorizontal className="size-4" />
+                          </Btn>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => onEdit(m)}>
+                            <Pencil />
+                            {P.edit}
                           </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem onSelect={() => onReactivate(m)}>
-                            <RotateCcw />
-                            {P.reactivate}
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                          {active ? (
+                            <DropdownMenuItem onSelect={() => onDeactivate(m)} className="text-loss">
+                              <Ban />
+                              {P.deactivate}
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem onSelect={() => onReactivate(m)}>
+                              <RotateCcw />
+                              {P.reactivate}
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                  </WriteOnly>
                 </span>
               </span>
               <span className="flex items-center justify-between gap-2 text-xs">
@@ -229,11 +237,11 @@ export function MaterialsTab({
                     </td>
                     <td>
                       <span className="flex gap-1">
-                      <Btn variant="ghost" size="sm" className="size-8 px-0" aria-label={P.edit} onClick={() => onEdit(m)}>
+                      <WriteBtn variant="ghost" size="sm" className="size-8 px-0" aria-label={P.edit} onClick={() => onEdit(m)}>
                         <Pencil className="size-4" />
-                      </Btn>
+                      </WriteBtn>
                       {active ? (
-                        <Btn
+                        <WriteBtn
                           variant="ghost"
                           size="sm"
                           className="size-8 px-0"
@@ -241,9 +249,9 @@ export function MaterialsTab({
                           onClick={() => onDeactivate(m)}
                         >
                           <Ban className="size-4" />
-                        </Btn>
+                        </WriteBtn>
                       ) : (
-                        <Btn
+                        <WriteBtn
                           variant="ghost"
                           size="sm"
                           className="size-8 px-0"
@@ -251,7 +259,7 @@ export function MaterialsTab({
                           onClick={() => onReactivate(m)}
                         >
                           <RotateCcw className="size-4" />
-                        </Btn>
+                        </WriteBtn>
                       )}
                       </span>
                     </td>

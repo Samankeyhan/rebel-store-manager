@@ -37,6 +37,7 @@ import { OrderCards } from "./order-cards"
 import { OrdersTable } from "./orders-table"
 import { EmptyState, ErrorState, LoadingState } from "./states"
 import { useCurrency } from "@/lib/use-currency"
+import { WriteOnly } from "@/components/common/write-only"
 
 const NO_SELECTION: Selection = new Set<number>()
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -341,12 +342,14 @@ export function OrdersList() {
         {!storeEmpty && (
           <div ref={barRef} className="fixed inset-x-0 bottom-0 z-30">
             {bulkBar ?? (
-              <div className="border-t border-border bg-card px-4 pt-3 pb-5">
-                <Link href="/sales/new" className={btnClass("primary", "lg", "w-full")}>
-                  <Plus className="size-[18px]" />
-                  {L.newSale}
-                </Link>
-              </div>
+              <WriteOnly>
+                <div className="border-t border-border bg-card px-4 pt-3 pb-5">
+                  <Link href="/sales/new" className={btnClass("primary", "lg", "w-full")}>
+                    <Plus className="size-[18px]" />
+                    {L.newSale}
+                  </Link>
+                </div>
+              </WriteOnly>
             )}
           </div>
         )}
@@ -360,10 +363,12 @@ export function OrdersList() {
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] text-text-3">{subtitle}</span>
         {!storeEmpty && (
-          <Link href="/sales/new" className={btnClass("primary")}>
-            <Plus className="size-4" />
-            {L.newSale}
-          </Link>
+          <WriteOnly>
+            <Link href="/sales/new" className={btnClass("primary")}>
+              <Plus className="size-4" />
+              {L.newSale}
+            </Link>
+          </WriteOnly>
         )}
       </div>
 

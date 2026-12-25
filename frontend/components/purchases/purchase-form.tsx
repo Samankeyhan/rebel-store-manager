@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/purchases/purchase-correct-dialog.tsx, components/purchases/purchases-page.tsx
 import * as React from "react"
 import { Plus, Trash2 } from "lucide-react"
 import { DateField } from "@/components/common/date-field"

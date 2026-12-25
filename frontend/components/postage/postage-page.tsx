@@ -29,6 +29,7 @@ import { EditPaymentDialog } from "./edit-payment-dialog"
 import { PaymentForm, type PaymentFormHandle } from "./payment-form"
 import { usePostageData } from "./use-postage-data"
 import { useCurrency } from "@/lib/use-currency"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 /** «وب‌سایت، اینستاگرام و عمده‌فروشی»: the channels the estimate applies to. */
 function postageChannels(settings: Settings): string {
@@ -140,9 +141,11 @@ export function PostagePage() {
         </div>
       )}
       {!mobile && (
-        <Link href="/settings#post" className="text-xs font-bold whitespace-nowrap text-heading hover:text-primary">
-          {T.windowLink(estimate.window)}
-        </Link>
+        <WriteOnly>
+          <Link href="/settings#post" className="text-xs font-bold whitespace-nowrap text-heading hover:text-primary">
+            {T.windowLink(estimate.window)}
+          </Link>
+        </WriteOnly>
       )}
     </section>
   )
@@ -249,10 +252,10 @@ export function PostagePage() {
       body={mobile ? T.emptyBodyMobile : T.emptyBody}
       action={
         !mobile && (
-          <Btn variant="primary" className="mt-1.5" onClick={() => formRef.current?.focus()}>
+          <WriteBtn variant="primary" className="mt-1.5" onClick={() => formRef.current?.focus()}>
             <Plus className="size-4" />
             {T.emptyCta}
-          </Btn>
+          </WriteBtn>
         )
       }
     />
@@ -262,10 +265,12 @@ export function PostagePage() {
     return (
       <div className="flex flex-col gap-3 pb-24">
         {hero}
-        <section className={cn(cardClass, "flex flex-col gap-3 p-3.5")}>
-          <h3 className="text-sm font-bold text-heading">{T.formTitle}</h3>
-          {form}
-        </section>
+        <WriteOnly>
+          <section className={cn(cardClass, "flex flex-col gap-3 p-3.5")}>
+            <h3 className="text-sm font-bold text-heading">{T.formTitle}</h3>
+            {form}
+          </section>
+        </WriteOnly>
         {empty ? (
           ledgerEmpty
         ) : (
@@ -287,12 +292,14 @@ export function PostagePage() {
             ))}
           </>
         )}
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-          <Btn variant="primary" size="lg" className="w-full" disabled={busy} onClick={() => formRef.current?.submit()}>
-            {busy ? <Loader2 className="size-[18px] animate-spin" /> : <Check className="size-[18px]" />}
-            {T.submit}
-          </Btn>
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
+            <Btn variant="primary" size="lg" className="w-full" disabled={busy} onClick={() => formRef.current?.submit()}>
+              {busy ? <Loader2 className="size-[18px] animate-spin" /> : <Check className="size-[18px]" />}
+              {T.submit}
+            </Btn>
+          </div>
+        </WriteOnly>
         {toast && <Toast title={toast} onClose={closeToast} closeLabel={T.close} />}
         {dialogs}
       </div>
@@ -388,20 +395,22 @@ export function PostagePage() {
     <div className="flex flex-col gap-5">
       {hero}
       <div className="flex items-start gap-6">
-        <section className={cn(cardClass, "w-[420px] shrink-0")} aria-labelledby="nf">
-          <div className="border-b border-border px-5 py-4">
-            <h2 id="nf" className="text-base font-bold text-heading">
-              {T.formTitle}
-            </h2>
-          </div>
-          <div className="flex flex-col gap-3.5 p-5">
-            {form}
-            <Btn variant="primary" className="self-start" disabled={busy} aria-busy={busy || undefined} onClick={() => formRef.current?.submit()}>
-              {busy && <Loader2 className="size-4 animate-spin" />}
-              {T.submit}
-            </Btn>
-          </div>
-        </section>
+        <WriteOnly>
+          <section className={cn(cardClass, "w-[420px] shrink-0")} aria-labelledby="nf">
+            <div className="border-b border-border px-5 py-4">
+              <h2 id="nf" className="text-base font-bold text-heading">
+                {T.formTitle}
+              </h2>
+            </div>
+            <div className="flex flex-col gap-3.5 p-5">
+              {form}
+              <Btn variant="primary" className="self-start" disabled={busy} aria-busy={busy || undefined} onClick={() => formRef.current?.submit()}>
+                {busy && <Loader2 className="size-4 animate-spin" />}
+                {T.submit}
+              </Btn>
+            </div>
+          </section>
+        </WriteOnly>
         {empty ? <div className="min-w-0 grow">{ledgerEmpty}</div> : ledger}
       </div>
       {toast && <Toast title={toast} onClose={closeToast} closeLabel={T.close} />}

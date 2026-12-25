@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/adjustments/adjustments-page.tsx
 import * as React from "react"
 import Link from "next/link"
 import { ChevronLeft, Loader2, Minus, Plus, SlidersHorizontal, Trash2 } from "lucide-react"

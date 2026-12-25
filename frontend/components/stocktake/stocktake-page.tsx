@@ -1,5 +1,6 @@
 "use client"
 
+// writes: screen /stocktake
 import * as React from "react"
 import { useSearchParams } from "next/navigation"
 import { ClipboardList, Loader2 } from "lucide-react"

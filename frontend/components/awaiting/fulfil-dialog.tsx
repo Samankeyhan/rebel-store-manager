@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/awaiting/awaiting-page.tsx, components/awaiting/order-banner.tsx
 import * as React from "react"
 import { PackageCheck } from "lucide-react"
 import { ConfirmShell } from "@/components/orders/detail/confirm-shell"

@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/packaging/packaging-page.tsx
 import * as React from "react"
 import { Ban, ChevronDown } from "lucide-react"
 import {

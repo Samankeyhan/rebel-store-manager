@@ -5,6 +5,7 @@ import { Btn, btnClass, cardClass } from "@/components/record-sale/primitives"
 import { cn } from "@/lib/utils"
 import { L } from "../copy"
 import { ErrorCodeLine } from "@/components/common/error-code-line"
+import { WriteOnly } from "@/components/common/write-only"
 
 const sk = "rounded-md bg-surface-2"
 
@@ -71,10 +72,12 @@ export function EmptyState({ mobile }: { mobile: boolean }) {
         </div>
         <div className="text-[15px] font-bold text-heading">{L.emptyTitle}</div>
         <div className="max-w-[380px] text-[13px] text-text-3">{mobile ? L.emptyBodyMobile : L.emptyBody}</div>
-        <Link href="/sales/new" className={btnClass("primary", mobile ? "lg" : "md", "mt-1.5")}>
-          <Plus className="size-4" />
-          {L.emptyCta}
-        </Link>
+        <WriteOnly>
+          <Link href="/sales/new" className={btnClass("primary", mobile ? "lg" : "md", "mt-1.5")}>
+            <Plus className="size-4" />
+            {L.emptyCta}
+          </Link>
+        </WriteOnly>
       </div>
     </section>
   )

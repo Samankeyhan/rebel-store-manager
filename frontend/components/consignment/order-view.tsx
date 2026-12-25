@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import { codeOf, PaymentBadge } from "./bits"
 import { C, errorText } from "./copy"
 import { ChannelBadge, StatusBadge } from "@/components/common/status"
+import { WriteBtn } from "@/components/common/write-only"
 
 const refusalOf = (e: unknown): string | null =>
   e instanceof ApiError && e.status !== 0 && e.code ? errorText(classifyConsignmentError(e)) || null : null
@@ -98,10 +99,10 @@ export function ConsignmentOrderView({
               </Link>
             )}
             {!voided && (
-              <Btn size={size} disabled={current === null || blockerTexts.length > 0} onClick={() => setDialog(true)}>
+              <WriteBtn size={size} disabled={current === null || blockerTexts.length > 0} onClick={() => setDialog(true)}>
                 <Eraser className="size-4" />
                 {C.undoSale}
-              </Btn>
+              </WriteBtn>
             )}
             <Link href={backHref} className={btnClass("ghost", size)}>
               {C.back}

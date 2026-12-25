@@ -9,7 +9,7 @@ import { Money } from "@/components/common/money"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { Toast } from "@/components/common/toast"
 import { useLoad } from "@/components/dashboard/use-dashboard-data"
-import { Btn, cardClass } from "@/components/record-sale/primitives"
+import { cardClass } from "@/components/record-sale/primitives"
 import { getLoans, type LoanSummary } from "@/lib/api"
 import { formatJalali } from "@/lib/jalali"
 import { useCurrency } from "@/lib/use-currency"
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils"
 import { LoanChip, RowChip } from "./bits"
 import { L } from "./copy"
 import { LoanDialog } from "./loan-dialog"
+import { WriteBtn } from "@/components/common/write-only"
 
 const loanHref = (id: number) => `/loans/view?id=${id}`
 
@@ -51,9 +52,9 @@ export function LoansPage() {
     <div className={cn("flex flex-col", mobile ? "gap-3 pb-6" : "gap-5")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-[640px] text-sm text-text-2">{L.intro}</p>
-        <Btn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? "w-full" : undefined} onClick={() => setCreating(true)}>
+        <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? "w-full" : undefined} onClick={() => setCreating(true)}>
           {L.newLoan}
-        </Btn>
+        </WriteBtn>
       </div>
 
       {rows.length === 0 ? (

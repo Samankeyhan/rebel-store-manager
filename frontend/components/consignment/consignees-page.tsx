@@ -18,6 +18,7 @@ import { useCurrency } from "@/lib/use-currency"
 import { cn } from "@/lib/utils"
 import { ConsigneeDrawer } from "./consignee-drawer"
 import { C } from "./copy"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 type List = { status: "loading" } | { status: "error" } | { status: "ready"; consignees: Consignee[] }
 type DrawerState = { open: boolean; consignee: Consignee | null; key: number }
@@ -122,10 +123,10 @@ export function ConsigneesPage() {
         title={C.emptyTitle}
         body={mobile ? C.emptyBodyMobile : C.emptyBody}
         action={
-          <Btn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={() => openDrawer(null)}>
+          <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className="mt-1.5" onClick={() => openDrawer(null)}>
             <Plus className="size-4" />
             {C.emptyCta}
-          </Btn>
+          </WriteBtn>
         }
       />
     )
@@ -151,9 +152,9 @@ export function ConsigneesPage() {
               <Link href={consigneeHref(c.id)} className="min-w-0 grow text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                 {ownerName(c)}
               </Link>
-              <Btn variant="ghost" size="sm" className="size-9 shrink-0 px-0" aria-label={`${C.edit} — ${c.name}`} onClick={() => openDrawer(c)}>
+              <WriteBtn variant="ghost" size="sm" className="size-9 shrink-0 px-0" aria-label={`${C.edit} — ${c.name}`} onClick={() => openDrawer(c)}>
                 <Pencil className="size-4" />
-              </Btn>
+              </WriteBtn>
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
               <div className="flex flex-col">
@@ -227,7 +228,7 @@ export function ConsigneesPage() {
                   </td>
                   <td className={cn("font-bold", c.owed > 0 && "text-loss")}>{c.owed > 0 ? <Money value={c.owed} /> : <span className="font-normal text-text-3">—</span>}</td>
                   <td>
-                    <Btn
+                    <WriteBtn
                       variant="ghost"
                       size="sm"
                       className="size-8 px-0"
@@ -238,7 +239,7 @@ export function ConsigneesPage() {
                       }}
                     >
                       <Pencil className="size-4" />
-                    </Btn>
+                    </WriteBtn>
                   </td>
                 </tr>
               ))}
@@ -272,16 +273,18 @@ export function ConsigneesPage() {
         {inactiveToggle}
         {summary}
         {body}
-        <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t border-border bg-card px-4 pt-3 pb-5">
-          <Link href="/consignment/new/" className={btnClass("primary", "lg", "w-full")}>
-            <Handshake className="size-[18px]" />
-            {C.newHandover}
-          </Link>
-          <Btn size="lg" className="w-full" onClick={() => openDrawer(null)}>
-            <Plus className="size-[18px]" />
-            {C.newConsignee}
-          </Btn>
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t border-border bg-card px-4 pt-3 pb-5">
+            <Link href="/consignment/new/" className={btnClass("primary", "lg", "w-full")}>
+              <Handshake className="size-[18px]" />
+              {C.newHandover}
+            </Link>
+            <Btn size="lg" className="w-full" onClick={() => openDrawer(null)}>
+              <Plus className="size-[18px]" />
+              {C.newConsignee}
+            </Btn>
+          </div>
+        </WriteOnly>
         {drawerNode}
         {toastNode}
       </div>
@@ -294,16 +297,18 @@ export function ConsigneesPage() {
           {searchBox}
           {inactiveToggle}
         </div>
-        <div className="flex items-center gap-2">
-          <Btn onClick={() => openDrawer(null)}>
-            <Plus className="size-4" />
-            {C.newConsignee}
-          </Btn>
-          <Link href="/consignment/new/" className={btnClass("primary")}>
-            <Handshake className="size-4" />
-            {C.newHandover}
-          </Link>
-        </div>
+        <WriteOnly>
+          <div className="flex items-center gap-2">
+            <Btn onClick={() => openDrawer(null)}>
+              <Plus className="size-4" />
+              {C.newConsignee}
+            </Btn>
+            <Link href="/consignment/new/" className={btnClass("primary")}>
+              <Handshake className="size-4" />
+              {C.newHandover}
+            </Link>
+          </div>
+        </WriteOnly>
       </div>
       {summary}
       {body}

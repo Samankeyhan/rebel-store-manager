@@ -25,6 +25,7 @@ import { ShippingCard } from "./shipping-card"
 import { StockCard } from "./stock-card"
 import { useDashboardData, useStoreTimeZone } from "./use-dashboard-data"
 import { useCurrency } from "@/lib/use-currency"
+import { WriteOnly } from "@/components/common/write-only"
 
 const short = (iso: string) => formatJalali(iso, "yyyy/MM/dd")
 
@@ -128,23 +129,25 @@ export function Dashboard() {
       />
 
       {mobile && (
-        <nav
-          aria-label={D.quickActionsAria}
-          className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-border bg-card px-4 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]"
-        >
-          <Link href="/sales/new" className={btnClass("primary", "lg", "grow")}>
-            <Plus className="size-[18px]" aria-hidden />
-            {D.newSale}
-          </Link>
-          <Link href="/purchases" className={btnClass("outline", "lg", "px-3")}>
-            <Truck className="size-[18px] -scale-x-100" aria-hidden />
-            {D.newPurchase}
-          </Link>
-          <Link href="/production" className={btnClass("outline", "lg", "px-3")}>
-            <Factory className="size-[18px]" aria-hidden />
-            {D.newProduction}
-          </Link>
-        </nav>
+        <WriteOnly>
+          <nav
+            aria-label={D.quickActionsAria}
+            className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-border bg-card px-4 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]"
+          >
+            <Link href="/sales/new" className={btnClass("primary", "lg", "grow")}>
+              <Plus className="size-[18px]" aria-hidden />
+              {D.newSale}
+            </Link>
+            <Link href="/purchases" className={btnClass("outline", "lg", "px-3")}>
+              <Truck className="size-[18px] -scale-x-100" aria-hidden />
+              {D.newPurchase}
+            </Link>
+            <Link href="/production" className={btnClass("outline", "lg", "px-3")}>
+              <Factory className="size-[18px]" aria-hidden />
+              {D.newProduction}
+            </Link>
+          </nav>
+        </WriteOnly>
       )}
     </div>
   )
@@ -268,21 +271,23 @@ function Header({
           <PeriodSegment value={kind === "custom" ? null : kind} options={PRESET_KINDS} mobile={false} onChange={onPick} />
         )}
         {period && <DateRangePopover value={period.range} onApply={onRange} />}
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
-        <nav aria-label={D.quickActionsAria} className="flex items-center gap-2">
-          <Link href="/production" className={btnClass("outline", "md")}>
-            <Factory className="size-4" aria-hidden />
-            {D.newProduction}
-          </Link>
-          <Link href="/purchases" className={btnClass("outline", "md")}>
-            <Truck className="size-4 -scale-x-100" aria-hidden />
-            {D.newPurchase}
-          </Link>
-          <Link href="/sales/new" className={btnClass("primary", "md")}>
-            <Plus className="size-4" aria-hidden />
-            {D.newSale}
-          </Link>
-        </nav>
+        <WriteOnly>
+          <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+          <nav aria-label={D.quickActionsAria} className="flex items-center gap-2">
+            <Link href="/production" className={btnClass("outline", "md")}>
+              <Factory className="size-4" aria-hidden />
+              {D.newProduction}
+            </Link>
+            <Link href="/purchases" className={btnClass("outline", "md")}>
+              <Truck className="size-4 -scale-x-100" aria-hidden />
+              {D.newPurchase}
+            </Link>
+            <Link href="/sales/new" className={btnClass("primary", "md")}>
+              <Plus className="size-4" aria-hidden />
+              {D.newSale}
+            </Link>
+          </nav>
+        </WriteOnly>
       </div>
     </div>
   )

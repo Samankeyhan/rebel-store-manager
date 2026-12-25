@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/production/production-page.tsx
 import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"

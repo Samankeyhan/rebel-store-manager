@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/products/products-page.tsx
 import * as React from "react"
 import Link from "next/link"
 import { Ban, CircleAlert, Lock, RotateCcw } from "lucide-react"

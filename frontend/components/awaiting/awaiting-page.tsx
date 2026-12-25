@@ -21,6 +21,7 @@ import { useCurrency } from "@/lib/use-currency"
 import { cn } from "@/lib/utils"
 import { A } from "./copy"
 import { FulfilDialog } from "./fulfil-dialog"
+import { WriteOnly } from "@/components/common/write-only"
 
 type Tab = "orders" | "shopping"
 type Load<T> = { status: "loading" } | { status: "error"; code: string } | { status: "ready"; data: T }
@@ -180,16 +181,20 @@ function OrdersTab({
   }
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-text-3">{A.suggestionNote}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13px] font-medium tabular-nums">{A.selectedCount(selected.size)}</span>
-        <Btn size="sm" onClick={onSuggest}>
-          {A.selectAll}
-        </Btn>
-        <Btn size="sm" variant="ghost" onClick={onClear} disabled={selected.size === 0}>
-          {A.selectNone}
-        </Btn>
-      </div>
+      <WriteOnly>
+        <p className="text-xs text-text-3">{A.suggestionNote}</p>
+      </WriteOnly>
+      <WriteOnly>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] font-medium tabular-nums">{A.selectedCount(selected.size)}</span>
+          <Btn size="sm" onClick={onSuggest}>
+            {A.selectAll}
+          </Btn>
+          <Btn size="sm" variant="ghost" onClick={onClear} disabled={selected.size === 0}>
+            {A.selectNone}
+          </Btn>
+        </div>
+      </WriteOnly>
       {plan.unsuggested.length > 0 && <p className="text-xs text-warn">{A.unsuggested(plan.unsuggested.length)}</p>}
       {plan.tooMany && <p className="text-xs text-loss">{A.tooMany(FULFIL_MAX)}</p>}
       <ul className="flex flex-col gap-2.5">
@@ -197,18 +202,20 @@ function OrdersTab({
           <OrderRow key={o.id} o={o} on={selected.has(o.id)} timeZone={timeZone} onToggle={() => onToggle(o.id)} />
         ))}
       </ul>
-      <div className={cn("flex gap-2", mobile ? "sticky bottom-3 z-10" : "")}>
-        <Btn
-          variant="primary"
-          size={mobile ? "lg" : "md"}
-          className={mobile ? "w-full shadow-lg" : undefined}
-          disabled={!plan.canRun}
-          onClick={onFulfil}
-        >
-          <PackageCheck className="size-4" />
-          {plan.chosen.length > 0 ? A.fulfilSelected(plan.chosen.length) : A.fulfil}
-        </Btn>
-      </div>
+      <WriteOnly>
+        <div className={cn("flex gap-2", mobile ? "sticky bottom-3 z-10" : "")}>
+          <Btn
+            variant="primary"
+            size={mobile ? "lg" : "md"}
+            className={mobile ? "w-full shadow-lg" : undefined}
+            disabled={!plan.canRun}
+            onClick={onFulfil}
+          >
+            <PackageCheck className="size-4" />
+            {plan.chosen.length > 0 ? A.fulfilSelected(plan.chosen.length) : A.fulfil}
+          </Btn>
+        </div>
+      </WriteOnly>
     </div>
   )
 }
@@ -217,13 +224,15 @@ function OrderRow({ o, on, timeZone, onToggle }: { o: AwaitingOrder; on: boolean
   const fits = o.fifo_fulfillable === 1
   return (
     <li className={cn(cardClass, "flex gap-3 px-3.5 py-3", on && "border-heading")}>
-      <input
-        type="checkbox"
-        checked={on}
-        onChange={onToggle}
-        aria-label={`${A.fulfil} ${o.invoice_number ?? ""}`}
-        className="mt-1 size-5 shrink-0 cursor-pointer accent-primary"
-      />
+      <WriteOnly>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={onToggle}
+          aria-label={`${A.fulfil} ${o.invoice_number ?? ""}`}
+          className="mt-1 size-5 shrink-0 cursor-pointer accent-primary"
+        />
+      </WriteOnly>
       <div className="flex min-w-0 grow flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Link href={`/orders/view/?id=${o.id}`} dir="ltr" className="font-mono text-sm font-semibold text-heading underline">

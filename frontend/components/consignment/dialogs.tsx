@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/consignment/consignee-page.tsx
 import * as React from "react"
 import { PreviewError } from "@/components/common/preview-error"
 import { ItemName } from "@/components/common/item-name"

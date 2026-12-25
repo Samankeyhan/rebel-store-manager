@@ -18,6 +18,7 @@ import { PurchaseCorrectDialog } from "./purchase-correct-dialog"
 import { PurchaseEditDialog } from "./purchase-edit-dialog"
 import { TypeTag } from "./type-tag"
 import type { PurchaseRow, RefreshedItem } from "./use-purchases-data"
+import { WriteBtn } from "@/components/common/write-only"
 
 /** The invoices linked by a correction: the one this replaces and the one that replaced it. */
 type Linked = { replaces: PurchaseDetail | null; replacedBy: PurchaseDetail | null }
@@ -101,18 +102,18 @@ export function PurchaseSheet({
         <div className="flex flex-wrap gap-2">
           {changeable && (
             <>
-              <Btn onClick={() => setDialog("edit")}>
+              <WriteBtn onClick={() => setDialog("edit")}>
                 <Pencil className="size-4" aria-hidden />
                 {C.edit}
-              </Btn>
-              <Btn onClick={() => setDialog("correct")}>
+              </WriteBtn>
+              <WriteBtn onClick={() => setDialog("correct")}>
                 <FilePenLine className="size-4" aria-hidden />
                 {C.correctPurchase}
-              </Btn>
-              <Btn className="text-loss" onClick={() => setDialog("cancel")}>
+              </WriteBtn>
+              <WriteBtn className="text-loss" onClick={() => setDialog("cancel")}>
                 <Eraser className="size-4" aria-hidden />
                 {C.cancelPurchase}
-              </Btn>
+              </WriteBtn>
             </>
           )}
           <Btn onClick={onClose}>{U.close}</Btn>

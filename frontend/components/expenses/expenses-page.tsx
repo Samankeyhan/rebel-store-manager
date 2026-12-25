@@ -36,6 +36,7 @@ import { ExpenseDialog } from "./expense-dialog"
 import { NewCategoryDialog } from "./new-category-dialog"
 import { useExpensesData } from "./use-expenses-data"
 import { useCurrency } from "@/lib/use-currency"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const MOBILE_MONTHS = 12
@@ -288,10 +289,10 @@ export function ExpensesPage() {
           title={E.emptyTitle}
           body={E.emptyBodyMobile}
           action={
-            <Btn variant="primary" size="lg" className="mt-1.5" onClick={() => setFormOpen(true)}>
+            <WriteBtn variant="primary" size="lg" className="mt-1.5" onClick={() => setFormOpen(true)}>
               <Plus className="size-[18px]" />
               {E.add}
-            </Btn>
+            </WriteBtn>
           }
         />
       )
@@ -345,12 +346,14 @@ export function ExpensesPage() {
       <div className="flex flex-col gap-3 pb-24">
         {filters}
         {content}
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-          <Btn variant="primary" size="lg" className="w-full" disabled={!canAdd} onClick={() => setFormOpen(true)}>
-            <Plus className="size-[18px]" />
-            {E.add}
-          </Btn>
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
+            <Btn variant="primary" size="lg" className="w-full" disabled={!canAdd} onClick={() => setFormOpen(true)}>
+              <Plus className="size-[18px]" />
+              {E.add}
+            </Btn>
+          </div>
+        </WriteOnly>
         {dialogs}
       </div>
     )
@@ -380,10 +383,10 @@ export function ExpensesPage() {
         )}
         <DateRangePopover value={range} onApply={setRange} />
       </div>
-      <Btn variant="primary" disabled={!canAdd} onClick={() => setFormOpen(true)}>
+      <WriteBtn variant="primary" disabled={!canAdd} onClick={() => setFormOpen(true)}>
         <Plus className="size-4" />
         {E.add}
-      </Btn>
+      </WriteBtn>
     </div>
   )
 
@@ -398,10 +401,10 @@ export function ExpensesPage() {
         title={E.emptyTitle}
         body={E.emptyBody}
         action={
-          <Btn variant="primary" className="mt-1.5" onClick={() => setFormOpen(true)}>
+          <WriteBtn variant="primary" className="mt-1.5" onClick={() => setFormOpen(true)}>
             <Plus className="size-4" />
             {E.emptyCta}
-          </Btn>
+          </WriteBtn>
         }
       />
     )

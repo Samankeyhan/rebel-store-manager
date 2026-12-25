@@ -33,6 +33,7 @@ import { MovementsList } from "./movements-list"
 import { PartnerDialog } from "./partner-dialog"
 import { ProfitToComeLine } from "./profit-to-come-line"
 import { Balance, ConfirmDialog, errorText, monthName } from "./shared"
+import { WriteOnly } from "@/components/common/write-only"
 
 type Data =
   | { status: "loading" }
@@ -150,40 +151,46 @@ export function PartnerView() {
         <Figures figures={partner} />
       </section>
 
-      <div className={cn("flex gap-2", mobile ? "flex-col" : "flex-wrap items-center")}>
-        {settlement && (
+      <WriteOnly>
+        <div className={cn("flex gap-2", mobile ? "flex-col" : "flex-wrap items-center")}>
+          {settlement && (
+            <Btn
+              variant="primary"
+              size={size}
+              onClick={() =>
+                setMovement({ kind: "new", partnerId: partner.partner_id, movement: settlement.kind, amount: settlement.amount })
+              }
+            >
+              <HandCoins className="size-4" aria-hidden />
+              {S.settle}
+            </Btn>
+          )}
+          <Btn size={size} onClick={() => setMovement({ kind: "new", partnerId: partner.partner_id })}>
+            {S.recordMovement}
+          </Btn>
+          {contact && (
+            <Btn size={size} onClick={() => setEditing(true)}>
+              <Pencil className="size-4" aria-hidden />
+              {S.editPartner}
+            </Btn>
+          )}
           <Btn
-            variant="primary"
             size={size}
-            onClick={() =>
-              setMovement({ kind: "new", partnerId: partner.partner_id, movement: settlement.kind, amount: settlement.amount })
-            }
+            onClick={() => {
+              setError(null)
+              setConfirm(partner.is_active === 1 ? "deactivate" : "reactivate")
+            }}
           >
-            <HandCoins className="size-4" aria-hidden />
-            {S.settle}
+            {partner.is_active === 1 ? <UserMinus className="size-4" aria-hidden /> : <UserCheck className="size-4" aria-hidden />}
+            {partner.is_active === 1 ? S.deactivate : S.reactivate}
           </Btn>
-        )}
-        <Btn size={size} onClick={() => setMovement({ kind: "new", partnerId: partner.partner_id })}>
-          {S.recordMovement}
-        </Btn>
-        {contact && (
-          <Btn size={size} onClick={() => setEditing(true)}>
-            <Pencil className="size-4" aria-hidden />
-            {S.editPartner}
-          </Btn>
-        )}
-        <Btn
-          size={size}
-          onClick={() => {
-            setError(null)
-            setConfirm(partner.is_active === 1 ? "deactivate" : "reactivate")
-          }}
-        >
-          {partner.is_active === 1 ? <UserMinus className="size-4" aria-hidden /> : <UserCheck className="size-4" aria-hidden />}
-          {partner.is_active === 1 ? S.deactivate : S.reactivate}
-        </Btn>
-      </div>
-      {settlement && <Help>{S.settleHelp}</Help>}
+        </div>
+      </WriteOnly>
+      {settlement && (
+        <WriteOnly>
+          <Help>{S.settleHelp}</Help>
+        </WriteOnly>
+      )}
       {gap && gap.last_amount > 0 && <ProfitToComeLine amount={gap.last_amount} becomes="current" />}
 
       {months.length > 0 && (

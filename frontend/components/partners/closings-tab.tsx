@@ -22,6 +22,7 @@ import { lastEndedMonthEnd } from "@/lib/partners"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
 import { ConfirmDialog, errorText } from "./shared"
+import { WriteBtn } from "@/components/common/write-only"
 
 type Preview = { key: string; status: "ready"; data: ClosingPreview } | { key: string; status: "error"; text: string }
 
@@ -194,10 +195,10 @@ export function ClosingsTab({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13px] text-text-3">{S.closingsIntro}</p>
-      <Btn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? undefined : "self-start"} onClick={() => setClosing(true)}>
+      <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? undefined : "self-start"} onClick={() => setClosing(true)}>
         <Lock className="size-4" aria-hidden />
         {S.closePeriod}
-      </Btn>
+      </WriteBtn>
       {rows.length === 0 ? (
         <StateShell icon={Lock} mobile={mobile} title={S.closingsEmptyTitle} body={S.closingsEmptyBody} />
       ) : (
@@ -227,7 +228,7 @@ export function ClosingsTab({
                 </p>
               )}
               {c.can_reopen === 1 && (
-                <Btn
+                <WriteBtn
                   size={mobile ? "lg" : "sm"}
                   className="self-start"
                   onClick={() => {
@@ -237,7 +238,7 @@ export function ClosingsTab({
                 >
                   <LockOpen className="size-3.5" aria-hidden />
                   {S.reopen}
-                </Btn>
+                </WriteBtn>
               )}
             </li>
           ))}

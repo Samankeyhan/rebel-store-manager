@@ -51,6 +51,7 @@ import { EmptyState, ErrorState, LoadingState, NoMatch } from "./states"
 import { useCatalogData } from "./use-catalog-data"
 import { isCostChanged } from "@/lib/error-codes"
 import { useCurrency } from "@/lib/use-currency"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 const TABS = ["products", "materials", "categories"] as const
 type Tab = (typeof TABS)[number]
@@ -418,10 +419,10 @@ export function ProductsPage() {
           <span id="show-inactive">{P.showInactive}</span>
         </label>
       </div>
-      <Btn variant="primary" onClick={onAdd}>
+      <WriteBtn variant="primary" onClick={onAdd}>
         <Plus className="size-4" />
         {addLabel}
-      </Btn>
+      </WriteBtn>
     </div>
   )
 
@@ -538,12 +539,14 @@ export function ProductsPage() {
       {body}
 
       {mobile && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
-          <Btn variant="primary" size="lg" className="w-full" onClick={onAdd}>
-            <Plus className="size-4" />
-            {addLabel}
-          </Btn>
-        </div>
+        <WriteOnly>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-5">
+            <Btn variant="primary" size="lg" className="w-full" onClick={onAdd}>
+              <Plus className="size-4" />
+              {addLabel}
+            </Btn>
+          </div>
+        </WriteOnly>
       )}
 
       <ProductDrawer

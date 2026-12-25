@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/postage/postage-page.tsx
 import * as React from "react"
 import { ChevronLeft } from "lucide-react"
 import { ClosedDayWarning } from "@/components/common/closed-day-warning"

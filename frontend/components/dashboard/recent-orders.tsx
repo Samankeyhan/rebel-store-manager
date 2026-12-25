@@ -18,6 +18,7 @@ import { Money } from "@/components/common/money"
 import { D } from "./copy"
 import { CardEmpty, CardError, CardLoading, DashCard } from "./parts"
 import { RECENT_ORDERS, type Loader } from "./use-dashboard-data"
+import { WriteOnly } from "@/components/common/write-only"
 
 /**
  * The newest orders of every status — recent activity, not sales: drafts,
@@ -69,10 +70,12 @@ export function RecentOrders({
           body={D.ordersEmptyBody}
           className={mobile ? "py-9" : "py-14"}
           action={
-            <Link href="/sales/new" className={btnClass("primary", mobile ? "lg" : "md", "mt-1.5")}>
-              <Plus className="size-4" aria-hidden />
-              {D.ordersEmptyCta}
-            </Link>
+            <WriteOnly>
+              <Link href="/sales/new" className={btnClass("primary", mobile ? "lg" : "md", "mt-1.5")}>
+                <Plus className="size-4" aria-hidden />
+                {D.ordersEmptyCta}
+              </Link>
+            </WriteOnly>
           }
         />
       </DashCard>

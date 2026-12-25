@@ -20,6 +20,7 @@ import { dayText, PaymentBadge, StatTile, useStoreDay } from "./bits"
 import { ConsigneeDrawer } from "./consignee-drawer"
 import { C } from "./copy"
 import { LinesDialog, PaymentDeleteDialog, PaymentDialog, PaymentEditDialog } from "./dialogs"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 
 type Load = { status: "loading" } | { status: "missing" } | { status: "error"; code: string } | { status: "ready"; detail: ConsigneeDetail }
 type Tab = "out" | "sales" | "payments" | "returns" | "handovers"
@@ -109,31 +110,33 @@ export function ConsigneePage() {
           </span>
           {d.notes && <ItemName className="text-xs text-text-2">{d.notes}</ItemName>}
         </div>
-        <Btn variant="ghost" size="sm" aria-label={`${C.edit} — ${d.name}`} onClick={() => setDialog({ kind: "edit-consignee" })}>
+        <WriteBtn variant="ghost" size="sm" aria-label={`${C.edit} — ${d.name}`} onClick={() => setDialog({ kind: "edit-consignee" })}>
           <Pencil className="size-4" />
           {C.edit}
-        </Btn>
+        </WriteBtn>
       </div>
-      <div className={cn("flex flex-wrap gap-2", mobile && "[&>*]:grow")}>
-        {active ? (
-          <Link href={`/consignment/new/?consignee=${d.id}`} className={btnClass("primary", size)}>
-            <Handshake className="size-4" />
-            {C.actionHandover}
-          </Link>
-        ) : null}
-        <Btn size={size} disabled={!hasOut} onClick={() => setDialog({ kind: "sale" })}>
-          <Plus className="size-4" />
-          {C.actionSale}
-        </Btn>
-        <Btn size={size} disabled={!hasOut} onClick={() => setDialog({ kind: "return" })}>
-          <Undo2 className="size-4 rtl:-scale-x-100" />
-          {C.actionReturn}
-        </Btn>
-        <Btn size={size} disabled={d.owed <= 0} onClick={() => setDialog({ kind: "payment" })}>
-          <Wallet className="size-4" />
-          {C.actionPayment}
-        </Btn>
-      </div>
+      <WriteOnly>
+        <div className={cn("flex flex-wrap gap-2", mobile && "[&>*]:grow")}>
+          {active ? (
+            <Link href={`/consignment/new/?consignee=${d.id}`} className={btnClass("primary", size)}>
+              <Handshake className="size-4" />
+              {C.actionHandover}
+            </Link>
+          ) : null}
+          <Btn size={size} disabled={!hasOut} onClick={() => setDialog({ kind: "sale" })}>
+            <Plus className="size-4" />
+            {C.actionSale}
+          </Btn>
+          <Btn size={size} disabled={!hasOut} onClick={() => setDialog({ kind: "return" })}>
+            <Undo2 className="size-4 rtl:-scale-x-100" />
+            {C.actionReturn}
+          </Btn>
+          <Btn size={size} disabled={d.owed <= 0} onClick={() => setDialog({ kind: "payment" })}>
+            <Wallet className="size-4" />
+            {C.actionPayment}
+          </Btn>
+        </div>
+      </WriteOnly>
     </section>
   )
 
@@ -225,12 +228,12 @@ export function ConsigneePage() {
             <div className="flex items-center justify-between gap-3">
               <Money value={p.amount} className="text-sm font-bold" />
               <span className="flex shrink-0 items-center gap-1">
-                <Btn variant="ghost" size="sm" className="size-9 px-0" aria-label={C.editPayment} onClick={() => setDialog({ kind: "edit-payment", payment: p })}>
+                <WriteBtn variant="ghost" size="sm" className="size-9 px-0" aria-label={C.editPayment} onClick={() => setDialog({ kind: "edit-payment", payment: p })}>
                   <Pencil className="size-4" />
-                </Btn>
-                <Btn variant="ghost" size="sm" className="h-9 px-2 text-loss" onClick={() => setDeleting(p)}>
+                </WriteBtn>
+                <WriteBtn variant="ghost" size="sm" className="h-9 px-2 text-loss" onClick={() => setDeleting(p)}>
                   {C.deletePayment}
-                </Btn>
+                </WriteBtn>
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-2">

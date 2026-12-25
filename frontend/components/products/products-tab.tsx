@@ -4,7 +4,7 @@ import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import Link from "next/link"
 import { Ban, Lock, Pencil, RotateCcw } from "lucide-react"
-import { Btn, StockPill, btnClass, cardClass } from "@/components/record-sale/primitives"
+import { StockPill, btnClass, cardClass } from "@/components/record-sale/primitives"
 import type { Product } from "@/lib/api"
 import { categoryPath } from "@/lib/category-path"
 import { Money } from "@/components/common/money"
@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils"
 import { ActiveBadge, Chip, NoCostBadge } from "./badges"
 import { P } from "./copy"
 import { costLines, costState } from "./figures"
+import { WriteBtn, WriteOnly } from "@/components/common/write-only"
+import { useCanWrite } from "@/lib/use-session"
 
 /** Zero stock is a warning for a normal product, but the usual state of a made-to-order one. */
 function stockPill(p: Product, mobile = false) {
@@ -37,14 +39,16 @@ function MissingCostBanner({ missing }: { missing: Product[] }) {
         {one ? P.bannerOneRest(missing[0].name) : P.bannerManyRest}
       </span>
       {/* No endpoint sets a cost: it comes from a purchase or a production run. */}
-      <span className="flex shrink-0 gap-2">
-        <Link href="/purchases" className={btnClass("outline", "sm")}>
-          {P.bannerPurchase}
-        </Link>
-        <Link href="/production" className={btnClass("ghost", "sm")}>
-          {P.bannerProduction}
-        </Link>
-      </span>
+      <WriteOnly>
+        <span className="flex shrink-0 gap-2">
+          <Link href="/purchases" className={btnClass("outline", "sm")}>
+            {P.bannerPurchase}
+          </Link>
+          <Link href="/production" className={btnClass("ghost", "sm")}>
+            {P.bannerProduction}
+          </Link>
+        </span>
+      </WriteOnly>
     </div>
   )
 }
@@ -89,6 +93,7 @@ export function ProductsTab({
   onDeactivate: (p: Product) => void
   onReactivate: (p: Product) => void
 }) {
+  const canWrite = useCanWrite()
   if (mobile) {
     return (
       <div className="flex flex-col gap-3">
@@ -99,6 +104,7 @@ export function ProductsTab({
             <button
               key={p.id}
               type="button"
+              disabled={!canWrite}
               onClick={() => onEdit(p)}
               className={cn(
                 cardClass,
@@ -201,11 +207,11 @@ export function ProductsTab({
                     </td>
                     <td>
                       <span className="flex gap-1">
-                        <Btn variant="ghost" size="sm" className="size-8 px-0" aria-label={P.edit} onClick={() => onEdit(p)}>
+                        <WriteBtn variant="ghost" size="sm" className="size-8 px-0" aria-label={P.edit} onClick={() => onEdit(p)}>
                           <Pencil className="size-4" />
-                        </Btn>
+                        </WriteBtn>
                         {active ? (
-                          <Btn
+                          <WriteBtn
                             variant="ghost"
                             size="sm"
                             className="size-8 px-0"
@@ -213,9 +219,9 @@ export function ProductsTab({
                             onClick={() => onDeactivate(p)}
                           >
                             <Ban className="size-4" />
-                          </Btn>
+                          </WriteBtn>
                         ) : (
-                          <Btn
+                          <WriteBtn
                             variant="ghost"
                             size="sm"
                             className="size-8 px-0"
@@ -223,7 +229,7 @@ export function ProductsTab({
                             onClick={() => onReactivate(p)}
                           >
                             <RotateCcw className="size-4" />
-                          </Btn>
+                          </WriteBtn>
                         )}
                       </span>
                     </td>

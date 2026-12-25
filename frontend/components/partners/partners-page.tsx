@@ -30,6 +30,7 @@ import { MovementsList } from "./movements-list"
 import { ShareDialog } from "./share-dialog"
 import { ShareHistory } from "./share-history"
 import { errorText } from "./shared"
+import { WriteOnly } from "@/components/common/write-only"
 
 const TABS = ["balances", "movements", "closings"] as const
 type Tab = (typeof TABS)[number]
@@ -135,16 +136,18 @@ export function PartnersPage() {
     const { balances, movements, closings, shares } = data
     const size = mobile ? "lg" : "md"
     const actions = tab !== "closings" && (
-      <div className={cn("flex gap-2", mobile ? "flex-col" : "flex-wrap items-center")}>
-        <Btn variant="primary" size={size} disabled={balances.partners.length === 0} onClick={() => setMovement({ kind: "new" })}>
-          <HandCoins className="size-4" aria-hidden />
-          {S.recordMovement}
-        </Btn>
-        <Btn size={size} onClick={() => setSharesOpen(true)}>
-          <Percent className="size-4" aria-hidden />
-          {S.editShares}
-        </Btn>
-      </div>
+      <WriteOnly>
+        <div className={cn("flex gap-2", mobile ? "flex-col" : "flex-wrap items-center")}>
+          <Btn variant="primary" size={size} disabled={balances.partners.length === 0} onClick={() => setMovement({ kind: "new" })}>
+            <HandCoins className="size-4" aria-hidden />
+            {S.recordMovement}
+          </Btn>
+          <Btn size={size} onClick={() => setSharesOpen(true)}>
+            <Percent className="size-4" aria-hidden />
+            {S.editShares}
+          </Btn>
+        </div>
+      </WriteOnly>
     )
     content = (
       <>

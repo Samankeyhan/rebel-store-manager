@@ -32,6 +32,7 @@ import { DEFAULT_TZ, storeToday } from "@/lib/store-day"
 import { paymentErrorText } from "@/components/payment-methods/copy"
 import { canVoid, voidRefusal } from "@/lib/order-correction"
 import { canEdit } from "@/lib/order-edit"
+import { useCanWrite } from "@/lib/use-session"
 import {
   BackToPaidConfirm,
   CancelDialog,
@@ -89,6 +90,7 @@ export function OrderDetail() {
   const raw = params.get("id") ?? ""
   const id = /^\d+$/.test(raw) ? Number(raw) : null
   const mobile = useIsMobile()
+  const canWrite = useCanWrite()
 
   const [load, setLoad] = React.useState<Load>({ status: "loading" })
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
@@ -310,10 +312,10 @@ export function OrderDetail() {
     onCancel: () => setDialog({ kind: "cancel" }),
     onRefund: () => setDialog({ kind: "refund" }),
     onChangePaidDate: () => openWithDay({ kind: "paidDate" }, d.order.paid_date ?? today()),
-    canVoid: canVoid(d.order),
+    canVoid: canWrite && canVoid(d.order),
     voidBlocked:
       preview?.status === "ready" && preview.preview.blockers.length > 0 ? voidBlockerTexts(preview.preview) : null,
-    canEdit: canEdit(d.order),
+    canEdit: canWrite && canEdit(d.order),
     // «ویرایش سفارش» is the «ثبت فروش» form in edit mode (a query param: a static export has no dynamic routes).
     onEdit: () => router.push(`/sales/new/?edit=${d.order.id}`),
     onVoid: () => {

@@ -4,11 +4,12 @@ import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import { Pencil } from "lucide-react"
 import { Money } from "@/components/common/money"
-import { Btn, Help, cardClass } from "@/components/record-sale/primitives"
+import { Help, cardClass } from "@/components/record-sale/primitives"
 import type { BankMonth, MoneyPositionRow } from "@/lib/api"
 import { formatMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
 import { C, monthTitle } from "./copy"
+import { WriteBtn } from "@/components/common/write-only"
 
 /** A figure with its sign written out (+ or −): the change and its parts are differences, not totals. */
 function Signed({ value, className }: { value: number; className?: string }) {
@@ -39,9 +40,9 @@ export function MissingMonthRow({ month, onEnter, mobile }: { month: BankMonth; 
         <h3 className="text-sm font-bold text-heading">{monthTitle(month)}</h3>
         <span className="text-xs text-text-3">{C.notEntered}</span>
       </div>
-      <Btn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? "w-full" : undefined} onClick={onEnter}>
+      <WriteBtn variant="primary" size={mobile ? "lg" : "md"} className={mobile ? "w-full" : undefined} onClick={onEnter}>
         {C.enter}
-      </Btn>
+      </WriteBtn>
     </section>
   )
 }
@@ -74,10 +75,10 @@ export function PositionCard({
             <span className="text-[11px] text-text-3">{C.worth}</span>
             <Money value={row.worth} className={cn("text-lg font-bold", row.worth < 0 ? "text-loss" : "text-heading")} />
           </div>
-          <Btn size="sm" onClick={onEdit} aria-label={`${C.edit}: ${monthTitle(row)}`}>
+          <WriteBtn size="sm" onClick={onEdit} aria-label={`${C.edit}: ${monthTitle(row)}`}>
             <Pencil className="size-3.5" aria-hidden />
             {C.edit}
-          </Btn>
+          </WriteBtn>
         </div>
       </div>
 

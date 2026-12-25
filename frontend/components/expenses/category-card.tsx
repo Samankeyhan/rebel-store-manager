@@ -2,9 +2,10 @@
 
 import { Plus } from "lucide-react"
 import { ItemName } from "@/components/common/item-name"
-import { Btn, cardClass } from "@/components/record-sale/primitives"
+import { cardClass } from "@/components/record-sale/primitives"
 import type { ExpenseCategory } from "@/lib/api"
 import { E } from "./copy"
+import { WriteBtn } from "@/components/common/write-only"
 
 /**
  * «دسته‌ها» (desktop aside): the stored active categories, with «دسته جدید».
@@ -18,10 +19,10 @@ export function CategoryCard({ categories, onNew }: { categories: ExpenseCategor
         <h2 id="exp-categories" className="text-base font-bold text-heading">
           {E.categoriesTitle}
         </h2>
-        <Btn size="sm" onClick={onNew}>
+        <WriteBtn size="sm" onClick={onNew}>
           <Plus className="size-3.5" />
           {E.newCategory}
-        </Btn>
+        </WriteBtn>
       </div>
       <div className="px-3 py-2">
         {categories.length === 0 ? (

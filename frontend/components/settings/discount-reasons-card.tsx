@@ -21,6 +21,7 @@ import {
 } from "@/lib/order-discount"
 import { cn } from "@/lib/utils"
 import { S } from "./copy"
+import { WriteBtn } from "@/components/common/write-only"
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; reasons: DiscountReason[] }
 
@@ -212,10 +213,10 @@ export function DiscountReasonsCard({ mobile, onToast }: { mobile: boolean; onTo
           </h2>
           <span className="text-xs text-text-3">{S.reasonsCaption}</span>
         </div>
-        <Btn size="sm" variant="primary" disabled={load.status !== "ready" || editing === "new"} onClick={() => open("new")}>
+        <WriteBtn size="sm" variant="primary" disabled={load.status !== "ready" || editing === "new"} onClick={() => open("new")}>
           <Plus className="size-4" />
           {S.reasonAdd}
-        </Btn>
+        </WriteBtn>
       </div>
       {error && (
         <div className={cn(pad, "pt-3")}>
@@ -291,11 +292,11 @@ export function DiscountReasonsCard({ mobile, onToast }: { mobile: boolean; onTo
                     <DefaultLabel value={r.default_discount} />
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
-                    <Btn size="sm" variant="ghost" aria-label={S.reasonEditAria(r.name)} disabled={busy === r.id} onClick={() => open(r.id)}>
+                    <WriteBtn size="sm" variant="ghost" aria-label={S.reasonEditAria(r.name)} disabled={busy === r.id} onClick={() => open(r.id)}>
                       <Pencil className="size-3.5" />
                       {!mobile && S.reasonEdit}
-                    </Btn>
-                    <Btn
+                    </WriteBtn>
+                    <WriteBtn
                       size="sm"
                       variant="ghost"
                       className={cn(r.is_active === 1 && "text-loss")}
@@ -311,7 +312,7 @@ export function DiscountReasonsCard({ mobile, onToast }: { mobile: boolean; onTo
                     >
                       {busy === r.id && <Loader2 className="size-3.5 animate-spin" />}
                       {r.is_active === 1 ? S.reasonDeactivate : S.reasonReactivate}
-                    </Btn>
+                    </WriteBtn>
                   </span>
                 </>
               )}

@@ -1,5 +1,6 @@
 "use client"
 
+// writes: opened only from components/products/products-page.tsx
 import * as React from "react"
 import { ChevronDown } from "lucide-react"
 import { Segment } from "@/components/common/segment"
