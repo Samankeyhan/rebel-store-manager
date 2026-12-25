@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChartColumn, CreditCard, FolderTree, HandCoins, Hourglass, Package, Scale, Store, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
+import { ChartColumn, CreditCard, FolderTree, HandCoins, Hourglass, Package, Scale, Store, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ErrorBlock, LoadingBlock, StateShell } from "@/components/common/screen-states"
 import { Segment } from "@/components/common/segment"
@@ -29,6 +29,7 @@ import { CashTab } from "./cash-tab"
 import { CategoriesTab } from "./categories-tab"
 import { ChannelsTab } from "./channels-tab"
 import { R } from "./copy"
+import { DiscountsTab } from "./discounts-tab"
 import { ExpensesTab } from "./expenses-tab"
 import { PaymentsTab } from "./payments-tab"
 import { PeriodBar } from "./period-bar"
@@ -107,6 +108,12 @@ const TABS: Record<ReportTab, TabDef> = {
     short: R.tabChannels,
     icon: Store,
     Body: ChannelsTab,
+  },
+  discounts: {
+    label: R.tabDiscounts,
+    short: R.tabDiscounts,
+    icon: Tag,
+    Body: DiscountsTab,
   },
   shipping: {
     label: R.tabShipping,

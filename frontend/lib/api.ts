@@ -997,6 +997,13 @@ export function getProductPerformance(r: DateRangeParams): Promise<ProductPerfor
   return apiFetch<ProductPerformance[]>(reportUrl("/reports/products", r))
 }
 
+export type DiscountReport = Schemas["DiscountReportOut"]
+
+/** The discounts of the P&L's orders by reason and Jalali month (accounting-rules §9). */
+export function getDiscountReport(r: DateRangeParams): Promise<DiscountReport> {
+  return apiFetch<DiscountReport>(reportUrl("/reports/discounts", r))
+}
+
 export type ProfitAndLossComparison = Schemas["ProfitAndLossComparisonOut"]
 
 /** The period's P&L next to the previous period's; `previous` null (all time) = no comparison. */

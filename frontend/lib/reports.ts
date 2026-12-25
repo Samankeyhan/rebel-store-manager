@@ -38,6 +38,9 @@ export function reconcile(expected: number, parts: readonly number[]): Check {
 /** The keys of GET /reports/profit-and-loss (api/schemas/reports.py ProfitAndLossOut). */
 export type PnlFigures = {
   items_revenue: number
+  product_sales_gross: number
+  customer_line_discounts: number
+  customer_order_discounts: number
   product_sales_revenue: number
   consignment_revenue: number
   consignment_cogs: number
@@ -65,12 +68,18 @@ export type LineRole = "add" | "subtract" | "total"
 export type StatementLine = { key: PnlKey; role: LineRole }
 export type StatementGroup = { id: "revenue" | "orderCosts" | "afterGross"; lines: StatementLine[] }
 
-/** accounting-rules §9, in order: each group ends with the subtotal it builds. */
+/**
+ * accounting-rules §9, in order: each group ends with the subtotal it builds. The revenue group has one more inside:
+ * product sales after the line discounts and the order discounts.
+ */
 export const STATEMENT: readonly StatementGroup[] = [
   {
     id: "revenue",
     lines: [
-      { key: "product_sales_revenue", role: "add" },
+      { key: "product_sales_gross", role: "add" },
+      { key: "customer_line_discounts", role: "subtract" },
+      { key: "customer_order_discounts", role: "subtract" },
+      { key: "product_sales_revenue", role: "total" },
       { key: "consignment_revenue", role: "add" },
       { key: "shipping_revenue", role: "add" },
       { key: "total_revenue", role: "total" },
@@ -138,7 +147,7 @@ export function lineAmount(role: LineRole, value: number): number {
 /**
  * The statement adds up: each subtotal equals its group's lines, signed as
  * the statement shows them (the previous subtotal carried into the next group).
- * The fourth: postage_variance = postage_actual − postage_committed (§9).
+ * The fourth: postage_variance = postage_actual − postage_committed (§9). The fifth: product sales after discounts.
  */
 export function statementChecks(p: PnlFigures): Check[] {
   return [
@@ -152,7 +161,20 @@ export function statementChecks(p: PnlFigures): Check[] {
       -p.operating_expenses,
     ]),
     reconcile(p.postage_variance, [p.postage_actual, -p.postage_committed]),
+    reconcile(p.product_sales_revenue, [p.product_sales_gross, -p.customer_line_discounts, -p.customer_order_discounts]),
   ]
+}
+
+/** The discounts report against the two discount lines of the P&L, and its months against its own total. */
+export function discountChecks(
+  report: { total: number; reasons: { line_amount: number; order_amount: number }[]; months: { total: number }[] },
+  p: Pick<PnlFigures, "customer_line_discounts" | "customer_order_discounts">
+): { lines: Check; orders: Check; months: Check } {
+  return {
+    lines: reconcile(p.customer_line_discounts, report.reasons.map((r) => r.line_amount)),
+    orders: reconcile(p.customer_order_discounts, report.reasons.map((r) => r.order_amount)),
+    months: reconcile(report.total, report.months.map((m) => m.total)),
+  }
 }
 
 // ── distributable profit (cash basis) ──────────────────────────────────────

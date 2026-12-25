@@ -7,8 +7,10 @@ import { Money } from "@/components/common/money"
 import { cardClass } from "@/components/record-sale/primitives"
 import { useLoad, type Loader } from "@/components/dashboard/use-dashboard-data"
 import {
+  getDiscountReport,
   getExpenseBreakdown,
   getProfitAndLossComparison,
+  type DiscountReport,
   type ExpenseBreakdown,
   type ProfitAndLoss,
   type ProfitAndLossComparison,
@@ -54,7 +56,8 @@ const GRID_COMPARE = "grid-cols-[14px_minmax(0,1fr)_150px_62px_150px_140px_62px]
 const short = (iso: string) => formatJalali(iso, "yyyy/MM/dd")
 const rangeLabel = (from: string, to: string) => wholeMonthLabel({ from, to }) ?? R.rangeText(short(from), short(to))
 
-type ExpenseLine = { id: number; name: string; current: number; previous: number | null; change: number | null }
+/** A part of a statement line shown under it (an expense category, a discount reason). */
+type ExpenseLine = { id: number | string; name: string; current: number; previous: number | null; change: number | null }
 
 /**
  * «سود و زیان»: every figure GET /reports/profit-and-loss returns, in the
@@ -86,6 +89,7 @@ export function PnlTab({
     () => getProfitAndLossComparison(apiRange(period))
   )
   const expenses = useLoad<ExpenseBreakdown[]>("REPORTS", periodKey(period), () => getExpenseBreakdown(apiRange(period)))
+  const discounts = useLoad<DiscountReport>("REPORTS", `discounts|${periodKey(period)}`, () => getDiscountReport(apiRange(period)))
   const compared = comparing && comparison.status === "ready" ? comparison.data : null
   const previous = compared?.previous && compared.change ? { pnl: compared.previous, change: compared.change } : null
 
@@ -106,6 +110,32 @@ export function PnlTab({
           change: null,
         }))
       : null
+  const reasonKey = (r: { reason_id: number | null; name: string | null }) => r.reason_id ?? `t${r.name ?? ""}`
+  /** What opens under each of the two discount lines: its reasons in this period. */
+  const reasonLines = (pick: "line_amount" | "order_amount"): ExpenseLine[] | null =>
+    discounts.status !== "ready"
+      ? null
+      : discounts.data.reasons
+          .filter((r) => r[pick] !== 0)
+          .map((r) => ({ id: reasonKey(r), name: r.name ?? R.noReason, current: r[pick], previous: null, change: null }))
+  /** While comparing: line and order discounts together, by reason, next to the previous period (the API's list). */
+  const reasonsCompared: ExpenseLine[] | null = previous
+    ? compared!.discount_reasons.map((r) => ({
+        id: reasonKey(r),
+        name: r.name ?? R.noReason,
+        current: r.current,
+        previous: r.previous,
+        change: r.change,
+      }))
+    : null
+  const partsOf = (key: PnlKey): ExpenseLine[] | null =>
+    key === "operating_expenses"
+      ? expenseLines
+      : key === "customer_line_discounts"
+        ? reasonLines("line_amount")
+        : key === "customer_order_discounts"
+          ? reasonLines("order_amount")
+          : null
   const allOpen = open.size === ALL_KEYS.length
   const toggle = (k: PnlKey) =>
     setOpen((s) => {
@@ -207,7 +237,8 @@ export function PnlTab({
               role={line.role}
               pnl={pnl}
               previous={previous}
-              expenseLines={line.key === "operating_expenses" ? expenseLines : null}
+              expenseLines={partsOf(line.key)}
+              comparedReasons={line.key === "customer_order_discounts" ? reasonsCompared : null}
               open={open.has(line.key)}
               onToggle={() => toggle(line.key)}
               mobile={mobile}
@@ -228,6 +259,7 @@ export function PnlTab({
             pnl={pnl}
             previous={previous}
             expenseLines={null}
+            comparedReasons={null}
             open={open.has(k)}
             onToggle={() => toggle(k)}
             mobile={mobile}
@@ -244,6 +276,7 @@ export function PnlTab({
           { label: R.checkStatement(PNL_EXPLAIN.gross_profit.label), check: checks[1] },
           { label: R.checkStatement(PNL_EXPLAIN.net_profit.label), check: checks[2] },
           { label: R.checkPostageVariance, check: checks[3] },
+          { label: R.checkDiscountStatement, check: checks[4] },
           ...(expenseLines
             ? [{ label: R.checkExpenses, check: reconcile(pnl.operating_expenses, expenseLines.map((l) => l.current)) }]
             : []),
@@ -372,6 +405,7 @@ function StatementRow({
   pnl,
   previous,
   expenseLines,
+  comparedReasons,
   open,
   onToggle,
   mobile,
@@ -380,7 +414,10 @@ function StatementRow({
   role: LineRole | null
   pnl: ProfitAndLoss
   previous: Previous | null
+  /** The parts of the line shown when it opens. */
   expenseLines: ExpenseLine[] | null
+  /** Under «تخفیف کل فاکتور» while comparing: both kinds of discount by reason, with the previous period. */
+  comparedReasons: ExpenseLine[] | null
   open: boolean
   onToggle: () => void
   mobile: boolean
@@ -472,7 +509,15 @@ function StatementRow({
         hidden={!open}
         className={cn("flex flex-col gap-1.5 text-[12.5px] leading-[21px] text-text-2", mobile ? "px-3.5 pb-3 ps-[38px]" : "px-5 pb-3.5 ps-[46px]")}
       >
-        {expenseLines && expenseLines.length > 0 && <ExpenseLines lines={expenseLines} mobile={mobile} />}
+        {expenseLines && expenseLines.length > 0 && (
+          <ExpenseLines lines={expenseLines} mobile={mobile} label={k === "operating_expenses" ? R.expenseCategoriesTitle : R.colReason} />
+        )}
+        {comparedReasons && comparedReasons.length > 0 && (
+          <>
+            <b className="font-semibold text-text-3">{R.reasonsBothTitle}</b>
+            <ExpenseLines lines={comparedReasons} mobile={mobile} label={R.reasonsBothTitle} />
+          </>
+        )}
         <p className="text-heading">{ex.meaning}</p>
         <p>
           <b className="font-semibold text-text-3">{R.howTitle}: </b>
@@ -491,10 +536,10 @@ function StatementRow({
   )
 }
 
-/** The operating expenses by category (they add up to the line above; not deducted again). */
-function ExpenseLines({ lines, mobile }: { lines: ExpenseLine[]; mobile: boolean }) {
+/** The parts of a line, e.g. the operating expenses by category (they add up to the line above; not deducted again). */
+function ExpenseLines({ lines, mobile, label }: { lines: ExpenseLine[]; mobile: boolean; label: string }) {
   return (
-    <ul aria-label={R.expenseCategoriesTitle} className="mb-1 flex flex-col rounded-lg border border-border bg-card">
+    <ul aria-label={label} className="mb-1 flex flex-col rounded-lg border border-border bg-card">
       {lines.map((l) => (
         <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border px-3 py-1.5 last:border-b-0">
           <ItemName className="text-heading">{l.name}</ItemName>

@@ -28,6 +28,7 @@ import {
   signedTone,
   sortProducts,
   statementChecks,
+  discountChecks,
   changeTenths,
   changeTone,
   sortCategories,
@@ -40,6 +41,9 @@ import {
 // A consistent fictional P&L (Rial), built the way db/reports.py does.
 const PNL = {
   items_revenue: 1_749_000_000,
+  product_sales_gross: 1_760_000_000,
+  customer_line_discounts: 45_000_000,
+  customer_order_discounts: 15_000_000,
   product_sales_revenue: 1_700_000_000,
   consignment_revenue: 49_000_000,
   consignment_cogs: 20_000_000,
@@ -85,10 +89,22 @@ test("the statement covers every P&L key exactly once", () => {
 })
 
 test("statement checks pass on a consistent P&L and catch a drift", () => {
-  assert.deepEqual(statementChecks(PNL).map((c) => c.status), ["ok", "ok", "ok", "ok"])
+  assert.deepEqual(statementChecks(PNL).map((c) => c.status), ["ok", "ok", "ok", "ok", "ok"])
   const drift = statementChecks({ ...PNL, net_profit: PNL.net_profit + 1 })
-  assert.deepEqual(drift.map((c) => c.status), ["ok", "ok", "mismatch", "ok"])
+  assert.deepEqual(drift.map((c) => c.status), ["ok", "ok", "mismatch", "ok", "ok"])
   assert.equal(drift[2].diff, -1)
+})
+
+test("the discounts report agrees with the two discount lines of the P&L", () => {
+  const report = {
+    total: 60_000_000,
+    reasons: [{ line_amount: 45_000_000, order_amount: 5_000_000 }, { line_amount: 0, order_amount: 10_000_000 }],
+    months: [{ total: 20_000_000 }, { total: 40_000_000 }],
+  }
+  const statuses = (c) => [c.lines.status, c.orders.status, c.months.status]
+  assert.deepEqual(statuses(discountChecks(report, PNL)), ["ok", "ok", "ok"])
+  assert.deepEqual(statuses(discountChecks(report, { ...PNL, customer_order_discounts: 1 })), ["ok", "mismatch", "ok"])
+  assert.equal(statementChecks({ ...PNL, customer_line_discounts: 0 })[4].status, "mismatch")
 })
 
 test("a negative postage variance is added back: «+», profit colour, still adds up", () => {
@@ -101,7 +117,7 @@ test("a negative postage variance is added back: «+», profit colour, still add
   }
   assert.deepEqual(lineSign("subtract", p.postage_variance), { glyph: "+", tone: "profit" })
   assert.equal(lineAmount("subtract", p.postage_variance), 100_000)
-  assert.deepEqual(statementChecks(p).map((c) => c.status), ["ok", "ok", "ok", "ok"])
+  assert.deepEqual(statementChecks(p).map((c) => c.status), ["ok", "ok", "ok", "ok", "ok"])
 })
 
 test("line signs follow the real sign", () => {
