@@ -12,6 +12,7 @@ import type { components } from "@/lib/api-types"
 import type { ErrorCode } from "@/lib/error-codes"
 import { refusalMessage } from "@/lib/refusal-text"
 import { waitingBody, waitingStatus } from "@/lib/awaiting"
+import { askForLogin, csrfHeaders, currentUser, getSession, setSession, writeIsForbidden, type Me } from "@/lib/session"
 import { askBeforeTaking, TAKE_HEADER, type WantedOrder } from "@/lib/take-waiting"
 
 export type Schemas = components["schemas"]
@@ -89,14 +90,41 @@ export async function apiFetch<T>(path: string, init?: RequestInit, waiting?: ()
   )
 }
 
+/**
+ * After a refusal of the login layer: true when the call may be sent once more. The session ended: the box over the page asks
+ * for the password, and what is typed on the page stays. Another tab logged in: this one takes over its token, or reloads when
+ * it is somebody else. The role or the password changed: the screens are told.
+ */
+async function recovered(error: ApiError, path: string): Promise<boolean> {
+  if (path.startsWith("/auth/login") || currentUser() == null) return false
+  if (error.code === "AUTH_REQUIRED") return askForLogin()
+  if (error.code === "CSRF_FAILED") return refreshSession()
+  if (error.code === "ROLE_NOT_ALLOWED" || error.code === "PASSWORD_CHANGE_REQUIRED") await refreshSession()
+  return false
+}
+
 async function send<T>(path: string, init?: RequestInit): Promise<T> {
+  const writes = (init?.method ?? "GET") !== "GET"
+  if (writes && writeIsForbidden(path))
+    throw new ApiError(refusalMessage("ROLE_NOT_ALLOWED", {}, ""), 403, "NotAllowedError", null, {}, "ROLE_NOT_ALLOWED")
+  try {
+    return await sendOnce<T>(path, init, writes)
+  } catch (e) {
+    if (e instanceof ApiError && (await recovered(e, path))) return sendOnce<T>(path, init, writes)
+    throw e
+  }
+}
+
+async function sendOnce<T>(path: string, init: RequestInit | undefined, writes: boolean): Promise<T> {
   let res: Response
   try {
     res = await fetch(apiUrl(API_URL, path), {
       ...init,
+      credentials: "include", // the development server is another origin
       headers: {
         Accept: "application/json",
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(writes ? csrfHeaders() : {}),
         ...init?.headers,
       },
     })
@@ -114,6 +142,91 @@ async function send<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
+}
+
+// --- Login, the own account and the users (api/routers/auth.py) ---
+
+export type { Me }
+export type User = Schemas["UserOut"]
+
+/** Ask the server who is logged in and tell the whole app. Never throws. */
+export async function loadSession(): Promise<void> {
+  try {
+    setSession({ status: "ready", me: await sendOnce<Me>("/auth/me", undefined, false) })
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "AUTH_REQUIRED") setSession({ status: "anonymous", noUsers: e.details.no_users === true })
+    else setSession({ status: "error" })
+  }
+}
+
+/** The same while the app is open: true when it is still the same user. Somebody else: the page starts again for them. */
+async function refreshSession(): Promise<boolean> {
+  const before = currentUser()?.user.id
+  let me: Me
+  try {
+    me = await sendOnce<Me>("/auth/me", undefined, false)
+  } catch {
+    return false
+  }
+  if (me.user.id !== before) {
+    window.location.reload()
+    return new Promise(() => {}) // the page is going away
+  }
+  setSession({ status: "ready", me })
+  return true
+}
+
+/** 401 LOGIN_FAILED or ONE_TIME_PASSWORD_EXPIRED, 429 LOGIN_LOCKED (`retry_after_seconds`), 409 NO_USERS_YET. */
+export async function login(username: string, password: string): Promise<Me> {
+  const me = await apiFetch<Me>("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) })
+  setSession({ status: "ready", me })
+  return me
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await sendOnce<void>("/auth/logout", { method: "POST" }, true)
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "AUTH_REQUIRED")) throw e // already logged out is fine
+  }
+  setSession({ status: "anonymous", noUsers: false })
+}
+
+/** The own password; every other session of this user ends. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<Me> {
+  const body = JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+  const me = await apiFetch<Me>("/auth/password", { method: "POST", body })
+  setSession({ status: "ready", me })
+  return me
+}
+
+/** The own mobile number; null or blank clears it. */
+export async function updateMyMobile(mobile: string | null): Promise<Me> {
+  const me = await apiFetch<Me>("/auth/me", { method: "PATCH", body: JSON.stringify({ mobile }) })
+  setSession({ status: "ready", me })
+  return me
+}
+
+export function listUsers(): Promise<User[]> {
+  return apiFetch<User[]>("/users")
+}
+
+export type OneTimePassword = Schemas["OneTimePasswordOut"]
+
+/** The one-time password in the answer is shown once; nobody can read it again. */
+export function createUser(body: Schemas["UserCreate"]): Promise<OneTimePassword> {
+  return apiFetch<OneTimePassword>("/users", { method: "POST", body: JSON.stringify(body) })
+}
+
+/** Only the fields sent change. 409 LAST_MANAGER for the last active «مدیر». A change of one's own row counts at once. */
+export async function updateUser(userId: number, patch: Schemas["UserUpdate"]): Promise<User> {
+  const user = await apiFetch<User>(`/users/${userId}`, { method: "PATCH", body: JSON.stringify(patch) })
+  if (getSession().status === "ready" && currentUser()?.user.id === userId) await refreshSession()
+  return user
+}
+
+export function resetUserPassword(userId: number): Promise<OneTimePassword> {
+  return apiFetch<OneTimePassword>(`/users/${userId}/reset-password`, { method: "POST" })
 }
 
 export function getCatalog(): Promise<Catalog> {

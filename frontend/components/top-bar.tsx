@@ -1,8 +1,9 @@
 "use client"
 
-import { usePathname } from "next/navigation"
+import * as React from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { ChevronLeft, ChevronRight, CircleUser, LogOut, Moon, Settings, Sun } from "lucide-react"
+import { ChevronLeft, ChevronRight, CircleUser, KeyRound, LogOut, Moon, Sun, UserRound } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,7 +16,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { findNavItem } from "@/lib/nav"
+import { A, roleName } from "@/components/auth/copy"
+import { ItemName } from "@/components/common/item-name"
+import { Toast } from "@/components/common/toast"
+import { logout } from "@/lib/api"
+import { screenTitle } from "@/lib/nav"
+import { useMe } from "@/lib/use-session"
 import { useTopBarCrumb } from "@/components/top-bar-crumb"
 
 function ThemeToggle() {
@@ -35,36 +41,61 @@ function ThemeToggle() {
   )
 }
 
-// Placeholder until auth exists; the app is single-user today.
 function UserMenu() {
+  const me = useMe()
+  const router = useRouter()
+  const [failed, setFailed] = React.useState(false)
+  const closeToast = React.useCallback(() => setFailed(false), [])
+  if (!me) return null
+  const leave = async () => {
+    try {
+      await logout()
+      router.replace("/login/")
+    } catch {
+      setFailed(true)
+    }
+  }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="حساب کاربری">
-          <CircleUser />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuLabel>مدیر فروشگاه</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/settings">
-            <Settings />
-            تنظیمات
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled>
-          <LogOut />
-          خروج
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={A.menuAria}>
+            <CircleUser />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuLabel className="flex flex-col gap-0.5">
+            <ItemName>{me.user.display_name}</ItemName>
+            <span className="text-xs font-normal text-text-3">{roleName(me.user.role)}</span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/account">
+              <UserRound />
+              {A.accountTitle}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/account#password">
+              <KeyRound />
+              {A.passwordTitle}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => void leave()}>
+            <LogOut />
+            {A.logout}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {failed && <Toast title={A.logoutFailed} onClose={closeToast} closeLabel={A.close} />}
+    </>
   )
 }
 
 export function TopBar() {
   const pathname = usePathname()
-  const title = findNavItem(pathname)?.title ?? ""
+  const title = screenTitle(pathname)
   const crumb = useTopBarCrumb()
 
   return (

@@ -124,6 +124,22 @@ export const ERROR_CODES: Record<ErrorCode, true> = {
   DISCOUNT_REASON_NOT_FOUND: true,
   DISCOUNT_REASON_INACTIVE: true,
   BACKUP_FAILED: true,
+  AUTH_REQUIRED: true,
+  LOGIN_FAILED: true,
+  LOGIN_LOCKED: true,
+  ONE_TIME_PASSWORD_EXPIRED: true,
+  NO_USERS_YET: true,
+  PASSWORD_CHANGE_REQUIRED: true,
+  ROLE_NOT_ALLOWED: true,
+  CSRF_FAILED: true,
+  HOST_NOT_ALLOWED: true,
+  USERNAME_TAKEN: true,
+  USERNAME_INVALID: true,
+  MOBILE_INVALID: true,
+  PASSWORD_WEAK: true,
+  PASSWORD_UNCHANGED: true,
+  CURRENT_PASSWORD_WRONG: true,
+  LAST_MANAGER: true,
 }
 
 /** APP_ERROR is the backend's catch-all (an unhandled 500 is sent as APP_ERROR "Internal error"): nobody expected it. */

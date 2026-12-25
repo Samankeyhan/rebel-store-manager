@@ -11,10 +11,149 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description The only route besides the login that needs no session: it says that the app answers, and nothing else.
+         */
         get: operations["health_health_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login
+         * @description Open a session (the cookie). 401 LOGIN_FAILED never says what was wrong; 429 LOGIN_LOCKED after too many tries.
+         */
+        post: operations["login_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Me
+         * @description Who is logged in. Without a session 401 AUTH_REQUIRED (`no_users`: nobody can log in yet).
+         */
+        get: operations["read_me_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Me */
+        patch: operations["update_me_auth_me_patch"];
+        trace?: never;
+    };
+    "/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description Change the own password. This session stays, every other one of the user ends.
+         */
+        post: operations["change_password_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Users */
+        get: operations["read_users_users_get"];
+        put?: never;
+        /** Create User */
+        post: operations["create_user_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update User
+         * @description Name, role, mobile, active or not. 409 LAST_MANAGER for the last active manager.
+         */
+        patch: operations["update_user_users__user_id__patch"];
+        trace?: never;
+    };
+    "/users/{user_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Password
+         * @description A new one-time password; every session of the user ends.
+         */
+        post: operations["reset_password_users__user_id__reset_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3085,6 +3224,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountUpdate
+         * @description What a user changes about themselves.
+         */
+        AccountUpdate: {
+            /**
+             * Mobile
+             * @description An Iranian mobile number; null or blank clears it
+             */
+            mobile: string | null;
+        };
         /** AdjustmentCreate */
         AdjustmentCreate: {
             /** Item Type */
@@ -3275,7 +3425,10 @@ export interface components {
             after: {
                 [key: string]: unknown;
             } | null;
-            /** Actor */
+            /**
+             * Actor
+             * @description Who did it: a username, or cli:<tool> for a command-line tool; null on rows from before there were users
+             */
             actor: string | null;
             /**
              * Op Id
@@ -3296,6 +3449,11 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+        };
+        /** AuthRequiredDetails */
+        AuthRequiredDetails: {
+            /** No Users */
+            no_users: boolean;
         };
         /** AwaitingItemOut */
         AwaitingItemOut: {
@@ -5022,6 +5180,21 @@ export interface components {
             code: "AMOUNT_TOO_LARGE";
             details: components["schemas"]["AmountTooLargeDetails"];
         };
+        /** ErrorBodyAuthRequired */
+        ErrorBodyAuthRequired: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "AUTH_REQUIRED";
+            details: components["schemas"]["AuthRequiredDetails"];
+        };
         /** ErrorBodyBackupFailed */
         ErrorBodyBackupFailed: {
             /** Type */
@@ -5394,7 +5567,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "NOT_FOUND" | "ORDER_NOT_SHORT" | "PAID_DATE_NOT_ALLOWED" | "PAYMENT_METHOD_REQUIRED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "VOID_REASON_REQUIRED";
+            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "CSRF_FAILED" | "CURRENT_PASSWORD_WRONG" | "HOST_NOT_ALLOWED" | "LAST_MANAGER" | "LOGIN_FAILED" | "MOBILE_INVALID" | "NOT_FOUND" | "NO_USERS_YET" | "ONE_TIME_PASSWORD_EXPIRED" | "ORDER_NOT_SHORT" | "PAID_DATE_NOT_ALLOWED" | "PASSWORD_CHANGE_REQUIRED" | "PASSWORD_UNCHANGED" | "PAYMENT_METHOD_REQUIRED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "USERNAME_INVALID" | "USERNAME_TAKEN" | "VOID_REASON_REQUIRED";
             details: components["schemas"]["NoDetails"];
         };
         /** ErrorBodyFulfilDateBeforeOrder */
@@ -5546,6 +5719,21 @@ export interface components {
              */
             code: "EXPENSE_FROM_LOAN";
             details: components["schemas"]["LoanRefDetails"];
+        };
+        /** ErrorBodyLoginLocked */
+        ErrorBodyLoginLocked: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "LOGIN_LOCKED";
+            details: components["schemas"]["LoginLockedDetails"];
         };
         /** ErrorBodyMaterialRef */
         ErrorBodyMaterialRef: {
@@ -5802,6 +5990,21 @@ export interface components {
             code: "PARTNER_HAS_SHARE";
             details: components["schemas"]["PartnerRefDetails"];
         };
+        /** ErrorBodyPasswordWeak */
+        ErrorBodyPasswordWeak: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "PASSWORD_WEAK";
+            details: components["schemas"]["PasswordWeakDetails"];
+        };
         /** ErrorBodyPaymentBeforePurchase */
         ErrorBodyPaymentBeforePurchase: {
             /** Type */
@@ -6057,6 +6260,21 @@ export interface components {
             code: "RECIPE_CHANGED_SINCE_SALE";
             details: components["schemas"]["RecipeChangedSinceSaleDetails"];
         };
+        /** ErrorBodyRoleNotAllowed */
+        ErrorBodyRoleNotAllowed: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "ROLE_NOT_ALLOWED";
+            details: components["schemas"]["RoleNotAllowedDetails"];
+        };
         /** ErrorBodyRulePending */
         ErrorBodyRulePending: {
             /** Type */
@@ -6285,7 +6503,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyStockWantedByWaiting"] | components["schemas"]["ErrorBodyOrderDiscountTooLarge"] | components["schemas"]["ErrorBodyDiscountReasonNotFound"] | components["schemas"]["ErrorBodyDiscountReasonInactive"] | components["schemas"]["ErrorBodyBackupFailed"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyStockWantedByWaiting"] | components["schemas"]["ErrorBodyOrderDiscountTooLarge"] | components["schemas"]["ErrorBodyDiscountReasonNotFound"] | components["schemas"]["ErrorBodyDiscountReasonInactive"] | components["schemas"]["ErrorBodyBackupFailed"] | components["schemas"]["ErrorBodyAuthRequired"] | components["schemas"]["ErrorBodyLoginLocked"] | components["schemas"]["ErrorBodyRoleNotAllowed"] | components["schemas"]["ErrorBodyPasswordWeak"];
         };
         /**
          * ErrorItem
@@ -7567,6 +7785,18 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** LoginIn */
+        LoginIn: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
+        /** LoginLockedDetails */
+        LoginLockedDetails: {
+            /** Retry After Seconds */
+            retry_after_seconds: number;
+        };
         /** MadeToOrderUpdate */
         MadeToOrderUpdate: {
             /** Made To Order */
@@ -7676,6 +7906,20 @@ export interface components {
             name?: string | null;
             /** Min Stock */
             min_stock?: number | null;
+        };
+        /** MeOut */
+        MeOut: {
+            user: components["schemas"]["UserOut"];
+            /**
+             * Permissions
+             * @description What the role may do: read, write, manage_users
+             */
+            permissions: string[];
+            /**
+             * Csrf Token
+             * @description Every write sends it back in the X-CSRF-Token header
+             */
+            csrf_token: string;
         };
         /** MissingBankMonthOut */
         MissingBankMonthOut: {
@@ -7926,6 +8170,17 @@ export interface components {
          * @description The code carries no details: `details` is {}.
          */
         NoDetails: Record<string, never>;
+        /**
+         * OneTimePasswordOut
+         * @description Shown once: it is stored only as a hash.
+         */
+        OneTimePasswordOut: {
+            user: components["schemas"]["UserOut"];
+            /** One Time Password */
+            one_time_password: string;
+            /** Valid Days */
+            valid_days: number;
+        };
         /**
          * OpenLineOut
          * @description A hand-over line that still has units out.
@@ -9016,6 +9271,23 @@ export interface components {
             phone?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** PasswordChange */
+        PasswordChange: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
+        /** PasswordWeakDetails */
+        PasswordWeakDetails: {
+            /** Min Length */
+            min_length: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "short" | "long" | "common";
         };
         /**
          * PayablesOut
@@ -10653,6 +10925,11 @@ export interface components {
              */
             total_profit: number;
         };
+        /** RoleNotAllowedDetails */
+        RoleNotAllowedDetails: {
+            /** Role */
+            role: string;
+        };
         /** RulePendingDetails */
         RulePendingDetails: {
             /** Pending Count */
@@ -11682,6 +11959,64 @@ export interface components {
              */
             cash: number;
         };
+        /** UserCreate */
+        UserCreate: {
+            /** Username */
+            username: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Role
+             * @description MANAGER (everything) or VIEWER (reads everything, changes nothing); db/users.py ROLES
+             */
+            role: string;
+            /** Mobile */
+            mobile?: string | null;
+        };
+        /** UserOut */
+        UserOut: {
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Role
+             * @description MANAGER (everything) or VIEWER (reads everything, changes nothing); db/users.py ROLES
+             */
+            role: string;
+            /** Mobile */
+            mobile: string | null;
+            /** Is Active */
+            is_active: number;
+            /** Must Change Password */
+            must_change_password: number;
+            /**
+             * Last Seen At
+             * @description UTC; exact to about five minutes
+             */
+            last_seen_at: string | null;
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * UserUpdate
+         * @description Only the fields sent change. The username never changes.
+         */
+        UserUpdate: {
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Role
+             * @description MANAGER (everything) or VIEWER (reads everything, changes nothing); db/users.py ROLES
+             */
+            role?: string | null;
+            /** Mobile */
+            mobile?: string | null;
+            /** Is Active */
+            is_active?: number | null;
+        };
         /** ValidationFailedDetails */
         ValidationFailedDetails: {
             /** Errors */
@@ -11990,13 +12325,30 @@ export interface components {
          *                                      orders (oldest first, each order after the stock the older ones take)
          *     FULFIL_DATE_BEFORE_ORDER         order_id, order_day (local day) (field fulfil_date): the booking day is before the
          *                                      day the order was made
+         *     AUTH_REQUIRED                    no_users (true: nobody can log in yet, the first «مدیر» is made on the machine with
+         *                                      tools/users): no session, or it ended (401)
+         *     LOGIN_FAILED                     - : wrong username or password, or a deactivated user; never says which (401)
+         *     LOGIN_LOCKED                     retry_after_seconds: too many wrong passwords (429)
+         *     ONE_TIME_PASSWORD_EXPIRED        - : the right one-time password, too late; a «مدیر» resets it again (401)
+         *     NO_USERS_YET                     - : a login before the first user was made (409)
+         *     PASSWORD_CHANGE_REQUIRED         - : a one-time password opens nothing but the change of password (403)
+         *     ROLE_NOT_ALLOWED                 role: the user's role may not do this (403)
+         *     CSRF_FAILED                      - : a write that did not come from this app's own screens (403)
+         *     HOST_NOT_ALLOWED                 - : the app was reached at an address it does not serve ($REBEL_PUBLIC_URL) (403)
+         *     USERNAME_TAKEN                   - (field username)
+         *     USERNAME_INVALID                 - (field username): 3 to 32 Latin letters, digits, dot, dash or underscore
+         *     MOBILE_INVALID                   - (field mobile): not an Iranian mobile number (09xxxxxxxxx)
+         *     PASSWORD_WEAK                    min_length, reason (short | long | common) (field new_password)
+         *     PASSWORD_UNCHANGED               - (field new_password): the new password is the old one
+         *     CURRENT_PASSWORD_WRONG           - (field current_password)
+         *     LAST_MANAGER                     - : the last active «مدیر» cannot be deactivated or lose the role
          *
          *     The five class defaults (APP_ERROR, NOT_FOUND, VALIDATION_FAILED,
          *     CONFLICT, INSUFFICIENT_STOCK) carry no details, except INSUFFICIENT_STOCK:
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "ORDER_DISCOUNT_TOO_LARGE" | "DISCOUNT_REASON_NOT_FOUND" | "DISCOUNT_REASON_INACTIVE" | "BACKUP_FAILED";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "ORDER_DISCOUNT_TOO_LARGE" | "DISCOUNT_REASON_NOT_FOUND" | "DISCOUNT_REASON_INACTIVE" | "BACKUP_FAILED" | "AUTH_REQUIRED" | "LOGIN_FAILED" | "LOGIN_LOCKED" | "ONE_TIME_PASSWORD_EXPIRED" | "NO_USERS_YET" | "PASSWORD_CHANGE_REQUIRED" | "ROLE_NOT_ALLOWED" | "CSRF_FAILED" | "HOST_NOT_ALLOWED" | "USERNAME_TAKEN" | "USERNAME_INVALID" | "MOBILE_INVALID" | "PASSWORD_WEAK" | "PASSWORD_UNCHANGED" | "CURRENT_PASSWORD_WRONG" | "LAST_MANAGER";
     };
     responses: never;
     parameters: never;
@@ -12024,6 +12376,532 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    login_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_me_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_me_auth_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_password_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_users_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_user_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTimePasswordOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_user_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reset_password_users__user_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTimePasswordOut"];
                 };
             };
             /** @description App error (see ErrorBody.code) */
@@ -23792,6 +24670,8 @@ export interface operations {
                 op_id?: string | null;
                 /** @description A db/ function name, e.g. record_order */
                 operation?: string | null;
+                /** @description Who did it: a username, or cli:<tool> */
+                actor?: string | null;
                 /** @description First local day, YYYY-MM-DD */
                 start_date?: string | null;
                 /** @description Last local day, YYYY-MM-DD (inclusive) */

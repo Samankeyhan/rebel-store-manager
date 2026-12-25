@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Disc3 } from "lucide-react"
+import { APP_NAME, BrandMark } from "@/components/brand"
 import {
   Sidebar,
   SidebarContent,
@@ -15,10 +15,13 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar"
 import { NAV_ITEMS, findNavItem } from "@/lib/nav"
+import { can } from "@/lib/session"
+import { useSession } from "@/lib/use-session"
 
 export function AppSidebar() {
   const pathname = usePathname()
   const active = findNavItem(pathname)
+  const session = useSession()
 
   return (
     <Sidebar side="right" collapsible="icon">
@@ -27,10 +30,8 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-brand-red text-white">
-                  <Disc3 className="size-5" />
-                </div>
-                <span className="truncate text-base font-bold">ربل استور</span>
+                <BrandMark />
+                <span className="truncate text-base font-bold">{APP_NAME}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -40,7 +41,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV_ITEMS.map((item) => (
+              {NAV_ITEMS.filter((item) => !item.needs || can(item.needs, session)).map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     asChild

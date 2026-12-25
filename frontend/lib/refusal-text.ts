@@ -6,6 +6,7 @@
  */
 
 import type { ErrorCode } from "./error-codes.ts"
+import { toPersianDigits } from "./persian-numbers.ts"
 
 type Details = Record<string, unknown>
 type Text = string | ((d: Details) => string)
@@ -149,6 +150,32 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   DISCOUNT_REASON_INACTIVE: (d) => `دلیل تخفیف${named(d, "discount_reason_name")} غیرفعال است؛ دلیل دیگری انتخاب کنید.`, // NEW
 
   BACKUP_FAILED: "پشتیبان‌گیری انجام نشد.", // NEW
+
+  AUTH_REQUIRED: "نشست شما تمام شده است؛ دوباره وارد شوید.", // NEW
+  LOGIN_FAILED: "نام کاربری یا رمز اشتباه است.", // NEW
+  LOGIN_LOCKED: (d) => {
+    const seconds = typeof d.retry_after_seconds === "number" ? d.retry_after_seconds : 0
+    const wait = seconds > 0 ? `${toPersianDigits(Math.ceil(seconds / 60))} دقیقهٔ دیگر` : "کمی بعد"
+    return `چند بار رمز اشتباه وارد شد. ${wait} دوباره امتحان کنید.` // NEW
+  },
+  ONE_TIME_PASSWORD_EXPIRED: "مهلت این رمز یک‌بارمصرف تمام شده است؛ از مدیر رمز تازه بگیرید.", // NEW
+  NO_USERS_YET: "هنوز کاربری ساخته نشده است.", // NEW
+  PASSWORD_CHANGE_REQUIRED: "اول رمز تازه‌ای برای خودتان انتخاب کنید.", // NEW
+  ROLE_NOT_ALLOWED: "دسترسی شما فقط برای دیدن است؛ این کار با مدیر است.", // NEW
+  CSRF_FAILED: "این درخواست پذیرفته نشد. صفحه را تازه کنید و دوباره امتحان کنید.", // NEW
+  HOST_NOT_ALLOWED: "برنامه با این نشانی باز نمی‌شود.", // NEW
+  USERNAME_TAKEN: "این نام کاربری قبلاً گرفته شده است. نام دیگری بنویسید.", // NEW
+  USERNAME_INVALID: "نام کاربری ۳ تا ۳۲ حرف لاتین، رقم، نقطه یا خط تیره است و فاصله ندارد.", // NEW
+  MOBILE_INVALID: "شمارهٔ موبایل درست نیست؛ مثلاً ۰۹۱۲۰۰۰۰۰۰۰.", // NEW
+  PASSWORD_WEAK: (d) => {
+    const least = toPersianDigits(typeof d.min_length === "number" ? d.min_length : 10)
+    if (d.reason === "common") return "این رمز را راحت می‌شود حدس زد؛ رمز دیگری انتخاب کنید." // NEW
+    if (d.reason === "long") return "این رمز بیش از حد بلند است." // NEW
+    return `رمز باید دست‌کم ${least} نویسه باشد.` // NEW
+  },
+  PASSWORD_UNCHANGED: "رمز تازه همان رمز قبلی است؛ رمز دیگری انتخاب کنید.", // NEW
+  CURRENT_PASSWORD_WRONG: "رمز فعلی اشتباه است.", // NEW
+  LAST_MANAGER: "این تنها مدیر فعال است؛ اول مدیر دیگری بسازید.", // NEW
 }
 
 const PERSIAN_LETTER = /[؀-ۿ]/
