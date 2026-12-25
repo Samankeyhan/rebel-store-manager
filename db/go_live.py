@@ -44,7 +44,7 @@ TABLE_CLASS = {
     **{table: CLEAR for table in CLEAR_ORDER},
     **{table: KEEP for table in (
         "categories", "suppliers", "partners", "partner_share_sets", "partner_share_lines", "packaging_kits", "packaging_kit_items", "product_recipe",
-        "expense_categories", "settings", "channel_settings", "consignees",
+        "expense_categories", "settings", "channel_settings", "consignees", "discount_reasons",
     )},
     **{table: VALUE for table in ("products", "materials", "counters", "payment_methods", "audit_log")},
     **{table: BOOKKEEPING for table in ("schema_migrations", "audit_context", "audit_control")},

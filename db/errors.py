@@ -67,6 +67,10 @@ class ErrorCode(StrEnum):
     PAID_DATE_NOT_ALLOWED            -
     PACKAGING_KIT_NOT_FOUND          packaging_kit_id
     PACKAGING_KIT_INACTIVE           packaging_kit_id
+    ORDER_DISCOUNT_TOO_LARGE         amount, items_total (field order_discount.amount): the order discount is more than the
+                                     items after their own discounts
+    DISCOUNT_REASON_NOT_FOUND        discount_reason_id
+    DISCOUNT_REASON_INACTIVE         discount_reason_id, discount_reason_name: a new discount names a deactivated preset
     BACKUP_FAILED                    reason (disk_full | locked | integrity | folder | unknown)
     STOCKTAKE_STALE                  items: [{item_type, item_id, item_name, expected, actual}] whose live
                                      stock differs from the system_quantity the count was made against
@@ -309,6 +313,11 @@ class ErrorCode(StrEnum):
     FULFIL_STOCK_SHORT = "FULFIL_STOCK_SHORT"
     FULFIL_DATE_BEFORE_ORDER = "FULFIL_DATE_BEFORE_ORDER"
     STOCK_WANTED_BY_WAITING = "STOCK_WANTED_BY_WAITING"
+
+    # Discounts
+    ORDER_DISCOUNT_TOO_LARGE = "ORDER_DISCOUNT_TOO_LARGE"
+    DISCOUNT_REASON_NOT_FOUND = "DISCOUNT_REASON_NOT_FOUND"
+    DISCOUNT_REASON_INACTIVE = "DISCOUNT_REASON_INACTIVE"
 
     # Backups
     BACKUP_FAILED = "BACKUP_FAILED"

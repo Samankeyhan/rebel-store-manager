@@ -89,7 +89,7 @@ def test_the_payout_becomes_withdrawals_a_closing_and_a_share_set(db_at_018):
     finally:
         conn.close()
 
-    failures, _ = compare(before, collect(db_at_018), ["019_partner_money.sql", "020_loans.sql"])
+    failures, _ = compare(before, collect(db_at_018), ["019_partner_money.sql", "020_loans.sql", "021_order_discount.sql"])
     assert failures == []
 
 

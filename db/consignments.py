@@ -316,6 +316,7 @@ def consignee_returns(conn: sqlite3.Connection, consignee_id: int) -> list[dict]
     return [{**dict(row), "return_day": local_day(row["return_date"], conn).isoformat()} for row in rows]
 
 
+# A consignment sale never has an order discount (migration 021 checks it), so its lines are list_price - discount_amount.
 _SALE_TOTAL_SQL = "(SELECT COALESCE(SUM(oi.list_price - oi.discount_amount), 0) FROM order_items AS oi WHERE oi.order_id = o.id)"
 _SALE_COGS_SQL = "(SELECT COALESCE(SUM(oi.quantity * oi.unit_cost_at_time), 0) FROM order_items AS oi WHERE oi.order_id = o.id)"
 _SALE_UNITS_SQL = "(SELECT COALESCE(SUM(oi.quantity), 0) FROM order_items AS oi WHERE oi.order_id = o.id)"

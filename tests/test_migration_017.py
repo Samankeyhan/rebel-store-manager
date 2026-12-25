@@ -78,6 +78,10 @@ def _snapshot(db_path: str) -> dict:
         conn.close()
 
 
+# 021 (its own test covers them)
+DISCOUNT_COLUMNS = ("order_discount_amount", "order_discount_bps", "order_discount_reason_id", "order_discount_reason")
+
+
 def _without(rows: list[dict], *columns) -> list[dict]:
     return [{k: v for k, v in row.items() if k not in columns} for row in rows]
 
@@ -90,9 +94,9 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
     init_db(db_at_016)  # applies 017
     after = _snapshot(db_at_016)
 
-    assert _without(after["orders"], "consignee_id", "ordered_at") == before["orders"]
+    assert _without(after["orders"], "consignee_id", "ordered_at", *DISCOUNT_COLUMNS) == before["orders"]
     assert all(row["consignee_id"] is None for row in after["orders"])
-    assert _without(after["order_items"], "consignment_line_id") == before["order_items"]
+    assert _without(after["order_items"], "consignment_line_id", "order_discount_share", "discount_reason_id") == before["order_items"]
     assert _without(after["stock_movements"], "reference_consignment_id") == before["stock_movements"]
     for name in ("products", "payment_methods", "settings", "channel_settings"):
         assert _without(after[name], "name_key") == _without(before[name], "name_key"), name  # init_db fills name_key
@@ -105,7 +109,7 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
 
     conn = get_connection(db_at_016)
     try:
-        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "020_loans.sql"
+        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "021_order_discount.sql"
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert stale_audit_tables(conn) == []

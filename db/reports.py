@@ -3,12 +3,14 @@ Channel breakdown rows are the per-order profit of section 7, so they sum to the
 Waste rows carry item_id and unit (products: "piece"); expense rows are grouped by category_id.
 P&L also reports postage_committed (the baseline of postage_variance) and refund_fee_losses (the fee part of refund_losses); both are breakdowns, not new deductions.
 The P&L comparison (previous period: `jalali.previous_period`) and the category tree are compositions of these figures, never a second formula.
+The customer discounts by reason are in `db/discount_report.py`; the P&L shows their two totals next to the gross product sales, an explanation of the revenue and no deduction.
 Never query `partners`, `profit_distributions` or `distribution_shares`: distributions are owner payouts, not expenses."""
 
 import sqlite3
 from fractions import Fraction
 
 from db.costing import exact_quantity, round_half_even
+from db.discount_report import compare_reasons, discount_totals
 from db.expenses import get_total_expenses, list_expenses
 from db.jalali import previous_period
 from db.orders import (
@@ -18,6 +20,7 @@ from db.orders import (
     compute_order_profit,
     compute_order_revenue,
 )
+from db.order_discount import customer_total_sql, line_revenue_sql
 from db.payment_methods import PAID_STATUSES, list_payment_methods
 from db.supplier_payments import payables_outstanding
 from db.timeutil import parse_calendar_date, to_utc_range, today_local, validate_calendar_date
@@ -76,25 +79,27 @@ def _eligible_order_aggregates(
     )
     status_placeholders = ", ".join("?" for _ in REVENUE_ELIGIBLE_STATUSES)
 
+    line_revenue = line_revenue_sql(conn)
     items_row = conn.execute(
         f"""
         SELECT
-            COALESCE(SUM(order_items.list_price - order_items.discount_amount), 0)
-                AS items_revenue,
+            COALESCE(SUM({line_revenue}), 0) AS items_revenue,
             COALESCE(SUM(order_items.quantity * order_items.unit_cost_at_time), 0)
                 AS cogs,
             COALESCE(SUM(CASE WHEN orders.channel = ?
-                THEN order_items.list_price - order_items.discount_amount ELSE 0 END), 0)
+                THEN {line_revenue} ELSE 0 END), 0)
                 AS consignment_revenue,
             COALESCE(SUM(CASE WHEN orders.channel = ?
                 THEN order_items.quantity * order_items.unit_cost_at_time ELSE 0 END), 0)
-                AS consignment_cogs
+                AS consignment_cogs,
+            COALESCE(SUM(CASE WHEN orders.channel <> ? THEN order_items.list_price ELSE 0 END), 0)
+                AS product_sales_gross
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
         WHERE orders.status IN ({status_placeholders}) AND orders.stock_committed = 1
         {date_clause}
         """,
-        [CONSIGNMENT_CHANNEL, CONSIGNMENT_CHANNEL, *REVENUE_ELIGIBLE_STATUSES, *date_params],
+        [*[CONSIGNMENT_CHANNEL] * 3, *REVENUE_ELIGIBLE_STATUSES, *date_params],
     ).fetchone()
 
     orders_row = conn.execute(
@@ -117,6 +122,7 @@ def _eligible_order_aggregates(
         "cogs": items_row["cogs"],
         "consignment_revenue": items_row["consignment_revenue"],
         "consignment_cogs": items_row["consignment_cogs"],
+        "product_sales_gross": items_row["product_sales_gross"],
         "shipping_revenue": orders_row["shipping_revenue"],
         "packaging_cost": orders_row["packaging_cost"],
         "postage_estimated": orders_row["postage_estimated"],
@@ -273,16 +279,17 @@ def get_product_performance(
     end_date: str | None = None,
 ) -> list[dict]:
     status_clause, status_params = _revenue_eligible_status_clause()
+    line_revenue = line_revenue_sql(conn)
     query = f"""
         SELECT
             order_items.product_id,
             products.name AS product_name,
             SUM(order_items.quantity) AS units_sold,
-            SUM(order_items.list_price - order_items.discount_amount) AS total_revenue,
+            SUM({line_revenue}) AS total_revenue,
             SUM(order_items.quantity * order_items.unit_cost_at_time) AS total_cost,
             SUM(CASE WHEN orders.channel = ? THEN order_items.quantity ELSE 0 END) AS consignment_units,
             SUM(CASE WHEN orders.channel = ?
-                THEN order_items.list_price - order_items.discount_amount ELSE 0 END) AS consignment_revenue
+                THEN {line_revenue} ELSE 0 END) AS consignment_revenue
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
         JOIN products ON products.id = order_items.product_id
@@ -583,12 +590,18 @@ def get_profit_and_loss(
     waste_cost = _waste_cost(conn, start_date, end_date)
     operating_expenses = get_total_expenses(conn, start_date, end_date)
 
+    # Already inside the revenue (an explanation of it), never subtracted again.
+    discounts = discount_totals(conn, start_date, end_date)
+
     net_profit = (
         gross_profit - postage_variance - refund_losses - waste_cost - operating_expenses
     )
 
     return {
         "items_revenue": items_revenue,
+        "product_sales_gross": agg["product_sales_gross"],
+        "customer_line_discounts": discounts["line_amount"],
+        "customer_order_discounts": discounts["order_amount"],
         "product_sales_revenue": items_revenue - agg["consignment_revenue"],
         "consignment_revenue": agg["consignment_revenue"],
         "consignment_cogs": agg["consignment_cogs"],
@@ -619,7 +632,7 @@ def get_profit_and_loss_comparison(
     """The P&L of the range next to the previous period's (section 9, P&L comparison).
 
     `previous` and `change` (current − previous, every figure) are None, and
-    `expense_categories` empty, when either bound is missing or the range starts
+    `expense_categories` and `discount_reasons` empty, when either bound is missing or the range starts
     after today. `compared_end` is the last day of the range the previous period
     is measured against (today while the range is not finished, `partial`).
     """
@@ -633,6 +646,7 @@ def get_profit_and_loss_comparison(
         "compared_end": None,
         "partial": False,
         "expense_categories": [],
+        "discount_reasons": [],
     }
     if start_date is None or end_date is None:
         return result
@@ -674,6 +688,7 @@ def get_profit_and_loss_comparison(
             categories.values(),
             key=lambda row: (-row["current"], -row["previous"], row["category_name"]),
         ),
+        discount_reasons=compare_reasons(conn, (start_date, end_date), (first.isoformat(), last.isoformat())),
     )
     return result
 
@@ -864,13 +879,6 @@ _PAYMENT_REPORT_FIGURES = (
     "settlement_difference",
 )
 
-# The same customer_total formula as db/orders.py::list_orders.
-_ORDER_CUSTOMER_TOTAL_SQL = """
-    (SELECT COALESCE(SUM(order_items.list_price - order_items.discount_amount), 0)
-     FROM order_items WHERE order_items.order_id = orders.id)
-    + orders.shipping_charge
-"""
-
 
 def _sums_by_method(conn: sqlite3.Connection, query: str, params: list) -> dict:
     """{payment_method_id (None = no method): row dict} for a GROUP BY query."""
@@ -906,13 +914,14 @@ def get_payment_method_report(
     )
     eligible_placeholders = ", ".join("?" for _ in REVENUE_ELIGIBLE_STATUSES)
     paid_placeholders = ", ".join("?" for _ in PAID_STATUSES)
+    order_total = customer_total_sql(conn)
 
     eligible = _sums_by_method(
         conn,
         f"""
         SELECT orders.payment_method_id AS method_id,
                COUNT(*) AS order_count,
-               COALESCE(SUM({_ORDER_CUSTOMER_TOTAL_SQL}), 0) AS customer_total,
+               COALESCE(SUM({order_total}), 0) AS customer_total,
                COALESCE(SUM(orders.transaction_fee), 0) AS transaction_fees
         FROM orders
         WHERE orders.status IN ({eligible_placeholders}) AND orders.stock_committed = 1
@@ -940,7 +949,7 @@ def get_payment_method_report(
         conn,
         f"""
         SELECT orders.payment_method_id AS method_id,
-               COALESCE(SUM({_ORDER_CUSTOMER_TOTAL_SQL} - orders.transaction_fee), 0)
+               COALESCE(SUM({order_total} - orders.transaction_fee), 0)
                    AS pending_expected
         FROM orders
         WHERE orders.payment_method_id IS NOT NULL

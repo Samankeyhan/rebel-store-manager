@@ -8,6 +8,7 @@ import pytest
 from db import name_keys
 from db.consignees import add_consignee
 from db.categories import create_category, deactivate_category, update_category
+from db.discount_reasons import add_discount_reason
 from db.errors import ConflictError, ErrorCode, ValidationError
 from db.expenses import add_expense_category
 from db.materials import add_material, deactivate_material
@@ -56,6 +57,7 @@ CREATORS = [
     ("suppliers", add_supplier, ErrorCode.NAME_DUPLICATE, "supplier"),
     ("partners", _partner, ErrorCode.NAME_DUPLICATE, "partner"),
     ("consignees", add_consignee, ErrorCode.NAME_DUPLICATE, "consignee"),
+    ("discount_reasons", add_discount_reason, ErrorCode.NAME_DUPLICATE, "discount_reason"),
 ]
 IDS = [c[0] for c in CREATORS]
 

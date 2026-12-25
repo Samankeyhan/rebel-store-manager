@@ -273,6 +273,20 @@ class StocktakeAfterSaleDetails(_Details):
     stocktake_date: str
 
 
+class OrderDiscountTooLargeDetails(_Details):
+    amount: int
+    items_total: int
+
+
+class DiscountReasonNotFoundDetails(_Details):
+    discount_reason_id: int
+
+
+class DiscountReasonInactiveDetails(_Details):
+    discount_reason_id: int
+    discount_reason_name: str
+
+
 class ConsigneeInactiveDetails(_Details):
     consignee_id: int
     consignee_name: str
@@ -648,6 +662,9 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.FULFIL_STOCK_SHORT: FulfilStockShortDetails,
     C.FULFIL_DATE_BEFORE_ORDER: FulfilDateBeforeOrderDetails,
     C.STOCK_WANTED_BY_WAITING: StockWantedByWaitingDetails,
+    C.ORDER_DISCOUNT_TOO_LARGE: OrderDiscountTooLargeDetails,
+    C.DISCOUNT_REASON_NOT_FOUND: DiscountReasonNotFoundDetails,
+    C.DISCOUNT_REASON_INACTIVE: DiscountReasonInactiveDetails,
 }
 
 

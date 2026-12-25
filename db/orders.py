@@ -15,7 +15,17 @@ from db.connection import next_counter, transaction
 from db.costing import check_money, check_quantity
 from db.constants import VALID_CHANNELS, VALID_STATUSES  # re-exported for existing importers
 from db.errors import ConflictError, ErrorCode, InsufficientStockError, NotFoundError, ValidationError
+from db.discount_reasons import reason_names, resolve_reason
 from db.materials import get_material
+from db.order_discount import (
+    COLUMNS as ORDER_DISCOUNT_COLUMNS,
+    clean_order_discount,
+    discount_view,
+    line_revenue,
+    line_revenue_sql,
+    plan_order_discount,
+    stored_discount,
+)
 from db.packaging import calculate_kit_cost, get_kit
 from db.payment_methods import (
     PAID_STATUSES,
@@ -91,15 +101,8 @@ def _validate_non_negative(value: int, field_name: str) -> None:
         raise ValidationError(f"{field_name} must be >= 0, got {value}", field=field_name)
 
 
-def _line_revenue(list_price: int, discount_amount: int) -> int:
-    return list_price - discount_amount
-
-
 def compute_order_revenue(order: sqlite3.Row, items: list[sqlite3.Row]) -> int:
-    items_total = sum(
-        _line_revenue(item["list_price"], item["discount_amount"]) for item in items
-    )
-    return items_total + order["shipping_charge"]
+    return sum(line_revenue(item) for item in items) + order["shipping_charge"]
 
 
 def compute_order_profit(order: sqlite3.Row, items: list[sqlite3.Row]) -> int:
@@ -375,6 +378,7 @@ def record_order(
     payment_reference: str | None = None,
     paid_date: str | None = None,
     awaiting_materials: bool = False,
+    order_discount: dict | None = None,
 ) -> int:
     """A payment method is required (explicit, or the channel default): no method is
     PAYMENT_METHOD_REQUIRED, for every status. transaction_fee None means computed from
@@ -386,7 +390,9 @@ def record_order(
     awaiting_materials: record the sale as waiting for materials (section 25): only PENDING / PAID, no postage override,
     and only when something is short or older waiting orders need what it would take (409 ORDER_NOT_SHORT otherwise);
     a normal sale that would leave them shorter is refused (409 STOCK_WANTED_BY_WAITING). A waiting order takes no stock, freezes no cost and is
-    in no report until `awaiting.fulfil_orders` books it."""
+    in no report until `awaiting.fulfil_orders` books it.
+    order_discount: {amount | percent_bps, reason_id | reason}, one discount on the whole sale (`db/order_discount.py`),
+    taken after the line discounts; an item takes discount_reason_id (a preset) or discount_reason (typed)."""
     _validate_channel(channel)
     _validate_creation_status(status)
     if awaiting_materials:
@@ -410,6 +416,8 @@ def record_order(
             field="paid_date",
             code=ErrorCode.PAID_DATE_NOT_ALLOWED,
         )
+
+    requested_discount = clean_order_discount(order_discount)
 
     if not items:
         raise ValidationError("An order must have at least one item", field="items")
@@ -465,7 +473,6 @@ def record_order(
             quantity = item["quantity"]
             unit_price = item["unit_price"]
             discount_amount = item.get("discount_amount", 0)
-            discount_reason = item.get("discount_reason")
 
             product = get_product(conn, product_id)
             if product is None:
@@ -502,6 +509,10 @@ def record_order(
                     field="discount_amount",
                 )
 
+            reason_id, reason = resolve_reason(
+                conn, item.get("discount_reason_id"), item.get("discount_reason"), f"items.{index - 1}", "discount_reason"
+            )
+
             # Legacy display value stored in order_items.unit_price: the floor of the
             # discounted price per unit. Nothing reads it for money; screens and the
             # invoice show the list unit price (`list_unit_price`, derived in get_order).
@@ -516,11 +527,16 @@ def record_order(
                     "quantity": quantity,
                     "list_price": list_price,
                     "discount_amount": discount_amount,
-                    "discount_reason": discount_reason,
+                    "discount_reason": reason,
+                    "discount_reason_id": reason_id,
                     "unit_price": legacy_discounted_unit_price,
                     "unit_cost_at_time": placeholder_unit_cost,
                 }
             )
+
+        discount_columns, shares = plan_order_discount(conn, validated_items, requested_discount)
+        for item, share in zip(validated_items, shares):
+            item["order_discount_share"] = share
 
         if paid_fields:
             _check_month_open(conn, method, paid_day)
@@ -536,10 +552,7 @@ def record_order(
                 conn, [{"product_id": p, "quantity": q} for p, q in needed.items()], resolved_kit_id
             )["short"])
 
-        customer_total = shipping_charge + sum(
-            _line_revenue(item["list_price"], item["discount_amount"])
-            for item in validated_items
-        )
+        customer_total = shipping_charge + sum(line_revenue(item) for item in validated_items)
         check_money(customer_total, "shipping_charge")
         if transaction_fee is None:
             transaction_fee = compute_fee(customer_total, method) if method else 0
@@ -558,6 +571,8 @@ def record_order(
         ]
         insert_columns.extend(paid_fields)
         insert_values.extend(paid_fields.values())
+        insert_columns.extend(discount_columns)
+        insert_values.extend(discount_columns.values())
         placeholder_list = ["?"] * len(insert_values)
         # ordered_at = the sale moment = order_date, written together (one statement: the same `now`).
         insert_columns.extend(["order_date", "ordered_at"])
@@ -579,8 +594,8 @@ def record_order(
                 """
                 INSERT INTO order_items
                     (order_id, product_id, quantity, list_price, discount_amount,
-                     discount_reason, unit_price, unit_cost_at_time)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     discount_reason, discount_reason_id, order_discount_share, unit_price, unit_cost_at_time)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     order_id,
@@ -589,6 +604,8 @@ def record_order(
                     item["list_price"],
                     item["discount_amount"],
                     item["discount_reason"],
+                    item["discount_reason_id"],
+                    item["order_discount_share"],
                     item["unit_price"],
                     item["unit_cost_at_time"],
                 ),
@@ -644,10 +661,28 @@ def _correction_links(conn: sqlite3.Connection, order: sqlite3.Row) -> dict:
     }
 
 
+def _with_order_discount(order: dict, names: dict[int, str]) -> dict:
+    """The order row with `order_discount` (its amount, percent and reason, or None) in place of the stored columns."""
+    view = discount_view(stored_discount(order), names)
+    return {**{key: value for key, value in order.items() if key not in ORDER_DISCOUNT_COLUMNS}, "order_discount": view}
+
+
+def _with_line_reason(item: dict, names: dict[int, str]) -> dict:
+    """The line with the reason to show: its preset's name now, else the typed text."""
+    reason_id = item.get("discount_reason_id")
+    return {
+        **item,
+        "discount_reason_id": reason_id,
+        "discount_reason": names.get(reason_id) if reason_id is not None else item["discount_reason"],
+        "order_discount_share": item.get("order_discount_share", 0),
+    }
+
+
 def get_order(conn: sqlite3.Connection, order_id: int) -> dict:
     """The order, its items and totals. Each item carries `list_unit_price`
     (what customers see); its `unit_price` is the legacy floored discounted
-    value and must not be shown. The order carries the correction links both ways."""
+    value and must not be shown. The order carries the correction links both ways and
+    `order_discount` (None, or its amount, percent and reason); an item's `discount_reason` is the name to show."""
     order = conn.execute(
         """
         SELECT orders.*, payment_methods.name AS payment_method_name
@@ -661,7 +696,8 @@ def get_order(conn: sqlite3.Connection, order_id: int) -> dict:
         raise NotFoundError(f"Order with id {order_id} does not exist")
 
     items = _fetch_order_items(conn, order_id)
-    order_dict = dict(order)
+    names = reason_names(conn)
+    order_dict = _with_order_discount(dict(order), names)
     order_dict.update(_correction_links(conn, order))
     order_dict["awaiting_materials"] = int(_is_awaiting(order))
     order_dict["sale_moment"] = order_dict.get("ordered_at") or order_dict["order_date"]
@@ -673,7 +709,9 @@ def get_order(conn: sqlite3.Connection, order_id: int) -> dict:
         order_dict["consignment_payment"] = _consignment_payment(compute_order_revenue(order, items), paid)
     return {
         "order": order_dict,
-        "items": [{**item, "list_unit_price": list_unit_price(item)} for item in map(dict, items)],
+        "items": [
+            {**_with_line_reason(item, names), "list_unit_price": list_unit_price(item)} for item in map(dict, items)
+        ],
         "customer_total": compute_order_revenue(order, items),
         # A waiting order has no frozen costs yet: no profit until it is fulfilled (section 25).
         "profit": None if _no_frozen_costs(order) else compute_order_profit(order, items),
@@ -729,13 +767,13 @@ def list_orders(
         SELECT
             orders.*,
             payment_methods.name AS payment_method_name,
-            COALESCE(SUM(order_items.list_price - order_items.discount_amount), 0)
+            COALESCE(SUM({line_revenue}), 0)
                 + orders.shipping_charge AS customer_total,
             CASE
                 WHEN orders.status IN ('DRAFT', 'CANCELLED', 'VOIDED') THEN NULL
                 WHEN orders.status IN ('PENDING', 'PAID') AND orders.stock_committed = 0 THEN NULL
                 ELSE
-                    COALESCE(SUM(order_items.list_price - order_items.discount_amount), 0)
+                    COALESCE(SUM({line_revenue}), 0)
                     + orders.shipping_charge
                     - COALESCE(SUM(order_items.quantity * order_items.unit_cost_at_time), 0)
                     - orders.packaging_cost - orders.postage_cost - orders.transaction_fee
@@ -745,7 +783,7 @@ def list_orders(
         LEFT JOIN order_items ON order_items.order_id = orders.id
         LEFT JOIN payment_methods ON payment_methods.id = orders.payment_method_id
         WHERE 1=1
-    """.replace("{consignment_paid}", consignment_paid)
+    """.replace("{consignment_paid}", consignment_paid).replace("{line_revenue}", line_revenue_sql(conn))
     params: list = []
 
     if payment_method_id is not None:
@@ -787,9 +825,10 @@ def list_orders(
     """
 
     rows = conn.execute(query, params).fetchall()
+    names = reason_names(conn)
     orders = []
     for row in rows:
-        order = dict(row)
+        order = _with_order_discount(dict(row), names)
         paid = order.pop("consignment_paid")
         order["consignment_payment"] = None
         order["awaiting_materials"] = int(_is_awaiting(order))

@@ -3,8 +3,8 @@ fields, lines, quantities and the packaging kit of an order change without a voi
 stays; `order_voids.correct_order` is no longer needed for a wrong product or quantity. No settlement row is written.
 
 Fields (`EDITABLE_FIELDS`):
-- items (money): the full list of lines as {product_id, quantity, unit_price, discount_amount, discount_reason}, at least
-  one, one per product (ORDER_DUPLICATE_ITEM). A quantity may change, a product may be added or removed; the stock and
+- items (money): the full list of lines as {product_id, quantity, unit_price, discount_amount, discount_reason or
+  discount_reason_id}, at least one, one per product (ORDER_DUPLICATE_ITEM). A quantity may change, a product may be added or removed; the stock and
   the line's frozen cost follow `order_edit_lines` (units back at their lot costs, units taken at today's cost; refused
   with RECIPE_CHANGED_SINCE_SALE, PRODUCT_INACTIVE, PRODUCT_NO_UNIT_COST, PRODUCT_NO_RECIPE, INSUFFICIENT_STOCK).
   list_price = quantity × unit_price; revenue, customer_total and the fee (recomputed unless transaction_fee is given)
@@ -12,10 +12,13 @@ Fields (`EDITABLE_FIELDS`):
 - packaging_kit_id (money): a kit id or None. The order's open PACKAGING lots come back and the new kit is taken, in
   the same `StockPlan` as the lines (`order_edit_stock`: stock, costs, counted items, packaging_cost); refused with
   INSUFFICIENT_STOCK when a material is short, PACKAGING_KIT_INACTIVE / PACKAGING_KIT_NOT_FOUND for the kit.
+- order_discount (money): {amount | percent_bps, reason_id | reason} or None (no discount), section 7. When the lines
+  change and it is not sent, a percent is computed again from the new lines and an amount stays; the lines' shares are
+  allocated again either way (`order_discount.plan_order_discount`). More than the lines: ORDER_DISCOUNT_TOO_LARGE.
 - money/date: order_date (a local day; a new day is stored as a sale of that day: now for today, else 23:59:59 local,
   `timeutil.day_sale_moment`), payment_method_id (active, never None),
-  transaction_fee (only with payment_method_id, shipping_charge or items: keeps a hand fee), paid_date,
-  shipping_charge, postage_cost. A method, shipping or line price change recomputes the fee from the method's current
+  transaction_fee (only with payment_method_id, shipping_charge, order_discount or items: keeps a hand fee), paid_date,
+  shipping_charge, postage_cost. A method, shipping, line price or order discount change recomputes the fee from the method's current
   rule unless
   transaction_fee is given; a method or paid_date change on a paid order recomputes expected_settlement_date and
   the paid Jalali month (`orders._paid_fields`). A paid order with no paid_date (a legacy order) that gets a
@@ -44,6 +47,15 @@ from db.connection import transaction
 from db.costing import check_money, check_quantity
 from db.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.awaiting import is_awaiting
+from db.discount_reasons import reason_names
+from db.order_discount import (
+    COLUMNS as ORDER_DISCOUNT_COLUMNS,
+    as_request,
+    clean_order_discount,
+    discount_view,
+    plan_order_discount,
+    stored_discount,
+)
 from db.order_voids import return_to_waiting
 from db.waiting_stock import keeps_waiting_stock
 from db.order_edit_awaiting import plan_lines_awaiting
@@ -71,14 +83,15 @@ from db.timeutil import day_sale_moment, local_day, parse_calendar_date, refuse_
 TEXT_FIELDS = ("payment_reference", "customer_name", "notes")
 MONEY_DATE_FIELDS = (
     "order_date", "payment_method_id", "transaction_fee", "paid_date", "shipping_charge", "postage_cost",
-    "items", "packaging_kit_id",
+    "items", "packaging_kit_id", "order_discount",
 )
 EDITABLE_FIELDS = (
     "order_date", "payment_method_id", "transaction_fee", "payment_reference", "paid_date",
     "shipping_charge", "postage_cost", "customer_name", "notes", "items", "packaging_kit_id",
+    "order_discount",
 )
 # The fields whose change recomputes the fee (and so may come with a hand transaction_fee).
-_FEE_FIELDS = ("payment_method_id", "shipping_charge", "items")
+_FEE_FIELDS = ("payment_method_id", "shipping_charge", "items", "order_discount")
 # Money/date fields a settled order may still change: they are not part of the settlement.
 SETTLED_EDITABLE = ("postage_cost",)
 MAX_TEXT_LENGTH = 500
@@ -86,6 +99,7 @@ MAX_TEXT_LENGTH = 500
 _COLUMN_FIELD = {
     "expected_settlement_date": "paid_date", "paid_jalali_year": "paid_date", "paid_jalali_month": "paid_date",
     "packaging_cost": "packaging_kit_id",
+    **{column: "order_discount" for column in ORDER_DISCOUNT_COLUMNS},
 }
 
 
@@ -143,12 +157,14 @@ def _clean(conn: sqlite3.Connection, changes: dict) -> dict:
         raise ValidationError("Nothing to edit", field="order")
     if "transaction_fee" in changes and not set(_FEE_FIELDS) & changes.keys():
         raise ValidationError(
-            "transaction_fee is only edited with payment_method_id, shipping_charge or items", field="transaction_fee"
+            "transaction_fee is only edited with payment_method_id, shipping_charge, order_discount or items", field="transaction_fee"
         )
     clean: dict = {}
     for key, value in changes.items():
         if key == "items":
             clean[key] = _clean_items(value)
+        elif key == "order_discount":
+            clean[key] = clean_order_discount(value)
         elif key == "packaging_kit_id":
             clean[key] = None if value is None else _int(value, key)
         elif key in TEXT_FIELDS:
@@ -178,7 +194,8 @@ def _clean_items(value) -> list[dict]:
     for index, line in enumerate(value):
         if not isinstance(line, dict):
             raise ValidationError("Each item must be an object", field=f"items.{index}")
-        unknown = [key for key in line if key not in ("product_id", "quantity", "unit_price", "discount_amount", "discount_reason")]
+        unknown = [key for key in line if key not in ("product_id", "quantity", "unit_price", "discount_amount", "discount_reason",
+                                                      "discount_reason_id")]
         if unknown:
             raise ValidationError(f"Cannot edit: {', '.join(unknown)}", field=f"items.{index}.{unknown[0]}")
         product_id = _int(line.get("product_id"), f"items.{index}.product_id")
@@ -203,6 +220,7 @@ def _clean_items(value) -> list[dict]:
         lines.append({
             "index": index, "product_id": product_id, "quantity": quantity, "list_price": list_price,
             "discount_amount": discount, "discount_reason": _text(line.get("discount_reason"), f"items.{index}.discount_reason"),
+            "discount_reason_id": line.get("discount_reason_id"),
         })
     return lines
 
@@ -279,12 +297,28 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
                 columns["packaging_cost"] = cost
     item_updates = line_plan.changed if line_plan else False
 
+    # The order discount follows the lines: what was asked, else what is stored (a percent is computed again).
+    old_discount = stored_discount(order)
+    requested_discount = clean["order_discount"] if "order_discount" in clean else as_request(old_discount)
+    new_discount, shares = plan_order_discount(conn, new_items, requested_discount, old_discount)
+    columns.update({column: value for column, value in new_discount.items() if value != old_discount[column]})
+    share_updates = []  # (share, line id) of stored lines whose part of it changes
+    for number, (item, share) in enumerate(zip(new_items, shares)):
+        if item["order_discount_share"] == share:
+            continue
+        if line_plan is None:
+            new_items[number] = {**dict(item), "order_discount_share": share}
+        else:
+            item["order_discount_share"] = share  # the row an update or an insert of the plan writes
+        if item["id"] is not None:
+            share_updates.append((share, item["id"]))
+
     after = {**dict(order), **columns}
     customer_total = compute_order_revenue(after, new_items)
     check_money(customer_total, "shipping_charge")
     if "transaction_fee" in clean:
         fee = clean["transaction_fee"]
-    elif ("payment_method_id" in columns or "shipping_charge" in columns or item_updates) and method is not None:
+    elif (item_updates or {"payment_method_id", "shipping_charge", "order_discount_amount"} & columns.keys()) and method is not None:
         fee = compute_fee(customer_total, method)
     else:
         fee = order["transaction_fee"]
@@ -319,6 +353,8 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
         else (compute_order_profit(order, items), compute_order_profit(after, new_items))
     )
 
+    names = reason_names(conn)
+
     def _figure(before, value):
         return {"before": before, "after": value}
 
@@ -335,6 +371,8 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
             for key in EDITABLE_FIELDS
             if key in columns
         ],
+        # its amount, percent and reason, before and after (equal when it does not change; None = no order discount)
+        "order_discount": _figure(discount_view(old_discount, names), discount_view(new_discount, names)),
         "figures": {
             "order_day": _figure(old_day.isoformat(), new_day.isoformat()),
             "customer_total": _figure(compute_order_revenue(order, items), customer_total),
@@ -352,7 +390,7 @@ def _plan(conn: sqlite3.Connection, order: sqlite3.Row, changes: dict) -> tuple[
         "lines": line_plan.views if line_plan else [],
         "stock": stock_result["rows"] if stock_result else [],
     }
-    return columns, preview, checks, {"lines": line_plan, "stock": stock_result}
+    return columns, preview, checks, {"lines": line_plan, "stock": stock_result, "shares": share_updates}
 
 
 def _settlement_amount(order, customer_total: int) -> int | None:
@@ -486,17 +524,23 @@ def edit_order(conn: sqlite3.Connection, order_id: int, awaiting_materials: bool
                 new = update["after"]
                 conn.execute(
                     "UPDATE order_items SET quantity = ?, list_price = ?, discount_amount = ?, discount_reason = ?, "
-                    "unit_price = ?, unit_cost_at_time = ? WHERE id = ?",
+                    "discount_reason_id = ?, order_discount_share = ?, unit_price = ?, unit_cost_at_time = ? WHERE id = ?",
                     (new["quantity"], new["list_price"], new["discount_amount"], new["discount_reason"],
-                     new["unit_price"], new["unit_cost_at_time"], new["id"]),
+                     new["discount_reason_id"], new["order_discount_share"], new["unit_price"], new["unit_cost_at_time"], new["id"]),
                 )
             for new in lines.inserts:
                 conn.execute(
                     "INSERT INTO order_items (order_id, product_id, quantity, list_price, discount_amount, discount_reason, "
-                    "unit_price, unit_cost_at_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "discount_reason_id, order_discount_share, unit_price, unit_cost_at_time) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (order_id, new["product_id"], new["quantity"], new["list_price"], new["discount_amount"],
-                     new["discount_reason"], new["unit_price"], new["unit_cost_at_time"]),
+                     new["discount_reason"], new["discount_reason_id"], new["order_discount_share"], new["unit_price"],
+                     new["unit_cost_at_time"]),
                 )
+        written = {update["after"]["id"] for update in lines.updates} if lines is not None else set()
+        for share, item_id in extra["shares"]:
+            if item_id not in written:
+                conn.execute("UPDATE order_items SET order_discount_share = ? WHERE id = ?", (share, item_id))
         if extra["stock"] is not None:
             apply_stock(conn, order, extra["stock"])
         if columns:

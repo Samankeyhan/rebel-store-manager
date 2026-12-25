@@ -9,6 +9,7 @@ from db.audit import audited
 from db.connection import transaction
 from db.costing import check_money
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
+from db.order_discount import customer_total_sql
 from db.payment_methods import PAID_STATUSES, compute_expected_settlement_date, get_payment_method
 from db.timeutil import parse_calendar_date, today_local
 
@@ -16,20 +17,16 @@ MONTHLY_RULE = "DAY_OF_NEXT_MONTH"
 
 UPDATABLE_FIELDS = ("amount_received", "settled_date", "note")
 
-# The same customer_total formula as db/orders.py::list_orders.
-_CUSTOMER_TOTAL_SQL = """
-    (SELECT COALESCE(SUM(order_items.list_price - order_items.discount_amount), 0)
-     FROM order_items WHERE order_items.order_id = orders.id)
-    + orders.shipping_charge
-"""
 
-_ORDER_COLUMNS_SQL = f"""
+def _order_columns_sql(conn: sqlite3.Connection) -> str:
+    return f"""
     orders.id, orders.invoice_number, orders.order_date, orders.paid_date,
     orders.customer_name, orders.channel, orders.status, orders.payment_method_id,
     orders.expected_settlement_date, orders.paid_jalali_year, orders.paid_jalali_month,
     orders.settlement_id, orders.transaction_fee, orders.payment_reference,
-    {_CUSTOMER_TOTAL_SQL} AS customer_total
+    {customer_total_sql(conn)} AS customer_total
 """
+
 
 _PENDING_ORDER_KEYS = (
     "id", "invoice_number", "order_date", "paid_date", "customer_name", "channel",
@@ -70,7 +67,7 @@ def _paid_placeholders() -> str:
 
 def _pending_orders(conn: sqlite3.Connection, payment_method_id: int | None) -> list[dict]:
     query = f"""
-        SELECT {_ORDER_COLUMNS_SQL}
+        SELECT {_order_columns_sql(conn)}
         FROM orders
         WHERE orders.payment_method_id IS NOT NULL
           AND orders.status IN ({_paid_placeholders()})
@@ -278,7 +275,7 @@ def _orders_for_subset(
 
     placeholders = ", ".join("?" for _ in order_ids)
     rows = conn.execute(
-        f"SELECT {_ORDER_COLUMNS_SQL} FROM orders WHERE orders.id IN ({placeholders})",
+        f"SELECT {_order_columns_sql(conn)} FROM orders WHERE orders.id IN ({placeholders})",
         list(order_ids),
     ).fetchall()
     found = {row["id"]: _with_expected(row) for row in rows}
@@ -344,7 +341,7 @@ def _orders_for_month(
 
     rows = conn.execute(
         f"""
-        SELECT {_ORDER_COLUMNS_SQL}
+        SELECT {_order_columns_sql(conn)}
         FROM orders
         WHERE orders.payment_method_id = ?
           AND orders.status IN ({_paid_placeholders()})
@@ -476,7 +473,7 @@ def _fetch_settlement(conn: sqlite3.Connection, settlement_id: int) -> sqlite3.R
 def _settlement_orders(conn: sqlite3.Connection, settlement_id: int) -> list[dict]:
     rows = conn.execute(
         f"""
-        SELECT {_ORDER_COLUMNS_SQL}
+        SELECT {_order_columns_sql(conn)}
         FROM orders
         WHERE orders.settlement_id = ?
         ORDER BY orders.paid_date, orders.order_date, orders.id

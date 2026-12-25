@@ -58,12 +58,12 @@ def test_the_upgrade_keeps_every_order_leaves_ordered_at_null_and_logs_nothing(d
     conn = get_connection(db_at_017)
     try:
         after = [dict(r) for r in conn.execute("SELECT * FROM orders ORDER BY id")]
-        assert [{k: v for k, v in row.items() if k != "ordered_at"} for row in after] == before
+        assert [{k: v for k, v in row.items() if k != "ordered_at" and not k.startswith("order_discount_")} for row in after] == before
         assert all(row["ordered_at"] is None for row in after)
-        assert list(after[0])[-1] == "ordered_at"  # the new column comes last
+        assert [k for k in after[0] if not k.startswith("order_discount_")][-1] == "ordered_at"  # it came last (021 adds more)
         assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == audit_before
         assert conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'orders'").fetchone()[0] == seq_before
-        assert conn.execute("SELECT filename FROM schema_migrations ORDER BY id DESC LIMIT 1").fetchone()[0].startswith("020_")
+        assert conn.execute("SELECT filename FROM schema_migrations ORDER BY id DESC LIMIT 1").fetchone()[0].startswith("021_")
         assert stale_audit_tables(conn) == []
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:

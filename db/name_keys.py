@@ -23,6 +23,7 @@ NAME_KEY_TABLES = {
     "packaging_kits": "packaging_kit",
     "expense_categories": "expense_category",
     "consignees": "consignee",
+    "discount_reasons": "discount_reason",
 }
 
 # Columns that, with the key, make a name unique: categories are unique among siblings.

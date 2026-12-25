@@ -19,8 +19,11 @@ from db.consignments import get_consignment_summary
 from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_half_even
 from db.distributions import compute_share_amounts, get_distributable_by_month, get_profit_distribution
 from db import loans as loans_db
+from db.discount_reasons import reason_names
+from db.discount_report import get_discount_report
 from db.money_position import get_money_position
 from db.name_keys import find_name_collisions
+from db.order_discount import allocate, amount_of, line_net, line_revenue
 from db.order_lots import LOT_REASONS, replay
 from db.partner_balances import get_partner_balances
 from db.partner_shares import load_share_sets, set_in_force
@@ -1361,6 +1364,61 @@ def check_loans(conn: sqlite3.Connection, schema: int) -> CheckResult:
     return result
 
 
+# ------------------------------------------------------------------ s. order discounts
+
+
+def check_order_discounts(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 7: the lines' shares are what the allocation gives and add up to the order discount; a percent gives its amount;
+    reasons name an existing preset; none on a consignment sale; the discounts report equals the P&L's discounts."""
+    result = CheckResult("s", "Order discounts")
+    presets = reason_names(conn)
+    items_of: dict[int, list] = defaultdict(list)
+    for item in conn.execute("SELECT * FROM order_items ORDER BY id"):
+        items_of[item["order_id"]].append(item)
+        if item["discount_reason_id"] is not None and item["discount_reason_id"] not in presets:
+            result.fails.append(Row("order_items", item["id"], "discount_reason_id", item["discount_reason_id"], "an existing reason"))
+    discounted = 0
+    for order in conn.execute("SELECT * FROM orders ORDER BY id"):
+        amount, bps, items = order["order_discount_amount"], order["order_discount_bps"], items_of[order["id"]]
+        discounted += amount > 0
+        base = sum(line_net(item) for item in items)
+        if not 0 <= amount <= base:
+            result.fails.append(Row("orders", order["id"], "order_discount_amount", amount, f"0 .. {base}"))
+            continue
+        if bps is not None and amount != amount_of(base, None, bps):
+            result.fails.append(_money_row("orders", order["id"], "order_discount_amount", amount, amount_of(base, None, bps),
+                                           f"{bps} basis points of {base}"))
+        if amount == 0 and (bps, order["order_discount_reason_id"], order["order_discount_reason"]) != (None, None, None):
+            result.fails.append(Row("orders", order["id"], "order_discount", "a percent or a reason", None, note="no discount amount"))
+        if order["order_discount_reason_id"] is not None and order["order_discount_reason_id"] not in presets:
+            result.fails.append(Row("orders", order["id"], "order_discount_reason_id", order["order_discount_reason_id"],
+                                    "an existing reason"))
+        if amount and order["channel"] == "CONSIGNMENT":
+            result.fails.append(Row("orders", order["id"], "order_discount_amount", amount, 0, amount, "a consignment sale"))
+        shares = sum(item["order_discount_share"] for item in items)
+        if shares != amount:
+            result.fails.append(_money_row("orders", order["id"], "sum of the lines' shares", shares, amount, "the order discount"))
+        for item, share in zip(items, allocate(amount, [line_net(item) for item in items])):
+            if item["order_discount_share"] != share:
+                result.fails.append(_money_row("order_items", item["id"], "order_discount_share", item["order_discount_share"],
+                                               share, f"the allocation of order {order['id']}"))
+            if line_revenue(item) < 0 or item["order_discount_share"] < 0:
+                result.fails.append(Row("order_items", item["id"], "order_discount_share", item["order_discount_share"],
+                                        f"0 .. {line_net(item)}"))
+    pnl, report = get_profit_and_loss(conn), get_discount_report(conn)
+    for field, stored in (("line_amount", pnl["customer_line_discounts"]), ("order_amount", pnl["customer_order_discounts"])):
+        for label, total in (("total", report[field]), ("sum of reasons", sum(r[field] for r in report["reasons"])),
+                             ("sum of months", sum(m[field] for m in report["months"]))):
+            if total != stored:
+                result.fails.append(_money_row("discounts report", label, field, total, stored, "the P&L's customer discounts"))
+    net = pnl["product_sales_gross"] - pnl["customer_line_discounts"] - pnl["customer_order_discounts"]
+    if net != pnl["product_sales_revenue"]:
+        result.fails.append(_money_row("profit_and_loss", "all time", "gross - discounts", net, pnl["product_sales_revenue"],
+                                       "product_sales_revenue"))
+    result.summary = f"{discounted} orders with an order discount"
+    return result
+
+
 @dataclass(frozen=True)
 class Check:
     key: str
@@ -1391,6 +1449,7 @@ CHECKS = [
     Check("p", "Partner money", 19, check_partner_money, "withdrawals, share sets and closings exist from migration 019"),
     Check("q", "Money position", 20, check_money_position, "has and owes include loans from migration 020"),
     Check("r", "Loans", 20, check_loans, "loans exist from migration 020"),
+    Check("s", "Order discounts", 21, check_order_discounts, "order discounts exist from migration 021"),
 ]
 
 

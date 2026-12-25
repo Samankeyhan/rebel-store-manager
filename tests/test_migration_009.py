@@ -50,6 +50,8 @@ MONEY_SINCE_RIAL = {
     "bank_balances": ("amount", "materials_value_at_cost", "products_value_at_cost"),  # 019
     "loans": ("principal", "upfront_fee", "deposit_amount", "installment_amount"),  # 020
     "loan_payments": ("amount", "principal_part", "interest_part"),  # 020
+    "orders": ("order_discount_amount",),  # 021
+    "order_items": ("order_discount_share",),  # 021
 }
 
 OLD_STAMP = "2025-01-02 03:04:05"
@@ -329,6 +331,8 @@ def test_every_numeric_column_is_classified(tmp_path):
         "set_id", "basis_points", "distribution_share_id",
         # 020 (loans): a count of installments, a rate in basis points, links
         "installment_count", "rate_bps", "fee_expense_id", "loan_id", "interest_expense_id",
+        # 021 (order discount): a percent in basis points, links
+        "order_discount_bps", "order_discount_reason_id", "discount_reason_id",
     }
     db_path = tmp_path / "shop.db"
     init_db(str(db_path))

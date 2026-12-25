@@ -96,7 +96,7 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
     assert LATEST not in _applied(db_path)
 
     # Without the startup event (no `with`), nothing applies the newest
-    # migration: it is not recorded, and there is no loans table yet (020).
+    # migration: it is not recorded, and there is no discount_reasons table yet (021).
     # (Earlier migrations added the columns /products and /production
     # need, and reads 500'd without them.)
     assert _applied(db_path) == ALL_MIGRATIONS[:-1]
@@ -109,7 +109,8 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
     assert "consignees" in _tables(db_path)
     assert "consignee_id" in _columns(db_path, "orders")
     assert "ordered_at" in _columns(db_path, "orders")
-    assert "partner_movements" in _tables(db_path) and "loans" not in _tables(db_path)
+    assert "partner_movements" in _tables(db_path) and "loans" in _tables(db_path)
+    assert "discount_reasons" not in _tables(db_path) and "order_discount_amount" not in _columns(db_path, "orders")
     assert "min_stock" in _columns(db_path, "materials")
     assert "fee_cap" in _columns(db_path, "payment_methods")
     assert _setting(db_path, "default_shipping_charge") == "1800000"
@@ -155,6 +156,8 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
     assert {"partner_movements", "partner_share_sets", "period_closings", "bank_balances"} <= _tables(db_path)
     # 020: loans, and the category of their interest and fees
     assert {"loans", "loan_payments"} <= _tables(db_path) and _setting(db_path, "loan_expense_category_id") is not None
+    # 021: the order discount and its reasons
+    assert "discount_reasons" in _tables(db_path) and "order_discount_share" in _columns(db_path, "order_items")
     # 018: the moment of the sale, NULL on every order that existed before it
     assert "ordered_at" in _columns(db_path, "orders")
     conn = get_connection(str(db_path))

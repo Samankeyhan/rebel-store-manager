@@ -20,12 +20,14 @@ Per product (one line per product):
   round_half_even(max(0, old_qty × old_cost − value given back) / new_qty), the value given back being each closed lot at
   its frozen cost (no frozen cost: the line's cost for finished units, the material's cost now for materials) plus the
   made units' SERVICE materials at their price now. A line whose quantity does not change keeps its cost.
+The lines' shares of the order discount are set by `order_edits` over `LinePlan.after`, never here.
 A refusal of a line (state, not input) is collected in `refusals` and the line's stock is left out; the caller reports them
 all (preview `blockers`) and the write raises the first. Input errors raise at once."""
 
 import sqlite3
 from fractions import Fraction
 
+from db.discount_reasons import resolve_reason
 from db.costing import exact_quantity, round_half_even
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.order_edit_stock import LotsShort, StockPlan
@@ -247,6 +249,14 @@ def _view(row: dict) -> dict:
     }
 
 
+def _set_reason(conn, row: dict | None, line: dict) -> tuple:
+    """(preset id, typed text) of the line's own discount; what the stored line has now stays when it is sent again."""
+    kept = (row["discount_reason_id"], row["discount_reason"]) if row else (None, None)
+    return resolve_reason(
+        conn, line["discount_reason_id"], line["discount_reason"], f"items.{line['index']}", "discount_reason", kept
+    )
+
+
 def _assemble(conn, plan: LinePlan, state: dict, stored: list[dict], lines: list[dict]) -> None:
     after_by_product: dict[int, dict] = {}
     for line in lines:
@@ -257,10 +267,12 @@ def _assemble(conn, plan: LinePlan, state: dict, stored: list[dict], lines: list
         if st["refused"] or quantity == st["qty0"]:
             cost = row["unit_cost_at_time"] if row else 0
         name = row["product_name"] if row else get_product(conn, line["product_id"])["name"]
+        reason_id, reason = _set_reason(conn, row, line)
         new = {
             **(row or {"id": None, "order_id": None, "product_id": line["product_id"]}),
             "product_name": name, "quantity": quantity, "list_price": line["list_price"],
-            "discount_amount": line["discount_amount"], "discount_reason": line["discount_reason"],
+            "discount_amount": line["discount_amount"], "discount_reason": reason,
+            "discount_reason_id": reason_id, "order_discount_share": row["order_discount_share"] if row else 0,
             "unit_price": _legacy_unit_price(line["list_price"], line["discount_amount"], quantity),
             "unit_cost_at_time": cost,
         }
@@ -271,8 +283,11 @@ def _assemble(conn, plan: LinePlan, state: dict, stored: list[dict], lines: list
                                "before": None, "after": _view(new)})
             continue
         old_reason = (row["discount_reason"] or "").strip() or None
-        old_key = (row["quantity"], row["list_price"], row["discount_amount"], old_reason, row["unit_cost_at_time"])
-        new_key = (new["quantity"], new["list_price"], new["discount_amount"], new["discount_reason"], new["unit_cost_at_time"])
+        new_reason = (new["discount_reason"] or "").strip() or None
+        old_key = (row["quantity"], row["list_price"], row["discount_amount"], row["discount_reason_id"], old_reason,
+                   row["unit_cost_at_time"])
+        new_key = (new["quantity"], new["list_price"], new["discount_amount"], new["discount_reason_id"], new_reason,
+                   new["unit_cost_at_time"])
         if old_key != new_key:
             plan.updates.append({"before": row, "after": new})
             plan.views.append({"change": "changed", "product_id": row["product_id"], "product_name": name,

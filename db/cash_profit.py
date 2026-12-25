@@ -16,6 +16,7 @@ from db.consignments import lines_out_on, list_sales
 from db.costing import round_half_even
 from db.orders import CONSIGNMENT_CHANNEL, REVENUE_ELIGIBLE_STATUSES
 from db.jalali import to_jalali
+from db.order_discount import line_revenue_sql
 from db.payment_methods import PAID_STATUSES
 from db.reports import get_profit_and_loss
 from db.timeutil import local_day, parse_calendar_date, refuse_future_day, today_local, validate_calendar_date
@@ -48,7 +49,7 @@ def order_receipts(conn: sqlite3.Connection) -> list[dict]:
                o.paid_date, o.expected_settlement_date, o.paid_jalali_year, o.paid_jalali_month, o.settlement_id,
                o.shipping_charge, o.packaging_cost, o.postage_cost, o.transaction_fee,
                m.name AS method_name, m.settlement_rule, s.settled_date,
-               COALESCE(SUM(i.list_price - i.discount_amount), 0) AS items_revenue,
+               COALESCE(SUM({line_revenue_sql(conn, 'i')}), 0) AS items_revenue,
                COALESCE(SUM(i.quantity * i.unit_cost_at_time), 0) AS cogs
         FROM orders AS o
         LEFT JOIN order_items AS i ON i.order_id = o.id

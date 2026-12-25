@@ -260,7 +260,7 @@ def test_it_cannot_run_without_a_database_a_file_or_a_migrated_schema(shop, tmp_
     before = sha(old)
     lines = []
     code = cli.main(["--db", str(old), "--invoice", INVOICE, "--consignee-id", "1", "--apply"], out=lines.append, server_check=lambda p: None)
-    assert code == 2 and "schema 016" in "\n".join(lines) and "020" in "\n".join(lines)
+    assert code == 2 and "schema 016" in "\n".join(lines) and "021" in "\n".join(lines)
     assert sha(old) == before and not (old.parent / "backups").exists()
 
 

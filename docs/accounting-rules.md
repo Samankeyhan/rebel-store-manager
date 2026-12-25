@@ -132,7 +132,7 @@ An order can have one discount on the whole sale, besides the line discounts (`d
 - A backdated paid day inside a Jalali month that is already settled for a DAY_OF_NEXT_MONTH method is refused (ConflictError, MONTH_ALREADY_SETTLED).
 
 ### Schema of discounts (migration 021)
-`discount_reasons` (id, name, name_key, is_active) with five presets («خرید اول»، «بلک فرایدی»، «اعتبار»، «کد تخفیف»، «مشتری ثابت»); `orders.order_discount_amount`, `order_discount_bps`, `order_discount_reason_id`, `order_discount_reason`; `order_items.order_discount_share`, `discount_reason_id`. The migration also linked the lines whose typed reason was exactly "First", "Black Friday" (in any letter case) or «اعتبار» to their preset; their typed text stays in the row, no amount changed and nothing was logged. Other typed reasons were left as they are.
+`discount_reasons` (id, name, name_key, is_active) with five presets («خرید اول»، «بلک فرایدی»، «اعتبار»، «کد تخفیف»، «مشتری ثابت»); `orders.order_discount_amount`, `order_discount_bps`, `order_discount_reason_id`, `order_discount_reason`; `order_items.order_discount_share`, `discount_reason_id`. The migration also linked the lines whose typed reason was exactly "First" (→ «خرید اول»), "Black Friday" (→ «بلک فرایدی») or «اعتبار», letter for letter; their typed text stays in the row, no amount changed and nothing was logged. Every other spelling was left as it is.
 
 ## 8. Stock adjustments
 - Product quantities must be whole numbers. Material quantities may be fractional. Size limits: section 17. A physical count is applied as a set of these adjustments: section 19.
