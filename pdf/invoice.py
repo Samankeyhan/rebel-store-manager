@@ -1,4 +1,4 @@
-"""Customer-facing Persian RTL A4 invoice for an order (rendered for any status; a VOIDED order is marked «باطل» with its replacement's number). Shows only what the customer pays: item prices, line discounts, shipping charge, total.
+"""Customer-facing Persian RTL A4 invoice for an order (rendered for any status; a VOIDED order is marked «باطل» with its replacement's number). Shows only what the customer pays: item prices, line discounts, the order discount («تخفیف کل فاکتور», one row after the items' sum, its percent and reason in small print under it), shipping charge, total. A line's share of the order discount is not printed: line totals are before it.
 Never postage, packaging, fees, unit cost or COGS. Amounts are integer Rial, converted for display only via `db/currency.py`.
 Pages: the footer band (the logo and the page number) is reserved on every page; the table header repeats on each page; the totals and the thank-you line are only on the last page; «صفحه ۱ از ۲» shows only with two or more pages. A short invoice is one page. `_plan_pages` decides the rows of each page before anything is drawn. Long product names wrap. The date is the local day, Jalali, in Persian digits («۷ آذر ۱۴۰۵»); an order that waited for materials also shows the day it was made («تاریخ ثبت سفارش») when that differs."""
 
@@ -45,6 +45,13 @@ CONTINUATION_GAP = LINE_HEIGHT * 2  # under the invoice number on pages 2, 3, ..
 # Below the last row: the rule, subtotal, shipping (if any), the total and the thank-you line (see _draw_totals_section).
 TOTALS_NEED = 88
 TOTALS_NEED_WITH_SHIPPING = 106
+
+# The order discount adds its row, and its percent / reason in small print (each line of it).
+ORDER_DISCOUNT_NEED = TABLE_ROW_HEIGHT
+NOTE_LINE_HEIGHT = 13
+AMOUNT_GAP = 8  # between a label of the totals and the amount column
+
+ORDER_DISCOUNT_LABEL = "تخفیف کل فاکتور:"
 
 THANK_YOU_TEXT = "با تشکر از خرید شما"
 THANK_YOU_HEART = "\u2764"  # ❤ (U+2764); ❤️+VS16 leaves a tofu box in Helvetica
@@ -349,6 +356,29 @@ def _draw_line_item(c: canvas.Canvas, item, name_lines: list[str], y: float, cur
     return y
 
 
+def percent_text(bps: int) -> str:
+    """Basis points as a percent in Persian digits: 1000 -> «۱۰٪», 1250 -> «۱۲٫۵٪»."""
+    whole, rest = divmod(bps, 100)
+    decimals = f"{PERSIAN_DECIMAL_MARK}{rest:02d}".rstrip("0") if rest else ""
+    return f"{whole}{decimals}٪".translate(PERSIAN_DIGIT_MAP)
+
+
+def _order_discount_notes(discount: dict | None) -> list[str]:
+    """The small print under the order discount: its percent and its reason, wrapped, never cut short."""
+    if discount is None:
+        return []
+    percent = percent_text(discount["percent_bps"]) if discount["percent_bps"] is not None else None
+    text = " - ".join(part for part in (percent, discount["reason"]) if part)
+    return _wrap_name(text, "Vazir", 9, COL_PRODUCT - PAGE_MARGIN) if text else []
+
+
+def _totals_need(order) -> float:
+    need = TOTALS_NEED_WITH_SHIPPING if order["shipping_charge"] > 0 else TOTALS_NEED
+    if order["order_discount"] is not None:
+        need += ORDER_DISCOUNT_NEED + NOTE_LINE_HEIGHT * len(_order_discount_notes(order["order_discount"]))
+    return need
+
+
 def _draw_totals_section(
     c: canvas.Canvas,
     order,
@@ -361,17 +391,30 @@ def _draw_totals_section(
     c.line(PAGE_MARGIN, y, COL_PRODUCT + 10, y)
     y -= TABLE_ROW_HEIGHT
 
+    discount = order["order_discount"]
+    amount_right = COL_PRODUCT - 80
+    if discount is not None:  # its label is longer than the others: the whole column of amounts moves with it
+        amount_right = min(amount_right, COL_PRODUCT - _width(ORDER_DISCOUNT_LABEL, "Vazir-Bold", 10) - AMOUNT_GAP)
+
     subtotal = sum(_line_total(item) for item in items)
     _draw_persian_right(c, COL_PRODUCT, y, "جمع اقلام:", font="Vazir-Bold", size=10)
-    _draw_amount_right(c, COL_PRODUCT - 80, y, subtotal, currency, size=10)
+    _draw_amount_right(c, amount_right, y, subtotal, currency, size=10)
     y -= TABLE_ROW_HEIGHT
+
+    if discount is not None:
+        _draw_persian_right(c, COL_PRODUCT, y, ORDER_DISCOUNT_LABEL, font="Vazir-Bold", size=10)
+        _draw_amount_right(c, amount_right, y, discount["amount"], currency, size=10)
+        for note in _order_discount_notes(discount):
+            y -= NOTE_LINE_HEIGHT
+            _draw_persian_right(c, COL_PRODUCT, y, note, size=9)
+        y -= TABLE_ROW_HEIGHT
 
     if order["shipping_charge"] > 0:
         _draw_persian_right(
             c, COL_PRODUCT, y, "هزینه ارسال:", font="Vazir-Bold", size=10
         )
         _draw_amount_right(
-            c, COL_PRODUCT - 80, y, order["shipping_charge"], currency, size=10
+            c, amount_right, y, order["shipping_charge"], currency, size=10
         )
         y -= TABLE_ROW_HEIGHT
 
@@ -380,7 +423,7 @@ def _draw_totals_section(
         c, COL_PRODUCT, y, "مبلغ نهایی:", font="Vazir-Bold", size=13
     )
     _draw_amount_right(
-        c, COL_PRODUCT - 80, y, final_total, currency, font="Vazir-Bold", size=13
+        c, amount_right, y, final_total, currency, font="Vazir-Bold", size=13
     )
     return y - LINE_HEIGHT * 2
 
@@ -456,8 +499,7 @@ def generate_invoice_pdf(
     # Everything that goes on each page is decided here, before page 1 is finished (it carries «از N»).
     later_start = page_height - PAGE_MARGIN - CONTINUATION_GAP
     later_y = later_start - 6 - TABLE_ROW_HEIGHT  # where _draw_table_header leaves the cursor
-    totals_need = TOTALS_NEED_WITH_SHIPPING if order["shipping_charge"] > 0 else TOTALS_NEED
-    pages = _plan_pages(items, y, later_y, _content_bottom(page_width), totals_need)
+    pages = _plan_pages(items, y, later_y, _content_bottom(page_width), _totals_need(order))
 
     for number, (rows, has_totals) in enumerate(pages, start=1):
         if number > 1:

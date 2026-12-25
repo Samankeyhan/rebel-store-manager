@@ -551,3 +551,72 @@ def test_check_s_names_a_reason_without_an_amount_and_counts_the_orders(test_db,
     raw.execute("UPDATE orders SET order_discount_reason = 'x' WHERE id = ?", (order_id,))
     raw.close()
     assert any("no discount amount" in line for line in fails(run(test_db), "s"))
+
+
+# ------------------------------------------------------------------------------------------------ the invoice
+
+
+def _invoice_words(conn, order_id, folder):
+    """(text, pages) of the order's invoice."""
+    import pdfplumber
+
+    from pdf.invoice import generate_invoice_pdf
+
+    with pdfplumber.open(generate_invoice_pdf(conn, order_id, output_dir=str(folder))) as pdf:
+        pages = [page.extract_text() or "" for page in pdf.pages]
+        bottoms = [max(word["bottom"] for word in page.extract_words()) for page in pdf.pages]
+    return "\n".join(pages), pages, bottoms
+
+
+def _shown(rial):
+    from db.currency import format_display_number
+    from pdf import invoice
+
+    return format_display_number(rial, "TOMAN", decimal_mark=invoice.PERSIAN_DECIMAL_MARK).translate(invoice.PERSIAN_DIGIT_MAP)
+
+
+def test_the_invoice_shows_the_order_discount_and_nothing_of_the_shop(test_db, shop, tmp_path):
+    from pdf.invoice import percent_text, prepare_persian
+
+    order_id = _sell(test_db, shop, {"percent_bps": 1000, "reason": "بلک فرایدی"}, postage_cost=1_234_560)
+    text, _, _ = _invoice_words(test_db, order_id, tmp_path)
+    for rial in (3_600_000, 400_000, 1_250_000, 990_005, 5_840_005, 584_000, 1_800_000, 7_056_005):
+        assert _shown(rial) in text, rial
+    assert prepare_persian("تخفیف کل فاکتور:") in text and "۱۰" in text and prepare_persian("بلک فرایدی") in text
+    for hidden in (360_000, 125_000, 99_000, 3_240_000, 5_256_005, 1_234_560, 40_280, 900_000):  # shares, postage, fee, cost
+        assert _shown(hidden) not in text.split(), hidden
+    assert [percent_text(b) for b in (1000, 1250, 1205, 10_000, 5)] == ["۱۰٪", "۱۲٫۵٪", "۱۲٫۰۵٪", "۱۰۰٪", "۰٫۰۵٪"]
+
+    plain = _sell(test_db, shop)
+    assert prepare_persian("تخفیف کل فاکتور:") not in _invoice_words(test_db, plain, tmp_path)[0]
+
+
+@pytest.mark.parametrize("count", range(8, 24))
+def test_the_totals_with_a_long_reason_never_reach_the_footer(test_db, shop, tmp_path, count):
+    """Whatever the number of lines, the block stays above the footer band; a page is added when it must be."""
+    from reportlab.lib.pagesizes import A4
+
+    from pdf import invoice
+
+    items = []
+    for number in range(count):
+        product_id = add_product(test_db, f"Fictional item {number}", cat(test_db, "VINYL"), 1, 1)
+        items.append({"product_id": product_id, "quantity": 1, "unit_price": 100_000})
+    test_db.execute("UPDATE products SET current_stock = 10, unit_cost = 5")
+    test_db.commit()
+    order_id = _sell(test_db, shop, {"amount": 100_000, "reason": "دلیل بلند " * 45}, items=items)
+    order = get_order(test_db, order_id)["order"]
+    invoice._register_fonts()
+    assert len(invoice._order_discount_notes(order["order_discount"])) >= 3
+    drawn = {}
+    original = invoice._draw_totals_section
+
+    def spy(c, o, i, total, y, currency):
+        drawn["after"] = original(c, o, i, total, y, currency)
+        return drawn["after"]
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(invoice, "_draw_totals_section", spy)
+        text, pages, _ = _invoice_words(test_db, order_id, tmp_path)
+    assert drawn["after"] >= invoice._content_bottom(A4[0])  # the thank-you line's baseline
+    assert _shown(order["order_discount"]["amount"]) in pages[-1]
