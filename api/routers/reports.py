@@ -14,6 +14,7 @@ from api.schemas.reports import (
     MoneyToComeOut,
     PaymentMethodReportRowOut,
     ProductPerformanceOut,
+    DiscountReportOut,
     ProfitAndLossComparisonOut,
     ProfitAndLossOut,
     PurchasesSummaryOut,
@@ -27,6 +28,7 @@ from db.cash_profit import get_cash_profit, get_money_to_come, reconcile
 from db.distributions import get_distributable_by_month
 from db.money_position import get_money_position
 from db.orders import get_revenue_summary
+from db.discount_report import get_discount_report
 from db.reports import (
     get_category_performance,
     get_channel_breakdown,
@@ -64,6 +66,16 @@ def read_profit_and_loss_comparison(
     return ProfitAndLossComparisonOut.model_validate(
         get_profit_and_loss_comparison(conn, start_date=start_date, end_date=end_date)
     )
+
+
+@router.get("/discounts", response_model=DiscountReportOut)
+def read_discount_report(
+    start_date: DateStr | None = None,
+    end_date: DateStr | None = None,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> DiscountReportOut:
+    """What customers got off, by reason and Jalali month: line discounts and order discounts of the P&L's orders."""
+    return DiscountReportOut.model_validate(get_discount_report(conn, start_date=start_date, end_date=end_date))
 
 
 @router.get("/cash-profit", response_model=CashProfitOut)

@@ -162,6 +162,10 @@ def create_order(
     **paid_date**: only for a PAID/COMPLETED order; defaults to the local day
     of order_date (or today). Never in the future.
 
+    **order_discount**: one discount on the whole sale, an amount or a percent of the items after their own
+    discounts; above them = 422 `ORDER_DISCOUNT_TOO_LARGE`. A reason (here or on a line) is a preset of
+    `GET /discount-reasons` or a typed text; a deactivated preset = 422 `DISCOUNT_REASON_INACTIVE`.
+
     DRAFT orders commit no stock and freeze no costs until they leave DRAFT.
     """
     order_id = record_order(conn, **_record_args(body))
@@ -185,6 +189,7 @@ def _record_args(body: OrderCreate) -> dict:
         "payment_reference": body.payment_reference,
         "paid_date": body.paid_date,
         "awaiting_materials": body.awaiting_materials,
+        "order_discount": body.order_discount.model_dump() if body.order_discount is not None else None,
     }
 
 

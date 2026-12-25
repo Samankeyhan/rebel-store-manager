@@ -23,6 +23,7 @@ from api.routers import (
     categories,
     closings,
     consignments,
+    discount_reasons,
     distributions,
     expenses,
     integrity,
@@ -177,6 +178,7 @@ app.include_router(recipes.router)
 app.include_router(materials.router)
 app.include_router(production.router)
 app.include_router(orders.router)
+app.include_router(discount_reasons.router)
 app.include_router(suppliers.router)
 app.include_router(purchases.router)
 app.include_router(supplier_payments.router)

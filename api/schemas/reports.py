@@ -11,6 +11,11 @@ class ProfitAndLossOut(BaseModel):
 
     items_revenue: Rial
     # The two parts of items_revenue, and the consignment part of cogs: breakdowns, never added again.
+    # product_sales_revenue = product_sales_gross − customer_line_discounts − customer_order_discounts (already inside the
+    # revenue: an explanation, never subtracted again).
+    product_sales_gross: Rial
+    customer_line_discounts: Rial
+    customer_order_discounts: Rial
     product_sales_revenue: Rial
     consignment_revenue: Rial
     consignment_cogs: Rial
@@ -42,6 +47,48 @@ class ExpenseCategoryChangeOut(BaseModel):
     change: Rial
 
 
+class DiscountReasonChangeOut(BaseModel):
+    """`name` None = discounts with no reason; `reason_id` None = a typed reason, or none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason_id: int | None
+    name: str | None
+    current: Rial
+    previous: Rial
+    change: Rial
+
+
+class DiscountFiguresOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    line_amount: Rial
+    order_amount: Rial
+    total: Rial
+    # distinct orders with such a discount
+    order_count: int
+
+
+class DiscountReasonRowOut(DiscountFiguresOut):
+    reason_id: int | None
+    name: str | None
+
+
+class DiscountMonthOut(DiscountFiguresOut):
+    jalali_year: int
+    jalali_month: int
+    reasons: list[DiscountReasonRowOut]
+
+
+class DiscountReportOut(DiscountFiguresOut):
+    """The discounts of the P&L's orders by reason and by Jalali month (section 9)."""
+
+    reasons: list[DiscountReasonRowOut]
+    months: list[DiscountMonthOut]
+    # the price cut of the range's consignment sales: beside the report, in no total of it
+    consignment_price_cut: Rial
+
+
 class ProfitAndLossComparisonOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -54,6 +101,8 @@ class ProfitAndLossComparisonOut(BaseModel):
     compared_end: str | None
     partial: bool
     expense_categories: list[ExpenseCategoryChangeOut]
+    # the customer discounts of either range by reason, largest first; empty when there is no comparison
+    discount_reasons: list[DiscountReasonChangeOut]
 
 
 class CategoryFiguresOut(BaseModel):

@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, Strict, StrictInt
 
 from api.schemas.closings import ClosingSpanOut
 from api.schemas.common import DateStr, Money, Rial, WholeQuantity
@@ -57,8 +57,34 @@ class OrderListItemOut(BaseModel):
     sale_moment: str
     # a paid / pending order that waits for materials: nothing taken from stock yet, in no report (section 25)
     awaiting_materials: int
+    # Migration 021: the discount on the whole sale; None = none
+    order_discount: "OrderDiscountOut | None"
     customer_total: Rial
     profit: Rial | None
+
+
+class OrderDiscountOut(BaseModel):
+    """The discount on the whole sale (section 7): the amount taken, the percent when it was given as one (basis points)
+    and its reason: a preset (`reason_id`, `reason` = its name now), a typed text, or none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    amount: Rial
+    percent_bps: int | None
+    reason_id: int | None
+    reason: str | None
+
+
+class OrderDiscountIn(BaseModel):
+    """`amount` (0 = no discount) or `percent_bps` (1..10000, of the items after their own discounts), exactly one of them;
+    `reason_id` (a preset) or `reason` (typed), or neither."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    amount: Money | None = None
+    percent_bps: Annotated[int, Strict(), Field(ge=1, le=10000)] | None = None
+    reason_id: StrictInt | None = None
+    reason: str | None = None
 
 
 class OrderOut(BaseModel):
@@ -102,6 +128,8 @@ class OrderOut(BaseModel):
     sale_moment: str
     # a paid / pending order that waits for materials: nothing taken from stock yet, in no report (section 25)
     awaiting_materials: int
+    # Migration 021: the discount on the whole sale; None = none
+    order_discount: OrderDiscountOut | None
     # Both sides of a correction: the invoice number of the order this one replaces,
     # and the order that replaced this one (None when there is none).
     replaces_invoice_number: str | None
@@ -118,7 +146,11 @@ class OrderItemOut(BaseModel):
     quantity: int
     list_price: Rial
     discount_amount: Rial
+    # the reason to show: the name of the preset `discount_reason_id` now, else the typed text
     discount_reason: str | None
+    discount_reason_id: int | None
+    # the line's part of the order discount: its revenue is list_price − discount_amount − order_discount_share
+    order_discount_share: Rial
     list_unit_price: Rial = Field(
         description="List price of one unit (list_price ÷ quantity, exact): what screens "
         "and the invoice show. Integer Rial."
@@ -151,6 +183,8 @@ class OrderItemCreate(BaseModel):
     quantity: WholeQuantity
     unit_price: Money
     discount_amount: Money = 0
+    # a preset, or a typed text, not both; a typed text with the name of a preset is stored as that preset
+    discount_reason_id: StrictInt | None = None
     discount_reason: str | None = None
 
 
@@ -184,6 +218,8 @@ class OrderCreate(BaseModel):
     # Only for a PAID/COMPLETED order: the local day the money was paid
     # (default: the local day of order_date, or today). Never in the future.
     paid_date: DateStr | None = None
+    # One discount on the whole sale, after the line discounts and never from the shipping charge (section 7).
+    order_discount: OrderDiscountIn | None = None
     # Record the sale as waiting for materials (section 25): PENDING or PAID only, no postage_cost, and only when
     # something is short or older waiting orders need it (409 ORDER_NOT_SHORT otherwise). Takes no stock; booked by
     # POST /orders/fulfil.
@@ -352,14 +388,17 @@ class OrderEditItem(BaseModel):
     quantity: WholeQuantity
     unit_price: Money
     discount_amount: Money = 0
+    # a preset, or a typed text, not both; a typed text with the name of a preset is stored as that preset
+    discount_reason_id: StrictInt | None = None
     discount_reason: str | None = None
 
 
 class OrderEdit(BaseModel):
     """An edit in place (accounting-rules section 20, "Light edit" and "Edit: lines and kit"): only the fields sent
     change; omitted = unchanged. Days are local "YYYY-MM-DD"; a new order_date is stored as a sale of that day (past: 23:59:59 local; today: now).
-    payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge or
-    items (omitted = recomputed). `items` is the full list of lines, at least one, one per product: a quantity may change,
+    payment_method_id and paid_date cannot be cleared; transaction_fee only with payment_method_id, shipping_charge,
+    order_discount or items (omitted = recomputed). `order_discount` null = no order discount; omitted, a percent is computed
+    again when the lines change and an amount stays. `items` is the full list of lines, at least one, one per product: a quantity may change,
     a product may be added (a line that is not stored) or removed (a stored product that is not listed), and every
     price and discount; `packaging_kit_id` null = no kit."""
 
@@ -377,6 +416,7 @@ class OrderEdit(BaseModel):
     postage_cost: Money | None = None
     customer_name: str | None = None
     notes: str | None = None
+    order_discount: OrderDiscountIn | None = None
     # Save the edited order as waiting for materials (section 25): a committed PENDING / PAID order hands its stock back.
     awaiting_materials: bool = False
 
@@ -419,6 +459,13 @@ class FigureDayOut(BaseModel):
 
     before: str | None
     after: str | None
+
+
+class FigureOrderDiscountOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    before: OrderDiscountOut | None
+    after: OrderDiscountOut | None
 
 
 class OrderEditFiguresOut(BaseModel):
@@ -495,6 +542,8 @@ class OrderEditPreviewOut(BaseModel):
     invoice_number: str | None
     status: str
     changes: list[OrderEditChangeOut]
+    # equal on both sides when the edit does not change it
+    order_discount: FigureOrderDiscountOut
     figures: OrderEditFiguresOut
     lines: list[OrderEditLineOut]
     stock: list[OrderEditStockOut]
