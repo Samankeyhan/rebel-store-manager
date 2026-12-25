@@ -561,6 +561,23 @@ class PurchaseCorrectionBelowPaidDetails(_Details):
 C = ErrorCode
 
 # Every ErrorCode -> the model of its details.
+class AuthRequiredDetails(_Details):
+    no_users: bool
+
+
+class LoginLockedDetails(_Details):
+    retry_after_seconds: int
+
+
+class RoleNotAllowedDetails(_Details):
+    role: str
+
+
+class PasswordWeakDetails(_Details):
+    min_length: int
+    reason: Literal["short", "long", "common"]
+
+
 ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     **{code: NoDetails for code in (
         C.APP_ERROR, C.NOT_FOUND, C.CONFLICT,
@@ -665,6 +682,22 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.ORDER_DISCOUNT_TOO_LARGE: OrderDiscountTooLargeDetails,
     C.DISCOUNT_REASON_NOT_FOUND: DiscountReasonNotFoundDetails,
     C.DISCOUNT_REASON_INACTIVE: DiscountReasonInactiveDetails,
+    C.AUTH_REQUIRED: AuthRequiredDetails,
+    C.LOGIN_FAILED: NoDetails,
+    C.LOGIN_LOCKED: LoginLockedDetails,
+    C.ONE_TIME_PASSWORD_EXPIRED: NoDetails,
+    C.NO_USERS_YET: NoDetails,
+    C.PASSWORD_CHANGE_REQUIRED: NoDetails,
+    C.ROLE_NOT_ALLOWED: RoleNotAllowedDetails,
+    C.CSRF_FAILED: NoDetails,
+    C.HOST_NOT_ALLOWED: NoDetails,
+    C.USERNAME_TAKEN: NoDetails,
+    C.USERNAME_INVALID: NoDetails,
+    C.MOBILE_INVALID: NoDetails,
+    C.PASSWORD_WEAK: PasswordWeakDetails,
+    C.PASSWORD_UNCHANGED: NoDetails,
+    C.CURRENT_PASSWORD_WRONG: NoDetails,
+    C.LAST_MANAGER: NoDetails,
 }
 
 

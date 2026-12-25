@@ -40,7 +40,7 @@ def _public_writers():
             "order_voids", "orders", "packaging", "partner_balances", "partner_money", "partner_shares", "partners",
             "payment_methods", "postage", "production",
             "products", "purchase_cancel", "purchases", "recipes", "returns", "settings", "settlements", "stocktake", "suppliers",
-            "supplier_payments", "audit",
+            "supplier_payments", "users", "audit",
         )
     ):
         module = getattr(__import__(f"db.{module_name}", fromlist=["x"]), "__dict__")

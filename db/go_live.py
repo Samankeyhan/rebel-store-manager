@@ -45,6 +45,7 @@ TABLE_CLASS = {
     **{table: KEEP for table in (
         "categories", "suppliers", "partners", "partner_share_sets", "partner_share_lines", "packaging_kits", "packaging_kit_items", "product_recipe",
         "expense_categories", "settings", "channel_settings", "consignees", "discount_reasons",
+        "users", "sessions", "login_failures",  # the reset clears the shop's test data, not who may log in
     )},
     **{table: VALUE for table in ("products", "materials", "counters", "payment_methods", "audit_log")},
     **{table: BOOKKEEPING for table in ("schema_migrations", "audit_context", "audit_control")},

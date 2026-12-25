@@ -167,6 +167,23 @@ class ErrorCode(StrEnum):
                                      orders (oldest first, each order after the stock the older ones take)
     FULFIL_DATE_BEFORE_ORDER         order_id, order_day (local day) (field fulfil_date): the booking day is before the
                                      day the order was made
+    AUTH_REQUIRED                    no_users (true: nobody can log in yet, the first «مدیر» is made on the machine with
+                                     tools/users): no session, or it ended (401)
+    LOGIN_FAILED                     - : wrong username or password, or a deactivated user; never says which (401)
+    LOGIN_LOCKED                     retry_after_seconds: too many wrong passwords (429)
+    ONE_TIME_PASSWORD_EXPIRED        - : the right one-time password, too late; a «مدیر» resets it again (401)
+    NO_USERS_YET                     - : a login before the first user was made (409)
+    PASSWORD_CHANGE_REQUIRED         - : a one-time password opens nothing but the change of password (403)
+    ROLE_NOT_ALLOWED                 role: the user's role may not do this (403)
+    CSRF_FAILED                      - : a write that did not come from this app's own screens (403)
+    HOST_NOT_ALLOWED                 - : the app was reached at an address it does not serve ($REBEL_PUBLIC_URL) (403)
+    USERNAME_TAKEN                   - (field username)
+    USERNAME_INVALID                 - (field username): 3 to 32 Latin letters, digits, dot, dash or underscore
+    MOBILE_INVALID                   - (field mobile): not an Iranian mobile number (09xxxxxxxxx)
+    PASSWORD_WEAK                    min_length, reason (short | long | common) (field new_password)
+    PASSWORD_UNCHANGED               - (field new_password): the new password is the old one
+    CURRENT_PASSWORD_WRONG           - (field current_password)
+    LAST_MANAGER                     - : the last active «مدیر» cannot be deactivated or lose the role
 
     The five class defaults (APP_ERROR, NOT_FOUND, VALIDATION_FAILED,
     CONFLICT, INSUFFICIENT_STOCK) carry no details, except INSUFFICIENT_STOCK:
@@ -322,6 +339,24 @@ class ErrorCode(StrEnum):
     # Backups
     BACKUP_FAILED = "BACKUP_FAILED"
 
+    # Users and login
+    AUTH_REQUIRED = "AUTH_REQUIRED"
+    LOGIN_FAILED = "LOGIN_FAILED"
+    LOGIN_LOCKED = "LOGIN_LOCKED"
+    ONE_TIME_PASSWORD_EXPIRED = "ONE_TIME_PASSWORD_EXPIRED"
+    NO_USERS_YET = "NO_USERS_YET"
+    PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED"
+    ROLE_NOT_ALLOWED = "ROLE_NOT_ALLOWED"
+    CSRF_FAILED = "CSRF_FAILED"
+    HOST_NOT_ALLOWED = "HOST_NOT_ALLOWED"
+    USERNAME_TAKEN = "USERNAME_TAKEN"
+    USERNAME_INVALID = "USERNAME_INVALID"
+    MOBILE_INVALID = "MOBILE_INVALID"
+    PASSWORD_WEAK = "PASSWORD_WEAK"
+    PASSWORD_UNCHANGED = "PASSWORD_UNCHANGED"
+    CURRENT_PASSWORD_WRONG = "CURRENT_PASSWORD_WRONG"
+    LAST_MANAGER = "LAST_MANAGER"
+
 
 DEFAULT_CODES = frozenset({
     ErrorCode.APP_ERROR,
@@ -396,3 +431,21 @@ class BackupError(AppError):
     def __init__(self, message: str, reason: str = "unknown"):
         super().__init__(message, details={"reason": reason})
         self.reason = reason
+
+
+class LoginError(AppError):
+    """Not logged in, or the login was refused (HTTP 401)."""
+
+    default_code = ErrorCode.AUTH_REQUIRED
+
+
+class NotAllowedError(AppError):
+    """Logged in or not, this request is not allowed (HTTP 403)."""
+
+    default_code = ErrorCode.ROLE_NOT_ALLOWED
+
+
+class LoginLockedError(AppError):
+    """Too many wrong passwords (HTTP 429, with Retry-After)."""
+
+    default_code = ErrorCode.LOGIN_LOCKED

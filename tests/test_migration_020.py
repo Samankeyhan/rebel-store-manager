@@ -41,7 +41,7 @@ def test_the_category_and_the_setting_are_made_and_the_audit_triggers_are_in_pla
         assert conn.execute("SELECT COUNT(*) FROM loans").fetchone()[0] == 0
     finally:
         conn.close()
-    failures, info = compare(before, collect(db_at_019), ["020_loans.sql", "021_order_discount.sql"])
+    failures, info = compare(before, collect(db_at_019), ["020_loans.sql", "021_order_discount.sql", "022_users.sql"])
     assert failures == []
     assert any("expense_categories" in line for line in info) and any("settings" in line for line in info)
 
@@ -60,7 +60,7 @@ def test_an_existing_category_of_that_name_is_reused(db_at_019):
         assert conn.execute("SELECT value FROM settings WHERE key = 'loan_expense_category_id'").fetchone()[0] == str(existing)
     finally:
         conn.close()
-    assert compare(before, collect(db_at_019), ["020_loans.sql", "021_order_discount.sql"])[0] == []
+    assert compare(before, collect(db_at_019), ["020_loans.sql", "021_order_discount.sql", "022_users.sql"])[0] == []
 
 
 def test_any_other_change_still_fails_the_rehearsal(db_at_019):
@@ -70,7 +70,7 @@ def test_any_other_change_still_fails_the_rehearsal(db_at_019):
     conn.execute("INSERT INTO expense_categories (name) VALUES ('Smuggled')")
     conn.commit()
     conn.close()
-    failures, _ = compare(before, collect(db_at_019), ["020_loans.sql", "021_order_discount.sql"])
+    failures, _ = compare(before, collect(db_at_019), ["020_loans.sql", "021_order_discount.sql", "022_users.sql"])
     assert any("expense_categories" in line for line in failures)
 
 

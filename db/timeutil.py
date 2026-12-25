@@ -41,6 +41,16 @@ def now_utc() -> str:
     return datetime.now(UTC).strftime(_STORED_FORMAT)
 
 
+def shift_moment(moment: str, seconds: int) -> str:
+    """A stored UTC moment `seconds` later (earlier when negative)."""
+    return (datetime.strptime(moment, _STORED_FORMAT) + timedelta(seconds=seconds)).strftime(_STORED_FORMAT)
+
+
+def seconds_between(start: str, end: str) -> int:
+    """Seconds from one stored UTC moment to another."""
+    return int((datetime.strptime(end, _STORED_FORMAT) - datetime.strptime(start, _STORED_FORMAT)).total_seconds())
+
+
 def normalize_record_date(value: str, conn: sqlite3.Connection | None = None) -> str:
     """Convert a caller-supplied local record date/time to a stored UTC string.
 

@@ -63,7 +63,7 @@ def test_the_upgrade_keeps_every_row_and_figure_and_logs_nothing(db_at_020):
     assert _rows(db_at_020, "audit_log") == log
     assert all(r["order_discount_amount"] == 0 and r["order_discount_bps"] is None for r in _rows(db_at_020, "orders"))
     assert all(r["order_discount_share"] == 0 for r in _rows(db_at_020, "order_items"))
-    failures, info = compare(before, collect(db_at_020), ["021_order_discount.sql"])
+    failures, info = compare(before, collect(db_at_020), ["021_order_discount.sql", "022_users.sql"])
     assert failures == [] and any("discount_reasons" in line for line in info)
 
 
