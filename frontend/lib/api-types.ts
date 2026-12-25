@@ -3165,6 +3165,7 @@ export interface paths {
          * Read Audit Log
          * @description The append-only history of every write to accounting data, newest first.
          *     Read-only: the log is written by database triggers, never through the API.
+         *     Rows about users are shown only to a role that may manage users.
          */
         get: operations["read_audit_log_audit_log_get"];
         put?: never;

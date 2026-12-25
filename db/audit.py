@@ -210,9 +210,11 @@ def list_audit_log(
     end_date: str | None = None,
     limit: int = DEFAULT_PAGE_SIZE,
     offset: int = 0,
+    include_users: bool = True,
 ) -> dict:
     """{"items": newest first, "total": rows matching the filters}. Dates are local
-    calendar days ("YYYY-MM-DD"), inclusive."""
+    calendar days ("YYYY-MM-DD"), inclusive. `include_users=False` leaves out (and does not count) the rows about
+    users: they hold mobile numbers and roles, for a reader who may not see the users themselves."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_PAGE_SIZE:
         raise ValidationError(
             f"limit must be an integer from 1 to {MAX_PAGE_SIZE}, got {limit!r}", field="limit"
@@ -220,7 +222,7 @@ def list_audit_log(
     if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
         raise ValidationError(f"offset must be an integer >= 0, got {offset!r}", field="offset")
 
-    where = ["1 = 1"]
+    where = ["1 = 1"] if include_users else ["entity_type <> 'users'"]
     params: list = []
     for column, value in (
         ("entity_type", entity_type),

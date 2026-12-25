@@ -261,6 +261,21 @@ def test_every_write_says_who_did_it(path, manager):
     assert page["total"] == len(rows)
 
 
+def test_the_audit_log_tells_a_viewer_nothing_about_users(path, manager):
+    """/users is for a manager; the log of the users table holds the same mobile numbers and roles."""
+    mobile = "09120000000"
+    manager.post("/users", json={"username": "reza", "display_name": "رضا", "role": "VIEWER", "mobile": mobile})
+    _supplier(manager)
+    viewer = log_in(browser(app), "sara")
+    everything = viewer.get("/audit-log", params={"limit": 500})
+    assert everything.status_code == 200 and mobile not in everything.text
+    kinds = {row["entity_type"] for row in everything.json()["items"]}
+    assert "suppliers" in kinds and "users" not in kinds
+    assert everything.json()["total"] == len(everything.json()["items"])
+    assert viewer.get("/audit-log", params={"entity_type": "users"}).json() == {"items": [], "total": 0, "limit": 50, "offset": 0}
+    assert mobile in manager.get("/audit-log", params={"entity_type": "users"}).text
+
+
 # ---------------------------------------------------------------- where the app is served
 
 
