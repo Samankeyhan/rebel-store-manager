@@ -97,3 +97,11 @@ test("an order's preset reasons are read as presets, not as typed text", () => {
   assert.deepEqual([p.lines[0].discountReasonId, p.lines[0].discountReason], [1, ""])
   assert.deepEqual([p.orderDiscount.reasonId, p.orderDiscount.reason, p.orderDiscount.amount], [9, "", 5])
 })
+
+test("a stored percent is shown in Persian digits and reads back as the same percent", () => {
+  for (const bps of [1000, 1250, 1205, 10000]) {
+    const form = orderDiscountForm({ amount: 1, percent_bps: bps, reason_id: null, reason: null })
+    assert.doesNotMatch(form.percentText, /[0-9.]/)
+    assert.equal(orderDiscountRequest(form).percent_bps, bps)
+  }
+})

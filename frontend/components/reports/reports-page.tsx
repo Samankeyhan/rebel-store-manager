@@ -214,7 +214,7 @@ export function ReportsPage() {
       />
     </div>
   ) : (
-    <div role="tablist" aria-label={R.tabsLabel} className="flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]">
+    <div role="tablist" aria-label={R.tabsLabel} className="flex overflow-x-auto border-b border-border [scrollbar-width:none]">
       {ids.map((id) => {
         const { label, icon: Icon } = TABS[id]
         const on = tab === id
@@ -226,7 +226,7 @@ export function ReportsPage() {
             aria-selected={on}
             onClick={() => setTab(id)}
             className={cn(
-              "-mb-px inline-flex h-10 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-[13.5px] font-semibold whitespace-nowrap text-text-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
+              "-mb-px inline-flex h-10 cursor-pointer items-center gap-1 border-b-2 border-transparent px-2 text-[13.5px] font-semibold whitespace-nowrap text-text-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
               on && "border-primary text-heading"
             )}
           >

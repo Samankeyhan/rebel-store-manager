@@ -69,7 +69,11 @@ export function DiscountReasonField({
           className={inputClass(null, className)}
         />
       )}
-      {reasons === null && <InlineMessage severity="warn">{DR.loadFailed}</InlineMessage>}
+      {reasons === null && (
+        <InlineMessage severity="warn">
+          <span className="min-w-0 flex-1">{DR.loadFailed}</span>
+        </InlineMessage>
+      )}
     </div>
   )
 }

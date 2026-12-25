@@ -6,6 +6,7 @@
  */
 
 import { bpsToPercentText, percentTextToBps } from "./consignment.ts"
+import { toPersianDigits } from "./persian-numbers.ts"
 
 /** A discount's reason: a preset (`reasonId`), else a typed text ("" = no reason). */
 export type ReasonChoice = { reasonId: number | null; reason: string }
@@ -44,7 +45,7 @@ export function orderDiscountForm(stored: StoredOrderDiscount | null | undefined
     open: true,
     mode: percent ? "percent" : "amount",
     amount: percent ? 0 : stored.amount,
-    percentText: percent ? bpsToPercentText(stored.percent_bps as number) : "",
+    percentText: percent ? toPersianDigits(bpsToPercentText(stored.percent_bps as number)).replace(".", "٫") : "",
     ...reasonChoice(stored.reason_id, stored.reason),
   }
 }

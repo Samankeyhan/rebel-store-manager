@@ -101,7 +101,11 @@ export function OrderDiscountBlock({
               className="shrink-0"
             />
           </div>
-          {error && <InlineMessage severity="error">{error}</InlineMessage>}
+          {error && (
+            <InlineMessage severity="error">
+              <span className="min-w-0 flex-1">{error}</span>
+            </InlineMessage>
+          )}
           {!error && form.mode === "percent" && (
             <Help>
               {T.percentAmount} <Money value={amount} className="font-bold text-foreground" />
