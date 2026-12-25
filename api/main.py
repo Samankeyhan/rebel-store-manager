@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from config.store_info import APP_TITLE
 from api.access import dev_origins
 from api.auth import CSRF_HEADER, RequireLogin
 from api.deps import get_db
@@ -74,7 +75,7 @@ _APP_ERROR_RESPONSES = {
 
 app_log = logging.getLogger("rebel.app")
 
-app = FastAPI(title="Rebel Store Manager API", lifespan=service_lifespan, responses=_APP_ERROR_RESPONSES)
+app = FastAPI(title=f"{APP_TITLE} API", lifespan=service_lifespan, responses=_APP_ERROR_RESPONSES)
 
 
 def _openapi_with_error_code() -> dict:

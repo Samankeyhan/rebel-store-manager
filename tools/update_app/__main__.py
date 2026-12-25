@@ -7,6 +7,7 @@ it needs is imported here, before `git pull` changes the files on disk. See docs
 import argparse
 import sys
 
+from config.store_info import APP_TITLE
 from tools.update_app import (  # noqa: F401  (all imported up front on purpose)
     context,
     errors,
@@ -29,7 +30,7 @@ def main(argv: list[str] | None = None, ctx: context.Ctx | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
-    parser = argparse.ArgumentParser(prog="python -m tools.update_app", description="Safe update of Rebel Store Manager.")
+    parser = argparse.ArgumentParser(prog="python -m tools.update_app", description=f"Safe update of {APP_TITLE}.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--recover", action="store_true", help="undo an update that was interrupted")
     mode.add_argument("--rehearse", metavar="PATH", help="try the migrations on a copy of this database (changes nothing else)")

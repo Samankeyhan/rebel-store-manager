@@ -153,7 +153,7 @@ class Ctx:
         return port is not None and procs.health_ok(port)
 
     def other_server(self) -> str | None:
-        """Why a Rebel server seems to be running on this database (checked after our own stop), or None."""
+        """Why a server of this app seems to be running on this database (checked after our own stop), or None."""
         return server_running(self.db)
 
     def db_lock_problem(self) -> str | None:

@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { APP_NAME, BrandMark } from "@/components/brand"
+import { BrandMark } from "@/components/brand"
+import { APP_NAME } from "@/lib/brand"
 import {
   Sidebar,
   SidebarContent,

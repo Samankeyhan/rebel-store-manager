@@ -1,4 +1,5 @@
-import { APP_NAME, BrandMark } from "@/components/brand"
+import { BrandMark } from "@/components/brand"
+import { APP_NAME } from "@/lib/brand"
 import { cardClass } from "@/components/record-sale/primitives"
 import { cn } from "@/lib/utils"
 

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from config.store_info import APP_TITLE
 from db.backup import backups_dir_for, list_backups
 from db.connection import PROJECT_ROOT
 from tools.run_app import frontend, ports, procs
@@ -96,7 +97,7 @@ def summary(ctx: Ctx, url: str, db: Path, logs: Path) -> None:
     found = list_backups(backups)
     newest = f"{len(found)} kept, newest {found[0]['name']}" if found else "none yet"
     ctx.out("")
-    ctx.out("Rebel Store Manager is running.")
+    ctx.out(f"{APP_TITLE} is running.")
     ctx.out(f"  Open       : {url}")
     ctx.out(f"  Database   : {db}")
     ctx.out(f"  Backups    : {backups}  ({newest})")
@@ -117,7 +118,7 @@ def start(args: argparse.Namespace, ctx: Ctx) -> int:
     if info is not None:
         if procs.is_ours(info, ctx.run) and ctx.health(info["port"]):
             url = f"http://localhost:{info['port']}/"
-            say(f"Rebel Store Manager is already running at {url}")
+            say(f"{APP_TITLE} is already running at {url}")
             if not args.no_browser:
                 ctx.open_browser(url)
             return 0
@@ -182,7 +183,7 @@ def main(argv: list[str] | None = None, ctx: Ctx | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
-    parser = argparse.ArgumentParser(prog="python -m tools.run_app", description="Start or stop Rebel Store Manager.")
+    parser = argparse.ArgumentParser(prog="python -m tools.run_app", description=f"Start or stop {APP_TITLE}.")
     parser.add_argument("--stop", action="store_true", help="stop the running app (after a best-effort backup)")
     parser.add_argument("--rebuild", action="store_true", help="rebuild the screens first (after a git pull)")
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")

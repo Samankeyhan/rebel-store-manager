@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from config.store_info import APP_TITLE
 from db import go_live
 from db.audit import set_cli_actor
 from db.backup import absolute_db_path
@@ -83,7 +84,7 @@ def server_running(db_path: Path) -> str | None:
         ports.add(last)
     for port in sorted(ports):
         if _listening(port) and _answers_health(port):
-            return f"a Rebel server answers on port {port}"
+            return f"a server of this app answers on port {port}"
     return None
 
 
@@ -192,7 +193,7 @@ def mark_live_main(path: Path, apply: bool, *, input_fn, out, server_check, back
         out(f"CANNOT RUN: {exc}")
         return 2
 
-    out("Rebel Store Manager - mark a database live " + ("(APPLY)" if apply else "(dry-run, changes nothing)"))
+    out(f"{APP_TITLE} - mark a database live " + ("(APPLY)" if apply else "(dry-run, changes nothing)"))
     out(f"Database      : {path}")
     out(f"Schema        : {name}")
     out(f"Size          : {facts_before['size']} bytes, modified {facts_before['mtime']}, sha256 {facts_before['sha256']}")
@@ -313,7 +314,7 @@ def main(argv=None, *, input_fn=input, out=print, server_check=server_running, b
         out(f"CANNOT RUN: {exc}")
         return 2
 
-    out("Rebel Store Manager - go-live reset " + ("(APPLY)" if args.apply else "(dry-run, changes nothing)"))
+    out(f"{APP_TITLE} - go-live reset " + ("(APPLY)" if args.apply else "(dry-run, changes nothing)"))
     out(f"Database : {path}")
     out(f"Schema   : {name}")
     out(f"Size     : {facts_before['size']} bytes, modified {facts_before['mtime']}, sha256 {facts_before['sha256']}")

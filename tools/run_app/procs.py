@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
+from config.store_info import APP_TITLE
 from db.backup import make_backup
 from db.errors import BackupError
 
@@ -199,7 +200,7 @@ def stop(
     """0 stopped, 1 not running or not ours (nothing was killed), 2 the process would not die."""
     info = read_pid(logs)
     if info is None:
-        out("Rebel Store Manager is not running (no pid file).")
+        out(f"{APP_TITLE} is not running (no pid file).")
         return 1
     if not is_ours(info, run):
         out(f"{NOT_OURS}: pid {info['pid']} is not a python process listening on port {info['port']}. Nothing was stopped.")

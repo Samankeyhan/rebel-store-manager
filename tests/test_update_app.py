@@ -193,7 +193,7 @@ def test_a_stop_failure_aborts_before_the_backup(ctx):
 
 
 def test_another_server_on_the_database_refuses(ctx):
-    ctx.other = "a Rebel server answers on port 8003"
+    ctx.other = "a server of this app answers on port 8003"
     assert update(ctx) == 1 and "8003" in ctx.text and "backup" not in ctx.calls
 
 

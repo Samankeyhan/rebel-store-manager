@@ -6,6 +6,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from config.store_info import APP_TITLE
 from db.connection import PROJECT_ROOT
 from tools.integrity_check.checks import run_checks
 from tools.integrity_check.readonly import fingerprint, open_readonly, schema_version
@@ -49,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
             facts = fingerprint(path)
             now = datetime.now().astimezone()
             header = [
-                "Rebel Store Manager - integrity check (read-only)",
+                f"{APP_TITLE} - integrity check (read-only)",
                 f"Database : {path}",
                 f"Size     : {facts['size']} bytes",
                 f"Modified : {facts['mtime']} (local)",

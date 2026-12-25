@@ -1,13 +1,8 @@
-import { Disc3 } from "lucide-react"
+import logo from "@/branding/logo.svg"
 import { cn } from "@/lib/utils"
 
-export const APP_NAME = "ربل استور"
-
-/** The logo slot. */
+/** The logo slot (login page, sidebar): branding/logo.svg. The app's name always stands next to it, so it has no alt text. */
 export function BrandMark({ className }: { className?: string }) {
-  return (
-    <div className={cn("flex aspect-square size-8 items-center justify-center rounded-lg bg-brand-red text-white", className)}>
-      <Disc3 className="size-[62%]" aria-hidden />
-    </div>
-  )
+  // eslint-disable-next-line @next/next/no-img-element -- a static export has no image optimizer
+  return <img src={logo.src} alt="" className={cn("size-8 shrink-0 object-contain", className)} />
 }

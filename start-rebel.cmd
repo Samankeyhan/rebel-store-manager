@@ -1,5 +1,5 @@
 @echo off
-rem Double-click to start Rebel Store Manager. Extra options are passed on, e.g.: start-rebel.cmd --rebuild
+rem Double-click to start the app. Extra options are passed on, e.g.: start-rebel.cmd --rebuild
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo The Python environment was not found in %CD%\.venv

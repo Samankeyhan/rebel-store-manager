@@ -7,6 +7,7 @@
  * deltas; products have no minimum stock, only materials do).
  */
 
+import { SHOP_NAME } from "@/lib/brand"
 import { currencyLabel } from "@/lib/money"
 import { toPersianDigits } from "@/lib/persian-numbers"
 
@@ -162,7 +163,7 @@ export const D = {
   payErrorTitle: "بدهی تأمین‌کنندگان بارگذاری نشد", // NEW
 
   // ── first run ──
-  welcomeTitle: "به مدیریت ربل شاپ خوش آمدید",
+  welcomeTitle: `به مدیریت ${SHOP_NAME} خوش آمدید`,
   welcomeBody: "برای دیدن گزارش‌ها، ابتدا محصولات و کیت‌های بسته‌بندی را تعریف کنید و سپس اولین فروش را ثبت کنید.",
   welcomeCta: "تعریف محصولات",
 

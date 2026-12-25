@@ -1,0 +1,13 @@
+{
+  "appName": "ربل استور",
+  "appNameShort": "ربل",
+  "appNameEnglish": "Rebel Store Manager",
+  "appDescription": "مدیریت فروش و انبار",
+  "shopName": "رِبل شاپ",
+  "address": "RebelShop.ir",
+  "phone": "09390143353",
+  "themeColor": "#26364C",
+  "backgroundColor": "#FFFFFF",
+  "invoiceLogo": "assets/Logo.png",
+  "invoiceFooter": "assets/footer.png"
+}

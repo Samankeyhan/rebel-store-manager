@@ -10,7 +10,7 @@ PASS, FAIL, WARN, SKIPPED, ERROR = "PASS", "FAIL", "WARN", "SKIPPED", "ERROR"
 
 
 class CannotRun(Exception):
-    """The run could not start (missing file, not a Rebel database, unreadable): exit code 2."""
+    """The run could not start (missing file, not this app's database, unreadable): exit code 2."""
 
 
 def fmt(value) -> str:

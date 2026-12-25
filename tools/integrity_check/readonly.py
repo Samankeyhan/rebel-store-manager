@@ -11,6 +11,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+from config.store_info import APP_TITLE
 from tools.integrity_check.report import CannotRun
 
 BUSY_TIMEOUT_SECONDS = 5
@@ -51,7 +52,7 @@ def schema_version(conn: sqlite3.Connection) -> tuple[int, str]:
     try:
         names = [row[0] for row in conn.execute("SELECT filename FROM schema_migrations")]
     except sqlite3.DatabaseError:
-        raise CannotRun("not a Rebel Store Manager database (no schema_migrations table)") from None
+        raise CannotRun(f"not a {APP_TITLE} database (no schema_migrations table)") from None
     if not names:
         return 0, "none"
     latest = max(names)

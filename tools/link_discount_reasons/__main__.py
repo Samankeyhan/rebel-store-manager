@@ -15,6 +15,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from config.store_info import APP_TITLE
 from db.audit import set_cli_actor
 from db.backup import absolute_db_path, backups_dir_for, make_backup
 from db.connection import get_connection, transaction
@@ -111,7 +112,7 @@ def main(argv=None, *, out=print, server_check=server_running, backup=make_backu
         out(f"CANNOT RUN: {exc}")
         return 2
 
-    out("Rebel Store Manager - link the old discount reasons to the presets " + ("(APPLY)" if args.apply else "(dry run, changes nothing)"))
+    out(f"{APP_TITLE} - link the old discount reasons to the presets " + ("(APPLY)" if args.apply else "(dry run, changes nothing)"))
     out(f"Database : {path}")
     out(f"Schema   : {name}")
     out(f"Size     : {facts_before['size']} bytes, modified {facts_before['mtime']}, sha256 {facts_before['sha256']}")

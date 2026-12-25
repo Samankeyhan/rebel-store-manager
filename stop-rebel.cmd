@@ -1,5 +1,5 @@
 @echo off
-rem Double-click to stop Rebel Store Manager (it makes a backup first).
+rem Double-click to stop the app (it makes a backup first).
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo The Python environment was not found in %CD%\.venv - nothing to stop from here.
