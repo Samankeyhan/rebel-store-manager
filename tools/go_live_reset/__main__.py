@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 from db import go_live
+from db.audit import set_cli_actor
 from db.backup import absolute_db_path
 from db.connection import MIGRATIONS_DIR, PROJECT_ROOT, get_connection
 from db.errors import AppError, BackupError
@@ -276,6 +277,7 @@ def main(argv=None, *, input_fn=input, out=print, server_check=server_running, b
     parser.add_argument("--reset-service-costs", action="store_true",
                         help="also set the unit cost of SERVICE materials to 0 (default: they keep it)")
     args = parser.parse_args(argv)
+    set_cli_actor("go_live_reset")
     path = resolve_path(args.db)
     if backup is None:
         from db.backup import make_backup as backup

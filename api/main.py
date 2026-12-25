@@ -48,16 +48,28 @@ from api.routers import (
     supplier_payments,
     suppliers,
 )
-from db.errors import AppError, BackupError, ConflictError, ErrorCode, InsufficientStockError, LoginError, LoginLockedError, NotAllowedError, NotFoundError, ValidationError
+from db.errors import (
+    AppError,
+    BackupError,
+    ConflictError,
+    ErrorCode,
+    InsufficientStockError,
+    LoginError,
+    LoginLockedError,
+    NotAllowedError,
+    NotFoundError,
+    ValidationError,
+)
 from db.waiting_stock import taking_waiting_stock
 
 
 # App errors (db/errors.py) share one body. Declared for these statuses so the
 # ErrorEnvelope / ErrorCode schemas reach the OpenAPI spec (and api-types.ts);
 # 422 is declared too: db/ ValidationErrors and request-shape errors (api/validation.py) both answer it with an ErrorEnvelope.
+# 401, 403 and 429 come from the login layer (api/auth.py) in front of every route, with the same body; not repeated per route.
 _APP_ERROR_RESPONSES = {
     status: {"model": ErrorEnvelope, "description": "App error (see ErrorBody.code)"}
-    for status in (400, 401, 403, 404, 409, 422, 429)
+    for status in (400, 404, 409, 422)
 }
 
 app_log = logging.getLogger("rebel.app")

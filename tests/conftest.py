@@ -62,6 +62,16 @@ def _signed_in(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _nobody_acts():
+    """A tool's main() names itself as the audit actor for its whole process; here the next test starts without one."""
+    from db.audit import current_actor
+
+    token = current_actor.set(None)
+    yield
+    current_actor.reset(token)
+
+
+@pytest.fixture(autouse=True)
 def _quick_password_hashes(monkeypatch):
     """A real hash takes half a second on purpose; tests use a tiny cost (tests/test_passwords.py checks the real one)."""
     monkeypatch.setattr("db.passwords.COST", (16, 8, 1))

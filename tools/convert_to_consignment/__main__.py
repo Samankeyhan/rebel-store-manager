@@ -15,6 +15,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from db.audit import set_cli_actor
 from db.backup import absolute_db_path, backups_dir_for, make_backup
 from db.connection import get_connection, transaction
 from db.consignment_convert import closed_period_warning, convert_order_to_consignment, plan_conversion, stock_figures
@@ -136,6 +137,7 @@ def main(argv=None, *, out=print, server_check=server_running, backup=make_backu
     parser.add_argument("--discount-bps", type=int, help="discount for the hand-over in basis points (3000 = 30%%); default: the consignee's own default")
     parser.add_argument("--apply", action="store_true", help="do it (the default is a dry run that writes nothing)")
     args = parser.parse_args(argv)
+    set_cli_actor("convert_to_consignment")
     path = Path(args.db)
 
     # ---- can it run at all (exit 2), then the plan on an in-memory copy (exit 1 when refused)

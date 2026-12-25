@@ -224,3 +224,13 @@ def test_a_failed_public_write_leaves_no_audit_rows(test_db):
         )
     assert test_db.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == before
     assert test_db.execute("SELECT COUNT(*) FROM audit_context").fetchone()[0] == 0
+
+
+def test_every_tool_that_writes_names_itself_in_the_audit_log():
+    """A tool that opens the database for writing sets `cli:<its name>` as the actor."""
+    from pathlib import Path
+
+    writers = [p for p in Path("tools").glob("*/__main__.py") if "get_connection(" in p.read_text(encoding="utf-8")]
+    assert {p.parent.name for p in writers} == {"convert_to_consignment", "go_live_reset", "link_discount_reasons", "users"}
+    for p in writers:
+        assert f'set_cli_actor("{p.parent.name}")' in p.read_text(encoding="utf-8"), p

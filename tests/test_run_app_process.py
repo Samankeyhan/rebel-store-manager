@@ -89,7 +89,7 @@ def test_stop_kills_nothing_that_is_not_ours(tmp_path):
     procs.write_pid(tmp_path, 4242, 8000, "db")
     lines = []
     killed = []
-    code = procs.stop(tmp_path, lines.append, runner(TASKLIST_NOTEPAD), kill=killed.append, backup=lambda port: pytest.fail("no backup either"))
+    code = procs.stop(tmp_path, lines.append, runner(TASKLIST_NOTEPAD), kill=killed.append, backup=lambda db: pytest.fail("no backup either"))
     assert code == 1 and killed == []
     assert any("not running or not ours" in line for line in lines)
     assert procs.read_pid(tmp_path) is not None  # the process exists: the file is left alone
@@ -102,16 +102,16 @@ def test_a_stale_pid_file_is_removed_and_nothing_is_killed(tmp_path):
     assert any("not running or not ours" in line for line in lines) and procs.read_pid(tmp_path) is None
 
 
-def test_stop_asks_for_a_backup_then_kills_the_tree_and_removes_the_pid_file(tmp_path):
+def test_stop_makes_a_backup_then_kills_the_tree_and_removes_the_pid_file(tmp_path):
     procs.write_pid(tmp_path, 4242, 8000, "db")
     order = []
     lines = []
     code = procs.stop(
         tmp_path, lines.append, runner(),
-        backup=lambda port: (order.append(("backup", port)) or (True, "daily-2026-10-14-080000.db")),
+        backup=lambda db: (order.append(("backup", db)) or (True, "daily-2026-10-14-080000.db")),
         kill=lambda pid: (order.append(("kill", pid)) or True),
     )
-    assert code == 0 and order == [("backup", 8000), ("kill", 4242)]
+    assert code == 0 and order == [("backup", "db"), ("kill", 4242)]
     assert procs.read_pid(tmp_path) is None
     assert any("daily-2026-10-14-080000.db" in line for line in lines) and lines[-1] == "Stopped."
 
@@ -120,7 +120,7 @@ def test_a_failed_backup_warns_and_still_stops(tmp_path):
     procs.write_pid(tmp_path, 4242, 8000, "db")
     lines = []
     killed = []
-    code = procs.stop(tmp_path, lines.append, runner(), backup=lambda port: (False, "the server answered 500"), kill=lambda pid: killed.append(pid) or True)
+    code = procs.stop(tmp_path, lines.append, runner(), backup=lambda db: (False, "the server answered 500"), kill=lambda pid: killed.append(pid) or True)
     assert code == 0 and killed == [4242]
     assert any(line.startswith("WARNING: no backup was made before stopping") for line in lines)
 
@@ -132,12 +132,14 @@ def test_a_process_that_will_not_die_is_exit_2(tmp_path):
     assert procs.read_pid(tmp_path) is not None and any("Task Manager" in line for line in lines)
 
 
-def test_asking_for_a_backup_never_raises_when_nothing_answers():
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        free_port = probe.getsockname()[1]
-    ok, detail = procs.ask_for_backup(free_port, timeout=1)
-    assert ok is False and detail
+def test_the_stop_backup_comes_from_the_file_and_never_raises(tmp_path):
+    db = tmp_path / "shop.db"
+    init_db(str(db))
+    ok, name = procs.backup_file(str(db))  # no server is running
+    assert ok and [b["name"] for b in list_backups(backups_dir_for(db))] == [name]
+    for wrong in (None, "", str(tmp_path / "missing.db")):
+        ok, detail = procs.backup_file(wrong)
+        assert ok is False and detail
 
 
 # -------------------------------------------------------------------------- logs

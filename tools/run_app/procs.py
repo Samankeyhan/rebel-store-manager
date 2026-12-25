@@ -15,6 +15,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
+from db.backup import make_backup
+from db.errors import BackupError
+
 PID_FILE = "rebel.pid.json"
 STATE_FILE = "run-state.json"
 SERVER_LOG = "server.out.log"
@@ -167,17 +170,15 @@ def wait_until_up(port: int, process, seconds: float = 30.0, health: Callable = 
 # -------------------------------------------------------------------- stop
 
 
-def ask_for_backup(port: int, timeout: float = 15.0) -> tuple[bool, str]:
-    """POST /api/backups, best effort, short timeout. (True, name) or (False, reason)."""
-    request = urllib.request.Request(f"http://127.0.0.1:{port}/api/backups", data=b"", method="POST")
+def backup_file(db: str | None) -> tuple[bool, str]:
+    """The same verified backup the app makes, straight from the database file: no login, and it works even when the server
+    no longer answers. Best effort: (True, name) or (False, reason)."""
+    if not db:
+        return False, "the pid file names no database"
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = json.loads(response.read().decode("utf-8"))
-            return True, str(body.get("name", ""))
-    except urllib.error.HTTPError as exc:
-        return False, f"the server answered {exc.code}"
-    except (OSError, urllib.error.URLError, ValueError) as exc:
-        return False, type(exc).__name__
+        return True, make_backup(db)["name"]
+    except BackupError as exc:
+        return False, str(exc)
 
 
 def kill_tree(pid: int, run: Callable = subprocess.run) -> bool:
@@ -192,7 +193,7 @@ def stop(
     logs: Path,
     out: Callable[[str], None] = print,
     run: Callable = subprocess.run,
-    backup: Callable[[int], tuple[bool, str]] = ask_for_backup,
+    backup: Callable[[str | None], tuple[bool, str]] = backup_file,
     kill: Callable[[int], bool] | None = None,
 ) -> int:
     """0 stopped, 1 not running or not ours (nothing was killed), 2 the process would not die."""
@@ -206,7 +207,7 @@ def stop(
             remove_pid(logs)  # a stale file: its process is gone
             out("(The old pid file was removed.)")
         return 1
-    ok, detail = backup(info["port"])
+    ok, detail = backup(info.get("db"))
     out(f"Backup before stopping: {detail} saved." if ok else f"WARNING: no backup was made before stopping ({detail}). Stopping anyway.")
     killer = kill or (lambda pid: kill_tree(pid, run))
     if not killer(info["pid"]):

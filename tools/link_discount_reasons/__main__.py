@@ -15,6 +15,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from db.audit import set_cli_actor
 from db.backup import absolute_db_path, backups_dir_for, make_backup
 from db.connection import get_connection, transaction
 from db.discount_reason_link import link_discount_reasons, plan_link, rows_but_the_link
@@ -84,6 +85,7 @@ def main(argv=None, *, out=print, server_check=server_running, backup=make_backu
     parser.add_argument("--db", required=True, help="the database file (required: there is no default)")
     parser.add_argument("--apply", action="store_true", help="do it (the default is a dry run that writes nothing)")
     args = parser.parse_args(argv)
+    set_cli_actor("link_discount_reasons")
     path = Path(args.db)
 
     # ---- can it run at all (exit 2), then the plan and the rehearsal on an in-memory copy (exit 1 when refused)
