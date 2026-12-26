@@ -1,0 +1,204 @@
+#!/bin/bash
+# The safe update of the app on this server (docs/RUNNING-server.md). It goes on when the connection breaks.
+#
+#   sudo rebel-update FILE.tar          update to an uploaded release (server-update.cmd on Windows does this)
+#   sudo rebel-update --from-github     update to the newest release on GitHub, when GitHub can be reached
+#   sudo rebel-update --recover         undo an update that was interrupted (the server also does this when it starts)
+#   sudo rebel-update --rehearse FILE   try the update's database changes on a copy; nothing in use changes
+#   sudo rebel-update --show            the messages of the last update
+#
+#   --yes      do not ask before the app closes        --trial    accept a release that was not made from main
+#
+# Exit codes: 0 done or up to date, 1 refused or rolled back, 2 could not run.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+HOME_DIR=/srv/rebel
+APP=$HOME_DIR/app
+RELEASES=$HOME_DIR/releases
+STATE=$APP/data/logs/update-state.json
+CACHE=/var/cache/rebel-update
+CONSOLE=/var/log/rebel-update.log
+LOCK=/run/rebel-update.lock
+KEEP=3   # how many releases stay on the server
+
+say() { printf '%s\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit "${CODE:-1}"; }
+as_rebel() { (cd $APP; umask 077; exec runuser -u rebel -- env HOME=$HOME_DIR "$@"); }
+updater() { (set -a; . /etc/rebel/rebel.env; set +a; as_rebel .venv/bin/python -m tools.server.update "$@"); }
+lock() { exec 9> $LOCK; flock -w 10 9 || die "Another update (or setup) is running. See it with: sudo rebel-update --show"; }
+
+unfinished() { [ -e $STATE ] && ! grep -q '"restarted": true' $STATE; }
+
+make_whole() {
+    # A power cut can leave half-written code, and the recovery itself is part of that code. So the old code and packages come
+    # first, with nothing but git and the kept release; the recovery then runs from them and restores the database.
+    local old
+    if ! unfinished || curl -fs -m 5 -o /dev/null http://127.0.0.1:8000/api/health; then return; fi
+    old=$(sed -n 's/^ *"old_head": "\([0-9a-f]\{40\}\)".*/\1/p' $STATE)
+    [ -n "$old" ] || die "$STATE does not name the version from before. Send this to the planning chat."
+    systemctl stop rebel
+    find $APP/.git -name '*.lock' -delete
+    as_rebel git -c core.fsync=all reset -q --hard "$old"
+    as_rebel git clean -ffdq -e /data/   # new files, above all migrations, that the old app must not find
+    as_rebel bash $RELEASES/"$old"/activate.sh >/dev/null
+}
+
+# ---------------------------------------------------------------- getting a release
+
+download() {   # the newest release of the repository on GitHub; sets FILE
+    local repo api found name url digest
+    repo=$(sed -n 's/^GITHUB=//p' /etc/rebel/setup.conf)
+    [ -n "$repo" ] || die "This server does not know the repository on GitHub. Use an uploaded file."
+    install -d -m 700 $CACHE
+    api=https://api.github.com/repos/$repo/releases/latest
+    CODE=2
+    curl -fsSL --proto '=https' --connect-timeout 15 -m 60 --retry 2 -o $CACHE/latest.json "$api" ||
+        die "GitHub does not answer from here, or has no release. Upload the file instead (server-update.cmd on Windows)."
+    found=$(python3 -I - $CACHE/latest.json "$repo" <<'PY'
+import json, re, sys
+for a in json.load(open(sys.argv[1], encoding="utf-8")).get("assets", []):
+    name, url, digest = str(a.get("name")), str(a.get("browser_download_url")), str(a.get("digest") or "")
+    if re.fullmatch(r"rebel-release-\d{4}-\d\d-\d\d-[0-9a-f]{8}\.tar", name) and url == f"https://github.com/{sys.argv[2]}/releases/download/" + url.split("/")[-2] + "/" + name:
+        print(name, url, digest if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) else "none")
+        break
+PY
+    ) || die "GitHub's answer could not be read."
+    [ -n "$found" ] || die "The newest release on GitHub has no rebel-release file in it."
+    read -r name url digest <<< "$found"
+    if [ "${name: -12:8}" = "$(as_rebel git rev-parse --short=8 HEAD)" ]; then say "Already up to date ($name). Nothing to do."; exit 0; fi
+    say "Downloading $name from GitHub ..."
+    find $CACHE -type f ! -name "$name*" -delete
+    FILE=$CACHE/$name
+    if [ ! -f "$FILE" ]; then
+        # -C -: a broken download goes on where it stopped, also the next time
+        curl -fSL --progress-bar --proto '=https' --connect-timeout 20 --speed-limit 500 --speed-time 60 --retry 5 --retry-all-errors \
+            -C - -o "$FILE.part" "$url" || die "The download did not finish. Run the same again: it goes on where it stopped."
+        mv "$FILE.part" "$FILE"
+    fi
+    if [ "$digest" != none ] && [ "sha256:$(sha256sum "$FILE" | cut -d' ' -f1)" != "$digest" ]; then
+        rm -f "$FILE"; die "The download is damaged. Run the same again."
+    fi
+    CODE=1
+}
+
+unpack() {   # checks FILE and keeps it as /srv/rebel/releases/<commit>; sets COMMIT
+    local new f branch
+    [ -f "$FILE" ] || die "There is no file $FILE."
+    [ "$(df --output=avail -m $HOME_DIR | tail -1)" -ge 1500 ] || die "Less than 1.5 GB of the disk is free. Nothing was changed."
+    rm -rf $RELEASES/new.*
+    new=$(mktemp -d $RELEASES/new.XXXXXX)
+    trap 'rm -rf '"$new" EXIT
+    tar -xf "$FILE" -C "$new" --strip-components=1 --no-same-owner 2>/dev/null &&
+        (cd "$new" && sha256sum --quiet --strict -c SHA256SUMS >/dev/null 2>&1) || die "The file is damaged or incomplete. Upload it again. Nothing was changed."
+    for f in setup.sh activate.sh repo.bundle screens.tar.gz requirements.lock manifest.json wheels; do
+        grep -qE "^[0-9a-f]{64}  $f(/|\$)" "$new/SHA256SUMS" || die "This is not a release for this server ($f is missing). Nothing was changed."
+    done
+    COMMIT=$(sed -n 's/^ *"commit": "\([0-9a-f]\{40\}\)".*/\1/p' "$new/manifest.json")
+    branch=$(sed -n 's/^ *"branch": "\(.*\)".*/\1/p' "$new/manifest.json")
+    [ -n "$COMMIT" ] || die "The release does not say which version it is. Nothing was changed."
+    [ "$branch" = main ] || [ $TRIAL = yes ] || die "This is a trial release of the branch '$branch', not of main. Nothing was changed. (--trial accepts it.)"
+    if ! (cd $RELEASES/"$COMMIT" 2>/dev/null && sha256sum --quiet --strict -c SHA256SUMS >/dev/null 2>&1); then
+        chown -R root:rebel "$new"; chmod -R u=rwX,g=rX,o= "$new"
+        rm -rf "${RELEASES:?}/$COMMIT"
+        mv "$new" $RELEASES/"$COMMIT"
+    fi
+    install -m 640 -o root -g rebel $RELEASES/"$COMMIT"/repo.bundle $RELEASES/repo.bundle.new
+    mv $RELEASES/repo.bundle.new $RELEASES/repo.bundle
+    rm -rf "$new"; trap - EXIT
+}
+
+prepare() {
+    unpack
+    say "Checking the release and preparing its packages; the app keeps running ..."
+    as_rebel bash $RELEASES/"$COMMIT"/activate.sh --prepare >/dev/null || die "The Python packages of the release could not be installed (see above). Nothing was changed."
+}
+
+# ---------------------------------------------------------------- the update
+
+in_background() {   # runs this script's part $@ as a service of its own, and shows its messages here
+    local code=0 reader
+    if systemctl is-active -q rebel-update rebel-recover; then die "Another update is running. See it with: sudo rebel-update --show"; fi
+    install -m 600 /dev/null $CONSOLE
+    tail -n +1 -f $CONSOLE & reader=$!
+    trap 'kill $reader 2>/dev/null; echo; echo "The update goes on by itself. See it with: sudo rebel-update --show"; exit 2' INT
+    systemd-run --quiet --collect --wait --unit=rebel-update --description="Update of the app" \
+        -p StandardOutput=append:$CONSOLE -p StandardError=append:$CONSOLE /usr/local/sbin/rebel-update "$@" || code=$?
+    sleep 1; kill $reader 2>/dev/null || true
+    wait $reader 2>/dev/null || true
+    trap - INT
+    return $code
+}
+
+run_now() {   # inside that service
+    local commit=$1 old code=0 kept
+    lock
+    old=$(as_rebel git rev-parse HEAD)
+    updater --run || code=$?
+    [ $code = 0 ] || exit $code
+    touch $RELEASES/"$commit"
+    # nginx, the service and the commands may have changed with the version. setup.sh puts them in place, and changes nothing else.
+    if ! REBEL_UPDATE=yes bash $RELEASES/"$commit"/setup.sh > /var/log/rebel-setup.log 2>&1; then
+        say "WARNING: the new version is in use, but its server settings could not be applied. The end of /var/log/rebel-setup.log:"
+        tail -n 15 /var/log/rebel-setup.log
+        exit 2
+    fi
+    grep -E '^   (changed|WARNING) ' /var/log/rebel-setup.log || true
+    # Keep the version in use, the one before it, and the newest others.
+    kept=$(printf '%s\n' "$commit" "$old"; ls -t $RELEASES | grep -xE '[0-9a-f]{40}' | grep -vxF -e "$commit" -e "$old" | head -n $((KEEP - 2)) || true)
+    for f in $(ls $RELEASES | grep -xE '[0-9a-f]{40}'); do
+        grep -qxF "$f" <<< "$kept" || rm -rf "${RELEASES:?}/$f"
+    done
+    kept=$(sha256sum $RELEASES/*/requirements.lock | cut -c1-12)
+    for f in $(ls $HOME_DIR/venvs); do
+        grep -qxF "$f" <<< "$kept" || rm -rf "${HOME_DIR:?}/venvs/$f"
+    done
+}
+
+main() {
+    [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+    local mode=update yes=no code=0
+    FILE="" TRIAL=no
+    while [ $# -gt 0 ]; do
+        case $1 in
+            --yes)         yes=yes ;;
+            --trial)       TRIAL=yes ;;
+            --from-github) mode=github ;;
+            --rehearse)    mode=rehearse ;;
+            --recover)     mode=recover ;;
+            --show)        cat $CONSOLE 2>/dev/null || say "No update has run yet."; exit 0 ;;
+            --run-now)     run_now "$2"; exit ;;       # these two are for systemd, not for people
+            --recover-now) lock; make_whole; updater --recover; exit ;;
+            -h|--help)     sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
+            -*)            die "unknown option: $1 (see --help)" ;;
+            *)             [ -z "$FILE" ] || die "one file at a time"; FILE=$(realpath -- "$1") ;;
+        esac
+        shift
+    done
+    if [ $mode = recover ]; then in_background --recover-now || code=$?; exit $code; fi
+    lock
+    if unfinished; then die "An update did not finish. First run: sudo rebel-update --recover"; fi
+    if [ $mode = github ]; then
+        [ -z "$FILE" ] || die "either a file or --from-github"
+        download
+    fi
+    [ -n "$FILE" ] || die "Which release? sudo rebel-update FILE.tar   (see --help)"
+    prepare
+    if [ $mode = rehearse ]; then updater --rehearse || code=$?; exit $code; fi
+    updater --plan "$COMMIT" || code=$?
+    if [ $code = 3 ]; then exit 0; fi
+    [ $code = 0 ] || exit $code
+    if [ $yes = no ]; then
+        say ""
+        say "The app will close for about a minute. Is anyone entering data right now?"
+        read -r -p "Type YES to continue; anything else cancels: " answer || answer=""
+        [ "$answer" = YES ] || die "Cancelled. Nothing was changed."
+    fi
+    exec 9>&-   # the service takes the lock itself
+    in_background --run-now "$COMMIT" || code=$?
+    if [ $code = 0 ]; then rm -f -- "$FILE"; fi
+    exit $code
+}
+
+main "$@"
+exit

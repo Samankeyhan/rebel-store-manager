@@ -17,12 +17,12 @@ def recover(ctx: Ctx) -> int:
         return 1
     try:
         if state.get("restarted"):
-            raise Refused("That update had finished and the app was started. Anything entered since is not in the backup: use the manual rollback (docs/RUNNING.md section 6a) only if you really must.")
+            raise Refused(f"That update had finished and the app was started. Anything entered since is not in the backup: use the manual rollback ({ctx.rollback_guide}) only if you really must.")
         if isinstance(state.get("pid"), int) and state["pid"] != ctx.pid and ctx.process_alive(state["pid"]):
             raise Refused(f"The update process (pid {state['pid']}) is still running. Wait for it, or close its window first.")
         info = ctx.app_info()
         if info is not None and ctx.app_is_ours(info):
-            raise Refused("The app is running. Stop it (stop-rebel.cmd), then run --recover again.")
+            raise Refused(f"The app is running. Stop it ({ctx.stop_command}), then run --recover again.")
     except Refused as exc:
         say(str(exc))
         return 1

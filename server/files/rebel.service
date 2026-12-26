@@ -12,6 +12,8 @@ User=rebel
 Group=rebel
 WorkingDirectory=/srv/rebel/app
 EnvironmentFile=/etc/rebel/rebel.env
+# Not after an update that a power cut interrupted: rebel-recover.service puts that right first. (+: as root, outside the limits below)
+ExecCondition=+/usr/local/lib/rebel/may-start
 # One process on purpose: it makes the daily backup itself. --no-access-log: nginx keeps the log, without query strings.
 ExecStart=/srv/rebel/app/.venv/bin/python -m uvicorn api.serve:app --host 127.0.0.1 --port 8000 --no-access-log
 Restart=on-failure

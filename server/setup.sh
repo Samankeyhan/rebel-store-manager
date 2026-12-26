@@ -5,6 +5,7 @@
 #
 # It can be run again at any time: it changes only what is not as it should be, and says at the end how much that was.
 # It never touches the database, and never updates an installed app (that is rebel-update, which makes a backup first).
+# When another version is installed than the one it came with, it hands over to the setup.sh of that version.
 # Everything it installs comes from Ubuntu's own packages and from the release; GitHub, PyPI and npm are not needed.
 #
 #   --domain NAME        the address of the app (remembered after the first time)
@@ -18,6 +19,7 @@ export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 HOME_DIR=/srv/rebel
 APP=$HOME_DIR/app
+RELEASES=$HOME_DIR/releases
 CONF=/etc/rebel
 TLS=$CONF/tls
 WEBROOT=/var/www/rebel-acme
@@ -42,7 +44,8 @@ put_file() {
     if [ -f "$path" ] && cmp -s "$new" "$path" && [ "$(stat -c '%a %U:%G' "$path")" = "$mode $owner" ]; then
         rm -f "$new"; ok "$path"; return 1
     fi
-    install -D -m "$mode" -o "${owner%:*}" -g "${owner#*:}" "$new" "$path"
+    install -D -m "$mode" -o "${owner%:*}" -g "${owner#*:}" "$new" "$path.rebel-new"
+    mv -f "$path.rebel-new" "$path"  # in one move, so a power cut never leaves half a file
     rm -f "$new"; changed "$path"
 }
 
@@ -56,6 +59,7 @@ as_rebel() { runuser -u rebel -- env HOME="$HOME_DIR" "$@"; }
 
 # ---------------------------------------------------------------- what was asked
 
+ARGS=("$@")
 DOMAIN="" HSTS="" MIRROR="" ACME_SERVER="" CERTIFICATE=yes
 while [ $# -gt 0 ]; do
     case $1 in
@@ -91,7 +95,27 @@ done
 (cd "$HERE" && sha256sum --quiet --strict -c SHA256SUMS) || die "the release is damaged or incomplete. Upload it again."
 RELEASE_COMMIT=$(sed -n 's/^ *"commit": "\([0-9a-f]\{40\}\)".*/\1/p' "$HERE/manifest.json")
 [ -n "$RELEASE_COMMIT" ] || die "manifest.json does not say which version this is."
-ok "$PRETTY_NAME, release $(basename "$HERE")"
+ok "$PRETTY_NAME, version ${RELEASE_COMMIT:0:10}"
+
+if [ -z "${REBEL_UPDATE:-}" ]; then  # rebel-update runs this script at its end and holds the lock itself
+    exec 9> /run/rebel-update.lock
+    flock -n 9 || die "an update is running. See it with: sudo rebel-update --show"
+fi
+STATE=$APP/data/logs/update-state.json
+if [ -e $STATE ] && ! grep -q '"restarted": true' $STATE; then
+    die "an update did not finish. First run: sudo rebel-update --recover"
+fi
+installed=""
+if [ -d $APP/.git ]; then
+    installed=$(as_rebel git -C $APP rev-parse HEAD)
+    if [ "$installed" != "$RELEASE_COMMIT" ]; then
+        own=$RELEASES/$installed/setup.sh
+        [ -f "$own" ] || die "version ${installed:0:10} is installed, and its release is not in $RELEASES. Run the setup.sh of that release."
+        ok "version ${installed:0:10} is installed: going on with its own setup.sh (updating is rebel-update)"
+        exec 9>&-
+        exec bash "$own" "${ARGS[@]+"${ARGS[@]}"}"
+    fi
+fi
 
 # ---------------------------------------------------------------- Ubuntu
 
@@ -161,65 +185,42 @@ else
     changed "user rebel (cannot log in)"
 fi
 put_dir $HOME_DIR 750 rebel:rebel
-put_dir $HOME_DIR/releases 750 rebel:rebel
+put_dir $RELEASES 750 root:rebel  # not the app's own: root runs setup.sh from here after an update
 put_dir $HOME_DIR/venvs 750 rebel:rebel
 put_dir $CONF 755 root:root
 
-if [ -d $APP/.git ]; then
-    installed=$(as_rebel git -C $APP rev-parse HEAD)
-    if [ "$installed" = "$RELEASE_COMMIT" ]; then ok "code, version ${installed:0:10}"
-    else
-        [ -x $APP/.venv/bin/python ] || die "an earlier setup stopped halfway. Finish it with the release it began with (version ${installed:0:10})."
-        ok "code, version ${installed:0:10} (this release is ${RELEASE_COMMIT:0:10}; setup never updates an installed app)"
-    fi
+# The release is kept: going back to this version after a failed update takes its packages and screens from here.
+KEPT=$RELEASES/$RELEASE_COMMIT
+if [ "$HERE" != "$KEPT" ] && ! (cd "$KEPT" 2>/dev/null && sha256sum --quiet --strict -c SHA256SUMS >/dev/null 2>&1); then
+    rm -rf $RELEASES/new.* "$KEPT"
+    new=$(mktemp -d $RELEASES/new.XXXXXX)
+    (cd "$HERE" && cut -c67- SHA256SUMS | tar -cf - SHA256SUMS -T -) | tar -xf - -C "$new" --no-same-owner
+    chown -R root:rebel "$new"; chmod -R u=rwX,g=rX,o= "$new"
+    mv "$new" "$KEPT"
+    changed "the release, kept in $KEPT"
+fi
+if [ -n "$installed" ]; then ok "code, version ${installed:0:10}"
 else
     [ ! -e $APP ] || die "$APP exists but is not the app. Look at what is in it before removing anything."
     rm -rf $HOME_DIR/app.new
-    install -m 640 -o rebel -g rebel "$HERE/repo.bundle" $HOME_DIR/releases/repo.bundle
-    as_rebel git clone -q --branch main $HOME_DIR/releases/repo.bundle $HOME_DIR/app.new
+    install -m 640 -o root -g rebel "$KEPT/repo.bundle" $RELEASES/repo.bundle
+    as_rebel git clone -q --branch main $RELEASES/repo.bundle $HOME_DIR/app.new
     [ "$(as_rebel git -C $HOME_DIR/app.new rev-parse HEAD)" = "$RELEASE_COMMIT" ] || die "the code in the release is not the version it says."
     chmod 700 $HOME_DIR/app.new/data
     mv $HOME_DIR/app.new $APP
-    installed=$RELEASE_COMMIT
-    changed "code, version ${installed:0:10}"
+    changed "code, version ${RELEASE_COMMIT:0:10}"
 fi
-
-# Python packages: one environment per list of packages, so going back to an older version needs no internet.
-if [ "$installed" = "$RELEASE_COMMIT" ]; then
-    venv=$HOME_DIR/venvs/$(sha256sum "$HERE/requirements.lock" | cut -c1-12)
-    if [ -f "$venv/.complete" ]; then ok "Python packages"
-    else
-        rm -rf "$venv"
-        wheels=$(mktemp -d $HOME_DIR/wheels.XXXXXX)
-        cp "$HERE"/wheels/*.whl "$HERE/requirements.lock" "$wheels/"
-        chown -R rebel:rebel "$wheels"
-        as_rebel python3 -m venv "$venv"
-        as_rebel "$venv/bin/python" -m pip install -q --disable-pip-version-check --no-cache-dir --no-index --no-deps --require-hashes \
-            --find-links "$wheels" -r "$wheels/requirements.lock"
-        as_rebel "$venv/bin/python" -m pip check --disable-pip-version-check
-        rm -rf "$wheels"
-        as_rebel touch "$venv/.complete"
-        changed "Python packages"
-    fi
-    if [ "$(readlink $APP/.venv || true)" != "$venv" ]; then
-        as_rebel ln -sfn "$venv" $APP/.venv; changed "$APP/.venv"
-    fi
-
-    marker=$APP/frontend/out/.rebel-build.json
-    if [ -f $marker ] && grep -q "$installed" $marker; then ok "screens"
-    else
-        rm -rf $APP/frontend/out.new
-        as_rebel mkdir $APP/frontend/out.new
-        as_rebel tar -xzf - -C $APP/frontend/out.new --no-same-owner < "$HERE/screens.tar.gz"
-        grep -q "$installed" $APP/frontend/out.new/.rebel-build.json || die "the screens in the release belong to another version."
-        rm -rf $APP/frontend/out
-        mv $APP/frontend/out.new $APP/frontend/out
-        changed "screens"
-    fi
-fi
+activated=$(cd $APP && as_rebel bash "$KEPT/activate.sh")
+if [ -n "$activated" ]; then while read -r line; do changed "$line"; done <<< "$activated"
+else ok "Python packages and screens"; fi
 
 restart_app=no
-put_file $CONF/setup.conf 644 root:root <<< $'DOMAIN='"$DOMAIN"$'\nHSTS='"$HSTS" || true
+github=$(sed -n 's/^ *"github": "\([A-Za-z0-9._-]*\/[A-Za-z0-9._-]*\)".*/\1/p' "$HERE/manifest.json")
+put_file $CONF/setup.conf 644 root:root <<< $'DOMAIN='"$DOMAIN"$'\nHSTS='"$HSTS"$'\nGITHUB='"$github" || true
+put_file /usr/local/lib/rebel/may-start 755 root:root < "$HERE/files/rebel-may-start" || true
+visudo -cqf "$HERE/files/sudoers" || die "the release has a broken sudoers file."
+put_file /etc/sudoers.d/rebel-update 440 root:root < "$HERE/files/sudoers" || true
+OLD_SERVICE=$(cat /etc/systemd/system/rebel.service 2>/dev/null || true)
 put_file $CONF/rebel.env 640 root:rebel <<END && restart_app=yes
 REBEL_DB=$APP/data/shop.db
 REBEL_PUBLIC_URL=https://$DOMAIN
@@ -230,6 +231,9 @@ if put_file /etc/systemd/system/rebel.service 644 root:root < "$HERE/files/rebel
     systemctl daemon-reload; restart_app=yes
 fi
 put_file /usr/local/sbin/rebel-users 755 root:root < "$HERE/files/rebel-users" || true
+put_file /usr/local/sbin/rebel-update 755 root:root < "$HERE/files/rebel-update" || true
+if put_file /etc/systemd/system/rebel-recover.service 644 root:root < "$HERE/files/rebel-recover.service"; then systemctl daemon-reload; fi
+systemctl is-enabled -q rebel-recover 2>/dev/null || { systemctl enable -q rebel-recover; changed "an interrupted update is undone when the server starts"; }
 systemctl is-enabled -q rebel 2>/dev/null || { systemctl enable -q rebel; changed "the app starts with the server"; }
 if [ $restart_app = yes ] || ! systemctl is-active -q rebel; then
     systemctl reset-failed rebel 2>/dev/null || true
@@ -237,8 +241,17 @@ if [ $restart_app = yes ] || ! systemctl is-active -q rebel; then
 fi
 answers() { curl -fsS -m 5 -o /dev/null http://127.0.0.1:8000/api/health 2>/dev/null; }
 for _ in $(seq 30); do answers && break; sleep 1; done
-answers || die "the app does not answer. Its last lines:
-$(journalctl -u rebel -n 20 --no-pager -o cat)"
+if ! answers; then
+    lines=$(journalctl -u rebel -n 20 --no-pager -o cat)
+    if [ -n "$OLD_SERVICE" ] && [ "$OLD_SERVICE" != "$(cat /etc/systemd/system/rebel.service)" ]; then
+        put_file /etc/systemd/system/rebel.service 644 root:root <<< "$OLD_SERVICE" || true
+        systemctl daemon-reload; systemctl reset-failed rebel 2>/dev/null || true; systemctl restart rebel
+        lines="(the settings of the service from before are back in place)
+$lines"
+    fi
+    die "the app did not answer. Its last lines:
+$lines"
+fi
 ok "the app answers"
 
 # ---------------------------------------------------------------- nginx and the certificate
@@ -323,8 +336,9 @@ systemctl is-enabled -q certbot.timer || { systemctl enable -q --now certbot.tim
 # ---------------------------------------------------------------- the end
 
 step "Last check, through nginx"
-[ "$(curl -ksS -m 10 -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/health")" = 200 ] ||
-    die "the app runs, but nginx does not reach it."
+through_nginx() { [ "$(curl -ks -m 10 -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/health")" = 200 ]; }
+for _ in 1 2 3 4 5; do through_nginx && break; sleep 3; done
+through_nginx || die "the app runs, but nginx does not reach it."
 ok "https://$DOMAIN/ answers on this server"
 
 say ""

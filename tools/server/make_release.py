@@ -27,7 +27,7 @@ from tools.run_app import frontend
 from tools.update_app.errors import CannotRun, Refused
 from tools.update_app.fsutil import sha256_file
 
-SCRIPTS = ("setup.sh", "harden-ssh.sh", "preflight.sh")
+SCRIPTS = ("setup.sh", "activate.sh", "harden-ssh.sh", "preflight.sh")
 LOCK = "requirements.lock"
 
 
@@ -147,6 +147,12 @@ def server_files(ctx: Ctx) -> dict[str, bytes]:
     return files
 
 
+def github_name(ctx: Ctx) -> str:
+    """OWNER/NAME of the repository on GitHub, for `rebel-update --from-github`; empty when origin is somewhere else."""
+    found = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", ctx.git("remote", "get-url", "origin"))
+    return found.group(1) if found else ""
+
+
 def make(ctx: Ctx, branch: str = "main") -> Path:
     commit = choose_commit(ctx, branch)
     ctx.out.mkdir(parents=True, exist_ok=True)
@@ -164,7 +170,8 @@ def make(ctx: Ctx, branch: str = "main") -> Path:
     bundle.unlink()
     migrations = sorted(p.name for p in (ctx.work / "migrations").glob("[0-9]*.sql"))
     made = time.strftime("%Y-%m-%d", ctx.now())
-    manifest = {"format": 1, "commit": commit, "branch": branch, "made": made, "schema": int(migrations[-1][:3]), "python": "3.12"}
+    manifest = {"format": 1, "commit": commit, "branch": branch, "made": made, "schema": int(migrations[-1][:3]), "python": "3.12",
+                "github": github_name(ctx)}
     contents["manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
     sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(contents.items()))
     contents["SHA256SUMS"] = sums.encode()

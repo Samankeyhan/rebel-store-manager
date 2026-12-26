@@ -1,0 +1,9 @@
+#!/bin/sh
+# systemd asks this before it starts the app. After a power cut in the middle of an update, code, packages and database may not
+# fit together: then the app must stay down until rebel-recover.service (or: sudo rebel-update --recover) has put them right.
+state=/srv/rebel/app/data/logs/update-state.json
+[ -e "$state" ] || exit 0
+grep -q '"restarted": true' "$state" && exit 0          # that update had finished
+flock -n /run/rebel-update.lock true || exit 0          # an update or a recovery is at work, and it is the one that starts the app
+echo "An update did not finish. Run: sudo rebel-update --recover"
+exit 1

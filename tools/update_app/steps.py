@@ -49,8 +49,8 @@ def refuse_if_unfinished(ctx: Ctx) -> None:
         raise Refused(f"Another update seems to be running (pid {state['pid']}, step {step}). Wait for it to finish.")
     raise Refused(
         f"An earlier update did not finish: it reached step {step}/9 ({logmod.STEP_NAMES.get(step, '?')}). Log: {state.get('log')}\n"
-        "Recover with:  .venv\\Scripts\\python -m tools.update_app --recover\n"
-        "(it undoes what the update did; docs/RUNNING.md section 6b). A new update will not start until then."
+        f"Recover with:  {ctx.recover_command}\n"
+        f"(it undoes what the update did; {ctx.recover_guide}). A new update will not start until then."
     )
 
 
@@ -61,6 +61,8 @@ def failing_lines(text: str) -> str:
 
 def confirm(ctx: Ctx, args, plan: Plan) -> None:
     say = ctx.out
+    if getattr(args, "shown", False):  # the server showed the plan and asked before it started this in the background
+        return
     say(f"Update from {plan.old_head[:10]} to {plan.new_head[:10]}: {len(plan.commits)} new commits")
     for line in plan.commits[:15]:
         say(f"  {line}")
@@ -124,7 +126,7 @@ class Update:
                 )
         reason = ctx.other_server()
         if reason:
-            raise Refused(f"{reason}. Stop it (stop-rebel.cmd or close it) and run the update again.")
+            raise Refused(f"{reason}. Stop it ({ctx.stop_command} or close it) and run the update again.")
         problem = None
         for _ in range(LOCK_TRIES):
             problem = ctx.db_lock_problem()

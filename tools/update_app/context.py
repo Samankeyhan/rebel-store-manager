@@ -41,6 +41,14 @@ class Ctx:
     port: int = 8000
     no_browser: bool = False
 
+    # What the messages tell the reader to do; the server's updater (tools/server/update.py) has its own words.
+    recover_command = ".venv\\Scripts\\python -m tools.update_app --recover"
+    recover_guide = "docs/RUNNING.md section 6b"
+    rollback_guide = "docs/RUNNING.md section 6a"
+    stop_command = "stop-rebel.cmd"
+    # True: a rollback puts the code and the screens back even when HEAD did not move (the server, where that takes a second).
+    always_reset = False
+
     @property
     def db(self) -> Path:
         return (self.root / DB_RELATIVE).resolve()

@@ -1,0 +1,4 @@
+# The update runs as the user rebel; this is all it may do as root. The app itself cannot use it (NoNewPrivileges in rebel.service).
+Defaults:rebel !requiretty, !pam_session
+rebel ALL=(root) NOPASSWD: /usr/bin/systemctl start rebel.service, /usr/bin/systemctl stop rebel.service, \
+    /usr/bin/systemctl reset-failed rebel.service, /usr/bin/journalctl -u rebel.service -n 30 --no-pager -o cat

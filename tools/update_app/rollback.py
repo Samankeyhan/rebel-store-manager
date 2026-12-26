@@ -79,7 +79,7 @@ def roll_back(ctx: Ctx, state: dict, log: UpdateLog, moment: str, reason: str, r
         if restore_db:
             restore_database(ctx, backup_path, state["backup_sha256"], log)
             say("The database is restored from the pre-update backup (checked).")
-        if moved:
+        if moved or ctx.always_reset:
             reset = ctx.git("reset", "--hard", old_head)
             log.line(f"git reset --hard {old_head}: exit {reset.returncode} {(reset.stderr or '').strip()}")
             if reset.returncode != 0:
@@ -100,7 +100,7 @@ def roll_back(ctx: Ctx, state: dict, log: UpdateLog, moment: str, reason: str, r
     except RollbackError as exc:
         log.line(f"ROLLBACK FAILED: {exc}")
         say(f"THE ROLLBACK FAILED: {exc}")
-        say(f"Your data is safe in the backup {state.get('backup_path')}. Do the manual steps in docs/RUNNING.md section 6a (old HEAD {old_head}).")
+        say(f"Your data is safe in the backup {state.get('backup_path')}. Do the manual steps in {ctx.rollback_guide} (old HEAD {old_head}).")
         say(f"Log: {log.path}")
         return 2
     log.line("ROLLBACK DONE")

@@ -1,0 +1,15 @@
+# After a power cut in the middle of an update: goes back to the version and the database from before it, then starts the app.
+# Installed by server/setup.sh. It runs at every start of the server, and does nothing when no update was interrupted.
+[Unit]
+Description=Undo an update that was interrupted
+After=network.target rebel.service
+ConditionPathExists=/srv/rebel/app/data/logs/update-state.json
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/rebel-update --recover-now
+StandardOutput=append:/var/log/rebel-update.log
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target

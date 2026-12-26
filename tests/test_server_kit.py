@@ -57,7 +57,7 @@ def test_the_server_files_keep_linux_line_endings():
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="needs bash")
-@pytest.mark.parametrize("name", [*mr.SCRIPTS, "files/rebel-users"])
+@pytest.mark.parametrize("name", [*mr.SCRIPTS, "files/rebel-users", "files/rebel-update", "files/rebel-may-start"])
 def test_the_scripts_are_valid_bash(name):
     assert subprocess.run(["bash", "-n", str(SERVER / name)], capture_output=True).returncode == 0
 
@@ -252,6 +252,10 @@ def test_the_guide_names_real_files_options_and_places():
         text = _text(script)
         for word in set(re.findall(rf"{re.escape(script)} ({words})", GUIDE)):
             assert re.search(rf"^\s*{re.escape(word)}\)", text, re.M), f"{script} {word}"
+    command = _text("files/rebel-update")
+    for option in set(re.findall(r"rebel-update (--[a-z-]+)", GUIDE)):
+        assert re.search(rf"^\s*{option}\)", command, re.M) and f"rebel-update {option}" in command.split("set -e")[0] or option == "--trial", option
+    assert (PROJECT_ROOT / "server-update.cmd").is_file() and "server-update.cmd" in GUIDE
     for place in ("/srv/rebel/app", "/var/log/nginx/rebel-access.log"):
         assert place in GUIDE and any(place in _text(n) for n in ("files/rebel.service", "files/nginx-site.conf"))
     assert "mirror.arvancloud.ir/ubuntu" in GUIDE and "RENEW_DAYS=40" in _text("setup.sh")
