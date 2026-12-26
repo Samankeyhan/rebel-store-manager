@@ -1,0 +1,46 @@
+# The app as a service. Installed by server/setup.sh as /etc/systemd/system/rebel.service.
+[Unit]
+Description=The shop's panel
+After=network.target
+# After 5 failed starts in 10 minutes it stays down (and is reported) instead of trying for ever: a start that fails in a
+# migration makes a safety copy of the database each time.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=rebel
+Group=rebel
+WorkingDirectory=/srv/rebel/app
+EnvironmentFile=/etc/rebel/rebel.env
+# One process on purpose: it makes the daily backup itself. --no-access-log: nginx keeps the log, without query strings.
+ExecStart=/srv/rebel/app/.venv/bin/python -m uvicorn api.serve:app --host 127.0.0.1 --port 8000 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+MemoryMax=1200M
+
+# The app can write its data folder and nothing else, its own code included.
+ProtectSystem=strict
+ReadWritePaths=/srv/rebel/app/data
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -11,7 +11,7 @@ open the folder in File Explorer, click the address bar, type `powershell`, pres
 - **Stop:** double-click **`stop-rebel.cmd`** (or `.\stop-rebel.cmd`). It first makes a backup straight from the database file, so it needs no login (if that fails it tells you and still stops).
   Closing the browser tab does **not** stop the app; it keeps running quietly until you stop it or switch off the computer.
 - Start it twice by accident? The second start only opens the browser again.
-- The app listens only on your own computer (`127.0.0.1`). Nobody else on the network can reach it. (For a server on the internet, later: `docs/nginx-example.conf`.)
+- The app listens only on your own computer (`127.0.0.1`). Nobody else on the network can reach it. (For a server on the internet, later: `docs/RUNNING-server.md`.)
 
 If something is missing, the start window tells you exactly what and how to fix it (see section 8).
 

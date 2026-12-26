@@ -3,7 +3,7 @@ data/backups/
 __pycache__/
 .pytest_cache/
 *.pyc
-.venv/
+.venv
 invoices/*.pdf
 frontend/node_modules/
 frontend/.next/
@@ -18,3 +18,4 @@ data/*.db-wal
 data/*.db-shm
 data/*.db-journal
 *.lnk
+dist/

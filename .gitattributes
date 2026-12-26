@@ -1,2 +1,4 @@
 # The double-click files must keep Windows line endings whatever git is configured to do.
 *.cmd text eol=crlf
+# The server is Linux: these must keep Linux line endings, also when a release is made on Windows.
+server/** text eol=lf

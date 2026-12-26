@@ -1,0 +1,8 @@
+#!/bin/bash
+# sudo rebel-users [create | password | unlock | list]: the users tool (tools/users) on the server's own database.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+set -a; . /etc/rebel/rebel.env; set +a
+umask 077
+cd /srv/rebel/app
+exec runuser -u rebel -- .venv/bin/python -m tools.users "$@"
