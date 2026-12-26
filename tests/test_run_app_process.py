@@ -219,7 +219,7 @@ def test_building_runs_npm_with_the_api_address_and_writes_the_marker(tmp_path):
     assert [c[0][1:] for c in calls] == [["ci"], ["run", "build"]]  # node_modules missing: npm ci first
     assert all(c[1] == "/api" and c[2] == "p" for c in calls)
     assert frontend.read_marker(tmp_path / "frontend" / "out") == {"api": "/api", "git": "abc"}
-    _node_modules(tmp_path, cmd=True)
+    _node_modules(tmp_path, cmd=True, plain=True)  # built already, on Windows or Linux
     calls.clear()
     frontend.build(tmp_path, tmp_path / "frontend" / "out", tmp_path / "logs" / "build.log", "abc", which=lambda n: n, run=fake_run, env={})
     assert [c[0][1:] for c in calls] == [["run", "build"]]
