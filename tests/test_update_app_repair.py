@@ -78,9 +78,10 @@ def laptop(tmp_path) -> Laptop:
 
 
 def files(root: Path) -> dict[str, bytes]:
-    """Everything in the folder that belongs to the code."""
+    """Everything in the folder that belongs to the code; not what Python itself keeps of the code that it ran."""
     outside = {".git", ".venv", "data"}
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file() and p.relative_to(root).parts[0] not in outside}
+    files = [p for p in root.rglob("*") if p.is_file() and p.relative_to(root).parts[0] not in outside and p.parent.name != "__pycache__"]
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in files}
 
 
 def cut_the_power(laptop: Laptop, step: int) -> None:
