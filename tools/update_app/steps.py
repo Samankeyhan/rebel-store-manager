@@ -43,6 +43,9 @@ def refuse_if_unfinished(ctx: Ctx) -> None:
         if logmod.state_exists(ctx.logs):
             raise Refused(f"{ctx.logs / logmod.STATE_FILE} exists but cannot be read. Ask the planning chat before updating.")
         return
+    if state.get("restarted"):  # it had finished, and the power went off before the state file was gone
+        logmod.clear_state(ctx.logs)
+        return
     live = isinstance(state.get("pid"), int) and state["pid"] != ctx.pid and ctx.process_alive(state["pid"])
     step = state.get("step")
     if live:

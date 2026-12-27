@@ -2,7 +2,8 @@
 The code of the old version was already put back, whole, by repair.py: this module itself could be one of the files that a power cut emptied.
 Steps 3-5: the database was not changed (only the app was stopped, a backup made, maybe the code pulled): the app is restarted.
 Steps 6-8: the database may have been migrated: full rollback. Step 9: full rollback unless the app answers healthy (a late start).
-Refused when the update finished (the app was used: use the manual rollback), when the app runs, or when the update process is still alive."""
+Nothing to undo when the update had finished (a power cut before its state file was gone): only that file is removed.
+Refused when the app runs, or when the update process is still alive."""
 
 from tools.update_app import log as logmod
 from tools.update_app.context import Ctx
@@ -13,12 +14,17 @@ from tools.update_app.rollback import roll_back
 def recover(ctx: Ctx) -> int:
     say = ctx.out
     state = logmod.read_state(ctx.logs)
+    if state is None and logmod.state_exists(ctx.logs):
+        say(f"{ctx.logs / logmod.STATE_FILE} cannot be read. Nothing was changed. Do not start the app; send this to the planning chat.")
+        return 1
     if state is None:
         say("There is no interrupted update to recover from (no update-state.json). Nothing was changed.")
         return 1
+    if state.get("restarted"):
+        logmod.clear_state(ctx.logs)
+        say(f"That update had finished, so there is nothing to undo. Your data was not touched. Now start the app: {ctx.start_command}")
+        return 0
     try:
-        if state.get("restarted"):
-            raise Refused(f"That update had finished and the app was started. Anything entered since is not in the backup: use the manual rollback ({ctx.rollback_guide}) only if you really must.")
         if isinstance(state.get("pid"), int) and state["pid"] != ctx.pid and ctx.process_alive(state["pid"]):
             raise Refused(f"The update process (pid {state['pid']}) is still running. Wait for it, or close its window first.")
         info = ctx.app_info()

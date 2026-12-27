@@ -46,6 +46,7 @@ class Ctx:
     recover_guide = "docs/RUNNING.md section 6b"
     rollback_guide = "docs/RUNNING.md section 6a"
     stop_command = "stop-rebel.cmd"
+    start_command = "start-rebel.cmd"
     # True: a rollback puts the screens back even when HEAD did not move (the server, where that takes a second).
     always_reset = False
 

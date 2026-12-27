@@ -41,6 +41,7 @@ class ServerCtx(Ctx):
     recover_command = "sudo rebel-update --recover"
     recover_guide = rollback_guide = "docs/RUNNING-server.md section 9"
     stop_command = "sudo systemctl stop rebel"
+    start_command = "sudo systemctl start rebel"
     always_reset = True
 
     def __post_init__(self) -> None:

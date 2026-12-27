@@ -1,6 +1,18 @@
 @echo off
 rem Double-click to start the app. Extra options are passed on, e.g.: start-rebel.cmd --rebuild
 cd /d "%~dp0"
+rem After a power cut during an update, code and database may not fit together. This check needs nothing that could be broken then.
+if not exist "data\logs\update-state.json" goto start
+"%SystemRoot%\System32\findstr.exe" /r /c:".restarted.: true" "data\logs\update-state.json" >nul 2>&1 && goto start
+echo THE APP WAS NOT STARTED: an update did not finish.
+echo.
+echo   If an update is running in another window, wait for it. It starts the app itself.
+echo   If not ^(the power went off, or the window was closed^): double-click recover-rebel.cmd
+echo   It goes back to the version and the data from before that update, and starts the app.
+echo.
+pause
+exit /b 1
+:start
 if not exist ".venv\Scripts\python.exe" (
   echo The Python environment was not found in %CD%\.venv
   echo Open PowerShell in this folder and run these two commands, then double-click this file again:

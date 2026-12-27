@@ -220,7 +220,7 @@ The last message says `Updated to <version>` (done), `Nothing was changed` (refu
 
 ## 6b. The update was interrupted (power cut, closed window)
 
-While an update runs, `data\logs\update-state.json` says how far it got, and the log `data\logs\update-<moment>.log` has one `STEP n/9 ...` line per step. If the state file exists, **a new update refuses to start**. Do not start the app yet: double-click **`recover-rebel.cmd`** first (or run `.\recover-rebel.cmd`).
+While an update runs, `data\logs\update-state.json` says how far it got, and the log `data\logs\update-<moment>.log` has one `STEP n/9 ...` line per step. If that file is left behind, **neither a new update nor `start-rebel.cmd` starts**: code and database may not fit together. Double-click **`recover-rebel.cmd`** first (or run `.\recover-rebel.cmd`).
 
 It first puts the files of the old version back, because a power cut can leave files empty, also those of the updater itself; it does that with a copy of the repair program that the update had put into `data\logs` before it began. Then it reads the state file, undoes the rest of what the update did, and starts the app. (`.venv\Scripts\python -m tools.update_app --recover` does the same, as long as that file itself is whole.) The last `STEP` line in the log tells where it stopped:
 
@@ -232,7 +232,7 @@ It first puts the files of the old version back, because a power cut can leave f
 | 6, 7 or 8 | packages, screens or the database may have changed | restores the database from the pre-update backup (checked), puts the code back, rebuilds the old screens, starts the app |
 | 9 | the new version was starting | if the app answers healthy: nothing to undo; otherwise the same as 6-8 |
 
-It refuses when the app is running (stop it first), when the update process is still alive, and when the update had **finished** (the app was started and used): then only the manual rollback (6a) is left.
+It refuses when the app is running (stop it first) and when the update process is still alive. When the update had **finished** and only its state file was left, it says so and removes that file; `start-rebel.cmd` and a new update do not mind such a leftover. To go back after a finished update there is only the manual rollback (6a).
 
 ## 6c. Convert INV-000144 into a consignment hand-over (once)
 
@@ -299,6 +299,7 @@ Developers can still run the old two-server way (`npm run dev` in `frontend\` pl
 
 | The window says | Do this |
 |---|---|
+| "THE APP WAS NOT STARTED: an update did not finish" | Double-click `recover-rebel.cmd` (section 6b). If an update runs in another window, wait for it. |
 | "The Python environment was not found" | In PowerShell: `python -m venv .venv` then `.venv\Scripts\pip install -r requirements.txt`; double-click start again. |
 | "Python packages are missing" | `.venv\Scripts\pip install -r requirements.txt` |
 | "Node.js is needed once to build the screens" | Install the **LTS** version from <https://nodejs.org> (accept the defaults), close the window, double-click start again. Node is only needed to build the screens, not to run the app. |

@@ -406,9 +406,36 @@ def test_recover_after_the_pull_without_a_migration_resets_the_code_but_keeps_th
     assert ctx.head == OLD and "build a" in ctx.calls and "restored" not in ctx.text
 
 
-def test_recover_refuses_after_a_finished_update(ctx):
-    logmod.write_state(ctx.logs, {"pid": 1, "step": 9, "restarted": True, "old_head": OLD})
-    assert recover(ctx) == 1 and "had finished" in ctx.text and ctx.calls == []
+def finished_but_cut_off(ctx, monkeypatch) -> bytes:
+    """A real update up to its very last act: the power goes off before the state file is removed."""
+    def cut(logs):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(logmod, "clear_state", cut)
+        update(ctx)
+    assert state_of(ctx)["restarted"] is True and (ctx.logs / logmod.RECOVERY).exists() and ctx.head == NEW
+    ctx.calls.clear()
+    return ctx.db.read_bytes()
+
+
+def test_recover_after_a_finished_update_only_removes_what_was_left(ctx, monkeypatch):
+    database = finished_but_cut_off(ctx, monkeypatch)
+    assert recover(ctx) == 0 and "had finished" in ctx.text and "start-rebel.cmd" in ctx.text and ctx.calls == []
+    assert ctx.db.read_bytes() == database and ctx.head == NEW
+    assert not logmod.state_exists(ctx.logs) and not (ctx.logs / logmod.RECOVERY).exists()
+
+
+def test_the_leftover_of_a_finished_update_does_not_stop_the_next_one(ctx, monkeypatch):
+    finished_but_cut_off(ctx, monkeypatch)
+    ctx.remote = "c" * 40
+    assert update(ctx) == 0 and ctx.head == "c" * 40 and not logmod.state_exists(ctx.logs)
+
+
+def test_a_state_file_that_cannot_be_read_stops_everything(ctx):
+    ctx.logs.mkdir(parents=True, exist_ok=True)
+    (ctx.logs / logmod.STATE_FILE).write_bytes(b"")
+    assert update(ctx) == 1 and recover(ctx) == 1 and "cannot be read" in ctx.text and logmod.state_exists(ctx.logs)
 
 
 def test_recover_refuses_while_the_app_runs_or_the_updater_is_alive(ctx):
