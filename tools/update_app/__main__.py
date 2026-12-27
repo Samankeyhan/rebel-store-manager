@@ -4,8 +4,14 @@ python -m tools.update_app --rehearse PATH                          try the next
 Exit codes: 0 done / up to date, 1 refused or rolled back, 2 could not run. The updater that runs is always the previous version: every module
 it needs is imported here, before `git pull` changes the files on disk. See docs/RUNNING.md section 6."""
 
-import argparse
 import sys
+
+if __name__ == "__main__" and "--recover" in sys.argv[1:]:  # a power cut may have broken the very files that are imported below
+    from tools.update_app import repair
+
+    repair.before_recover()
+
+import argparse
 
 from config.store_info import APP_TITLE
 from tools.update_app import (  # noqa: F401  (all imported up front on purpose)
@@ -19,6 +25,7 @@ from tools.update_app import (  # noqa: F401  (all imported up front on purpose)
     preflight,
     recover,
     rehearse,
+    repair,
     rollback,
     steps,
 )
@@ -47,7 +54,7 @@ def main(argv: list[str] | None = None, ctx: context.Ctx | None = None) -> int:
             return recover.recover(ctx)
         return steps.run_update(args, ctx)
     except KeyboardInterrupt:
-        ctx.out("Interrupted. If the update had started, run:  .venv\\Scripts\\python -m tools.update_app --recover")
+        ctx.out(f"Interrupted. If the update had started, run:  {ctx.recover_command}")
         return 2
 
 

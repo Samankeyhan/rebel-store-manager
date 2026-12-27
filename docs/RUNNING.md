@@ -197,7 +197,7 @@ What it does, in this order, and it stops at the first problem:
 7. **Updates the database** in a fresh process, so the new code does it. 8. Checks the database again.
 9. **Starts the app** and waits until it answers.
 
-If step 5, 6, 7, 8 or 9 fails, it **goes back by itself**: `git reset --hard` to the old version, the pre-update backup is copied over `data\shop.db` and checked (sha256), the old screens are built, the old app is started. A failed `git pull` that changed nothing only starts the app again. If the new version would not start, the failed (already migrated) database is kept as `data\backups\pre-update\shop-failed-update-<moment>.db` for the planning chat. If the app answers healthy anyway (it was only slow), nothing is undone.
+If step 5, 6, 7, 8 or 9 fails, it **goes back by itself**: `git reset --hard` to the old version, the pre-update backup is copied over `data\shop.db` and checked (sha256), the old screens are built, the old app is started. When `git pull` itself fails (no internet, or another program has a file open), the database is left alone: the old files are put back, files that came with the half-finished pull are removed, and the app starts again. If the new version would not start, the failed (already migrated) database is kept as `data\backups\pre-update\shop-failed-update-<moment>.db` for the planning chat. If the app answers healthy anyway (it was only slow), nothing is undone.
 
 The last message says `Updated to <version>` (done), `Nothing was changed` (refused), or `Rolled back to <version>` (rolled back). All messages and the log are in English. Exit code 0 = done, 1 = refused or rolled back, 2 = could not run (for example no internet, or the rollback itself failed: then follow section 6a with the numbers printed in the window).
 
@@ -220,23 +220,19 @@ The last message says `Updated to <version>` (done), `Nothing was changed` (refu
 
 ## 6b. The update was interrupted (power cut, closed window)
 
-While an update runs, `data\logs\update-state.json` says how far it got, and the log `data\logs\update-<moment>.log` has one `STEP n/9 ...` line per step. If the state file exists, **a new update refuses to start**; run:
+While an update runs, `data\logs\update-state.json` says how far it got, and the log `data\logs\update-<moment>.log` has one `STEP n/9 ...` line per step. If the state file exists, **a new update refuses to start**. Do not start the app yet: double-click **`recover-rebel.cmd`** first (or run `.\recover-rebel.cmd`).
 
-```powershell
-.venv\Scripts\python -m tools.update_app --recover
-```
-
-It reads the state file and undoes what the update did, then starts the app. The last `STEP` line in the log tells where it stopped:
+It first puts the files of the old version back, because a power cut can leave files empty, also those of the updater itself; it does that with a copy of the repair program that the update had put into `data\logs` before it began. Then it reads the state file, undoes the rest of what the update did, and starts the app. (`.venv\Scripts\python -m tools.update_app --recover` does the same, as long as that file itself is whole.) The last `STEP` line in the log tells where it stopped:
 
 | Last step reached | What happened | What `--recover` does |
 |---|---|---|
 | 1 or 2 | nothing was changed (no state file) | nothing to recover: start the app with `start-rebel.cmd` |
 | 3 or 4 | the app was closed; maybe a backup was made | only starts the app |
-| 5 | the pull may have run | puts the code back if it moved; the database was not touched; starts the app |
+| 5 | the pull may have run | puts the code back; the database was not touched; starts the app |
 | 6, 7 or 8 | packages, screens or the database may have changed | restores the database from the pre-update backup (checked), puts the code back, rebuilds the old screens, starts the app |
 | 9 | the new version was starting | if the app answers healthy: nothing to undo; otherwise the same as 6-8 |
 
-`--recover` refuses when the app is running (stop it first), when the update process is still alive, and when the update had **finished** (the app was started and used): then only the manual rollback (6a) is left.
+It refuses when the app is running (stop it first), when the update process is still alive, and when the update had **finished** (the app was started and used): then only the manual rollback (6a) is left.
 
 ## 6c. Convert INV-000144 into a consignment hand-over (once)
 

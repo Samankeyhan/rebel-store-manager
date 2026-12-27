@@ -61,7 +61,7 @@ class ServerCtx(Ctx):
             # A power cut leaves git's lock files behind, and git then refuses for ever. rebel-update lets one update run at a time.
             for left in (self.root / ".git").rglob("*.lock"):
                 left.unlink(missing_ok=True)
-        result = super().git("-c", "core.fsync=all", *args)
+        result = super().git(*args)
         if args[0] == "reset" and result.returncode == 0:
             # A pull that broke half-way leaves the NEW files behind, and the old app would apply a new migration it finds there.
             # Nothing else can be untracked: the update does not start when anything is. The data folder is never touched.

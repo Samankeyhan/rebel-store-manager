@@ -1,12 +1,14 @@
 """The update log (`data/logs/update-<moment>.log`, one line per event, flushed to disk at once) and the state file
 (`data/logs/update-state.json`) that says how far an update got. The state file exists only while an update is in progress or was
-interrupted; a new update refuses to start while it exists, and `--recover` reads it."""
+interrupted; a new update refuses to start while it exists, and `--recover` reads it. Beside it lies `recover-update.py`, a copy of
+repair.py that no pull can touch."""
 
 import json
 import os
 from pathlib import Path
 
 STATE_FILE = "update-state.json"
+RECOVERY = "recover-update.py"
 STEP_NAMES = {
     1: "preflight",
     2: "integrity check before",
@@ -45,6 +47,14 @@ def write_state(logs: Path, state: dict) -> None:
     os.replace(temp, logs / STATE_FILE)
 
 
+def write_recovery(logs: Path) -> None:
+    logs.mkdir(parents=True, exist_ok=True)
+    with open(logs / RECOVERY, "wb") as handle:
+        handle.write(Path(__file__).with_name("repair.py").read_bytes())
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
 def read_state(logs: Path) -> dict | None:
     try:
         data = json.loads((logs / STATE_FILE).read_text(encoding="utf-8"))
@@ -58,7 +68,8 @@ def state_exists(logs: Path) -> bool:
 
 
 def clear_state(logs: Path) -> None:
-    try:
-        (logs / STATE_FILE).unlink()
-    except OSError:
-        pass
+    for name in (STATE_FILE, RECOVERY):  # in this order: while there is a state there is a way back
+        try:
+            (logs / name).unlink()
+        except OSError:
+            pass

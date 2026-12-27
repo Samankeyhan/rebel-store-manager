@@ -1,6 +1,7 @@
 """Undo a failed (or interrupted) update, in this order: keep the failed database for diagnosis, verify the pre-update backup, put it back
-over shop.db (sha256 checked), `git reset --hard <old HEAD>`, reinstall dependencies when requirements.txt / package-lock.json differ between
-the two commits, rebuild the screens, start the old version. `restore_db=False` (a failed `git pull` with HEAD unchanged) only restarts the app.
+over shop.db (sha256 checked), `git reset --hard <old HEAD>` and remove the files that only the new version has (a pull that broke half-way
+leaves both, and the old app would apply a new migration it finds), reinstall dependencies when requirements.txt / package-lock.json differ
+between the two commits, rebuild the screens, start the old version. `restore_db=False` (a failed `git pull`) leaves the database alone.
 Returns 1 = rolled back, 2 = the rollback itself failed (the message gives the manual commands, docs/RUNNING.md section 6a)."""
 
 import os
@@ -9,6 +10,7 @@ import sqlite3
 from pathlib import Path
 
 from tools.run_app import frontend
+from tools.update_app import repair
 from tools.update_app.context import PRE_UPDATE, Ctx
 from tools.update_app.fsutil import sha256_file, sqlite_copy
 from tools.update_app.log import UpdateLog
@@ -58,7 +60,22 @@ def _run(ctx: Ctx, log: UpdateLog, what: str, result: tuple[int, str]) -> None:
         raise RollbackError(f"{what} failed")
 
 
-def roll_back(ctx: Ctx, state: dict, log: UpdateLog, moment: str, reason: str, restore_db: bool) -> int:
+def put_code_back(ctx: Ctx, state: dict, log: UpdateLog) -> None:
+    for attempt in range(repair.TRIES):
+        reset = ctx.git("reset", "--hard", state["old_head"])
+        log.line(f"git reset --hard {state['old_head']}: exit {reset.returncode} {(reset.stderr or '').strip()}")
+        if reset.returncode == 0:
+            break
+        ctx.sleep(repair.WAIT)
+    if reset.returncode != 0:
+        raise RollbackError("git reset --hard failed")
+    stuck = repair.remove_new_files(ctx.root, state.get("added") or [])
+    if stuck:
+        raise RollbackError(f"files of the new version are in use by another program, close it: {', '.join(stuck)}")
+
+
+def roll_back(ctx: Ctx, state: dict, log: UpdateLog, moment: str, reason: str, restore_db: bool, came_from: str | None = None) -> int:
+    """`came_from`: the version whose packages and screens may be in use, when that is not HEAD any more (--recover)."""
     say = ctx.out
     old_head = state["old_head"]
     log.line(f"ROLLBACK START ({reason}); restore_db={restore_db}")
@@ -71,7 +88,7 @@ def roll_back(ctx: Ctx, state: dict, log: UpdateLog, moment: str, reason: str, r
             keep_failed_database(ctx, log, moment)
             if not backup_path.is_file() or sha256_file(backup_path) != state["backup_sha256"]:
                 raise RollbackError(f"the pre-update backup is missing or does not match its sha256: {backup_path}")
-        head = ctx.git("rev-parse", "HEAD").stdout.strip()
+        head = came_from or ctx.git("rev-parse", "HEAD").stdout.strip()
         moved = head != old_head
         changed: set[str] = set()
         if moved:
@@ -79,11 +96,9 @@ def roll_back(ctx: Ctx, state: dict, log: UpdateLog, moment: str, reason: str, r
         if restore_db:
             restore_database(ctx, backup_path, state["backup_sha256"], log)
             say("The database is restored from the pre-update backup (checked).")
+        if moved or ctx.always_reset or state.get("step", 0) >= 5:
+            put_code_back(ctx, state, log)
         if moved or ctx.always_reset:
-            reset = ctx.git("reset", "--hard", old_head)
-            log.line(f"git reset --hard {old_head}: exit {reset.returncode} {(reset.stderr or '').strip()}")
-            if reset.returncode != 0:
-                raise RollbackError("git reset --hard failed")
             if REQUIREMENTS in changed:
                 _run(ctx, log, "pip install -r requirements.txt (old version)", ctx.pip_install())
             if LOCKFILE in changed:

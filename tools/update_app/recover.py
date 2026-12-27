@@ -1,5 +1,6 @@
 """`--recover`: undo an update that was interrupted (power cut, closed window), from `data/logs/update-state.json`.
-Steps 3-5: the database was not changed (only the app was stopped, a backup made, maybe the code pulled): code is reset if it moved, the app restarted.
+The code of the old version was already put back, whole, by repair.py: this module itself could be one of the files that a power cut emptied.
+Steps 3-5: the database was not changed (only the app was stopped, a backup made, maybe the code pulled): the app is restarted.
 Steps 6-8: the database may have been migrated: full rollback. Step 9: full rollback unless the app answers healthy (a late start).
 Refused when the update finished (the app was used: use the manual rollback), when the app runs, or when the update process is still alive."""
 
@@ -36,7 +37,8 @@ def recover(ctx: Ctx) -> int:
         logmod.clear_state(ctx.logs)
         say("The app is healthy; nothing to undo.")
         return 0
-    code = roll_back(ctx, state, log, moment, f"recover after an interruption at step {step}", restore_db=step >= 6)
+    code = roll_back(ctx, state, log, moment, f"recover after an interruption at step {step}", restore_db=step >= 6,
+                     came_from=state.get("new_head") if step >= 6 else None)
     if code == 1:
         logmod.clear_state(ctx.logs)
         return 0

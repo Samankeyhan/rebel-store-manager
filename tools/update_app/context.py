@@ -42,11 +42,11 @@ class Ctx:
     no_browser: bool = False
 
     # What the messages tell the reader to do; the server's updater (tools/server/update.py) has its own words.
-    recover_command = ".venv\\Scripts\\python -m tools.update_app --recover"
+    recover_command = "recover-rebel.cmd  (or: .venv\\Scripts\\python -m tools.update_app --recover)"
     recover_guide = "docs/RUNNING.md section 6b"
     rollback_guide = "docs/RUNNING.md section 6a"
     stop_command = "stop-rebel.cmd"
-    # True: a rollback puts the code and the screens back even when HEAD did not move (the server, where that takes a second).
+    # True: a rollback puts the screens back even when HEAD did not move (the server, where that takes a second).
     always_reset = False
 
     @property
@@ -75,7 +75,8 @@ class Ctx:
             return SimpleNamespace(returncode=127, stdout="", stderr=f"{type(exc).__name__}: {exc}")
 
     def git(self, *args: str):
-        return self.command(["git", *args], timeout=600)
+        # core.fsync: a power cut must not leave git's own files empty. The files of the code are repair.py's business.
+        return self.command(["git", "-c", "core.fsync=all", *args], timeout=600)
 
     def integrity(self, db: Path) -> tuple[int, str]:
         result = self.command([self.python, "-m", "tools.integrity_check", "--db", str(db)])

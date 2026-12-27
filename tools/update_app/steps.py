@@ -3,7 +3,7 @@
   3 stop the app   4 verified backup into backups/pre-update   (the state file `update-state.json` is written at step 3)
   5 git pull --ff-only   6 dependencies + screens   7 migrate (fresh process)   8 integrity check after   9 start the app
 If step 2 fails (and database health passed), the incoming version's check and migrations are tried on a copy first (precheck.py).
-A failure in steps 5-9 rolls back (rollback.py): a failed pull with HEAD unchanged only restarts the app; steps 6-9 also restore the database.
+A failure in steps 5-9 rolls back (rollback.py): a failed pull puts the code back and restarts the app; steps 6-9 also restore the database.
 Step 9 does not roll back when the app answers healthy anyway (a late start). The integrity check blocks on exit 1 (FAIL) and 2 (could not run), never on WARN (exit 0)."""
 
 from pathlib import Path
@@ -94,7 +94,7 @@ class Update:
         self.state = {
             "pid": ctx.pid, "log": str(self.log.path), "db": str(ctx.db), "old_head": plan.old_head, "new_head": plan.new_head,
             "backup_path": None, "backup_sha256": None, "step": 2, "app_was_running": False, "restarted": False,
-            "started": self.moment,
+            "started": self.moment, "added": plan.added,
         }
         self.stopped = False
 
@@ -231,6 +231,7 @@ class Update:
             self.log.line("integrity check before: passed (exit 0)")
         else:
             self.log.line(f"integrity check before: failed ({', '.join(self.cleared)}); cleared by the new version on a copy")
+        logmod.write_recovery(ctx.logs)
         self.enter(3)
         try:
             self.stop_app()

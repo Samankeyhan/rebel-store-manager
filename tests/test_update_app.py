@@ -255,13 +255,13 @@ def assert_database_restored(ctx):
     assert not ctx.db.with_name("shop.db.restore-tmp").exists()
 
 
-def test_a_failed_pull_with_head_unchanged_only_restarts_the_app(ctx):
+def test_a_failed_pull_puts_the_code_back_and_restarts_the_app(ctx):
     ctx.pull_rc = 1
     original = sha(ctx.db)
     ctx.migrate_effect = lambda db: pytest.fail("must not migrate")
     assert update(ctx) == 1
     assert "git pull failed" in ctx.text and ctx.head == OLD
-    assert not any(c.startswith("git reset") for c in ctx.calls)
+    assert ctx.calls.count("git reset --hard " + OLD) == 1  # half of the new files may lie there (test_update_app_repair.py)
     assert "build a" not in ctx.calls and ctx.calls[-1] == "start" and "Nothing in your data changed" in ctx.text
     assert sha(ctx.db) == original and state_of(ctx) is None
 

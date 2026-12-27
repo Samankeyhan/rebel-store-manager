@@ -16,6 +16,7 @@ class Plan:
     migration_changes: list[str] = field(default_factory=list)
     new_migrations: list[str] = field(default_factory=list)
     changed: set[str] = field(default_factory=set)
+    added: list[str] = field(default_factory=list)  # files that only the new version has
 
     @property
     def up_to_date(self) -> bool:
@@ -70,4 +71,5 @@ def preflight(ctx: Ctx) -> Plan:
     plan.migration_changes = _lines(ctx.git("diff", "--name-status", old_head, new_head, "--", "migrations"))
     plan.new_migrations = [parts[1] for parts in (line.split(None, 1) for line in plan.migration_changes) if parts[0] == "A" and len(parts) > 1]
     plan.changed = set(_lines(ctx.git("diff", "--name-only", old_head, new_head)))
+    plan.added = _lines(ctx.git("-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", "--diff-filter=A", old_head, new_head))
     return plan
