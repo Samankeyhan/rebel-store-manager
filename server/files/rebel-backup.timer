@@ -1,0 +1,10 @@
+[Unit]
+Description=A backup every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:20:00
+# after the server was off at that moment
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

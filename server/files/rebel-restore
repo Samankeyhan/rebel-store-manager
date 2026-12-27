@@ -1,0 +1,70 @@
+#!/bin/bash
+# Puts a backup in place of the app's database (docs/RUNNING-server.md). The database in use is kept under another name.
+#
+#   sudo rebel-restore --list          the backups on this server, newest first
+#   sudo rebel-restore FILE.db         restore this one (also an uploaded file; FILE.db.sha256 beside it is checked)
+#   sudo rebel-restore --latest        restore the newest backup of rebel-backup
+#
+#   --check             only try the backup out; nothing in use changes
+#   --yes               do not ask
+#   --accept-problems   also when the integrity check finds problems in it
+#
+# Exit codes: 0 done, 1 refused or put back (nothing changed), 2 the app does not run, or it could not run.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+HOME_DIR=/srv/rebel
+APP=$HOME_DIR/app
+STATE=$APP/data/logs/update-state.json
+CONSOLE=/var/log/rebel-restore.log
+die() { printf '%s\n' "$*" >&2; exit "${CODE:-1}"; }
+tool() { (set -a; . /etc/rebel/rebel.env; set +a; cd $APP; umask 077; exec runuser -u rebel -- env HOME=$HOME_DIR .venv/bin/python -m tools.server.restore "$@"); }
+forget() { runuser -u rebel -- rm -rf $APP/data/restore-test/incoming; }   # the copy that was tried
+# What lies in a folder of the app's user is read as that user: a link put there must not show it a file of root.
+read_file() { case $(realpath -m "$(dirname "$1")") in /srv/*) runuser -u rebel -- cat "$1" ;; *) cat "$1" ;; esac; }
+lock() { exec 9> /run/rebel-update.lock; flock -w 60 9 || die "An update or a backup is running. Try again in a minute."; }
+found() { find /srv/rebel-backups/database $APP/data/backups -name '*.db' -printf '%T@ %TY-%Tm-%Td %TH:%TM %10s  %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2-; }
+
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+FILE="" MODE=restore YES=no EXTRA=()
+while [ $# -gt 0 ]; do
+    case $1 in
+        --list)            echo "Made              Size (bytes)  File"; found | head -n 40; exit 0 ;;
+        --latest)          FILE=$(ls /srv/rebel-backups/database/daily-*.db 2>/dev/null | sort | tail -n 1); [ -n "$FILE" ] || die "There is no backup in /srv/rebel-backups/database." ;;
+        --check)           MODE=check ;;
+        --yes)             YES=yes ;;
+        --accept-problems) EXTRA+=("$1") ;;
+        --apply-now)       lock; tool --apply; exit ;;   # for systemd, not for people
+        -h|--help)         sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
+        -*)                die "unknown option: $1 (see --help)" ;;
+        *)                 [ -z "$FILE" ] || die "one file at a time"; FILE=$1 ;;
+    esac
+    shift
+done
+[ -n "$FILE" ] || die "Which backup? sudo rebel-restore FILE.db   (--list shows them)"
+[ -f "$FILE" ] || die "There is no file $FILE."
+[ -d $APP/.git ] || die "The app is not installed here yet. First setup.sh, or rebuild.sh for everything at once."
+lock
+if [ -e $STATE ] && ! grep -q '"restarted": true' $STATE; then die "An update did not finish. First run: sudo rebel-update --recover"; fi
+[ "$(df --output=avail -k $HOME_DIR | tail -1)" -ge $(($(stat -c %s "$FILE") / 1024 * 4 + 200000)) ] || die "Not enough room on the disk (df -h /)."
+
+echo "Trying out $FILE on a copy; the app keeps running ..."
+if [ -f "$FILE.sha256" ]; then EXTRA+=(--sha256 "$(read_file "$FILE.sha256" | cut -c1-64)")
+else echo "NOTE: there is no $(basename "$FILE").sha256 beside it, so only the file itself is checked."; fi
+read_file "$FILE" | tool --check "${EXTRA[@]+"${EXTRA[@]}"}" || exit $?
+if [ $MODE = check ]; then forget; echo "This backup is good. Nothing was changed."; exit 0; fi
+
+if [ $YES = no ]; then
+    echo
+    echo "EVERYTHING ENTERED AFTER THE LAST CHANGE OF THIS BACKUP IS NO LONGER IN THE APP. The app closes for some seconds."
+    read -r -p "Type RESTORE to continue; anything else cancels: " answer || answer=""
+    [ "$answer" = RESTORE ] || { forget; die "Cancelled. Nothing was changed."; }
+fi
+exec 9>&-   # the service takes the lock itself; it goes on when the connection breaks
+install -m 600 /dev/null $CONSOLE
+code=0
+systemd-run --quiet --collect --wait --unit=rebel-restore --description="Restore of a backup" \
+    -p StandardOutput=append:$CONSOLE -p StandardError=append:$CONSOLE /usr/local/sbin/rebel-restore --apply-now || code=$?
+cat $CONSOLE
+if [ $code = 0 ]; then /usr/local/sbin/rebel-backup || true; fi   # the PCs get this state too
+exit $code

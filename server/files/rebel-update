@@ -4,6 +4,7 @@
 #   sudo rebel-update FILE.tar          update to an uploaded release (server-update.cmd on Windows does this)
 #   sudo rebel-update --from-github     update to the newest release on GitHub, when GitHub can be reached
 #   sudo rebel-update --recover         undo an update that was interrupted (the server also does this when it starts)
+#   sudo rebel-update --undo            go back to before the last update, version AND data: what was entered since is not in the app any more
 #   sudo rebel-update --rehearse FILE   try the update's database changes on a copy; nothing in use changes
 #   sudo rebel-update --show            the messages of the last update
 #
@@ -28,6 +29,8 @@ as_rebel() { (cd $APP; umask 077; exec runuser -u rebel -- env HOME=$HOME_DIR "$
 updater() { (set -a; . /etc/rebel/rebel.env; set +a; as_rebel .venv/bin/python -m tools.server.update "$@"); }
 lock() { exec 9> $LOCK; flock -w 10 9 || die "Another update (or setup) is running. See it with: sudo rebel-update --show"; }
 
+alert() { [ ! -x /usr/local/sbin/rebel-watch ] || /usr/local/sbin/rebel-watch --event "$1" || true; }   # tells the group
+
 unfinished() { [ -e $STATE ] && ! grep -q '"restarted": true' $STATE; }
 
 make_whole() {
@@ -39,6 +42,7 @@ make_whole() {
     [ -n "$old" ] || die "$STATE does not name the version from before. Send this to the planning chat."
     systemctl stop rebel
     find $APP/.git -name '*.lock' -delete
+    rm -f $APP/.git/index   # git's list of sizes and times: without it git writes every file anew
     as_rebel git -c core.fsync=all reset -q --hard "$old"
     as_rebel git clean -ffdq -e /data/   # new files, above all migrations, that the old app must not find
     as_rebel bash $RELEASES/"$old"/activate.sh >/dev/null
@@ -135,12 +139,18 @@ run_now() {   # inside that service
     lock
     old=$(as_rebel git rev-parse HEAD)
     updater --run || code=$?
-    [ $code = 0 ] || exit $code
+    if [ $code != 0 ]; then
+        if grep -q '^THE ROLLBACK FAILED' $CONSOLE; then alert rollback-failed
+        elif grep -q '^Rolled back to' $CONSOLE; then alert rolled-back
+        else alert not-updated; fi
+        exit $code
+    fi
     touch $RELEASES/"$commit"
     # nginx, the service and the commands may have changed with the version. setup.sh puts them in place, and changes nothing else.
     if ! REBEL_UPDATE=yes bash $RELEASES/"$commit"/setup.sh > /var/log/rebel-setup.log 2>&1; then
         say "WARNING: the new version is in use, but its server settings could not be applied. The end of /var/log/rebel-setup.log:"
         tail -n 15 /var/log/rebel-setup.log
+        alert settings-failed
         exit 2
     fi
     grep -E '^   (changed|WARNING) ' /var/log/rebel-setup.log || true
@@ -155,6 +165,49 @@ run_now() {   # inside that service
     done
 }
 
+recover_now() {   # inside that service, or when the server starts
+    local code=0 before=no
+    lock
+    if unfinished; then before=yes; fi
+    make_whole
+    updater --recover || code=$?
+    if [ $before = yes ] && [ $code = 0 ]; then alert recovered; elif [ $code = 2 ]; then alert rollback-failed; fi
+    exit $code
+}
+
+last_update() {   # sets LOG, OLD, BACKUP and SHA of the update that brought the version in use
+    local head target
+    head=$(as_rebel git rev-parse HEAD)
+    LOG=$(grep -l '^UPDATE DONE' $APP/data/logs/update-2*.log 2>/dev/null | sort | tail -n 1 || true)
+    [ -n "$LOG" ] || die "There is no finished update to go back from."
+    read -r OLD target < <(sed -n 's/^old HEAD \([0-9a-f]\{40\}\); target \([0-9a-f]\{40\}\)$/\1 \2/p' "$LOG")
+    read -r BACKUP SHA < <(sed -n 's/^backup \(daily-[0-9-]*\.db\) sha256 \([0-9a-f]\{64\}\)$/\1 \2/p' "$LOG")
+    BACKUP=$APP/data/backups/pre-update/$BACKUP
+    [ "${target:-}" = "$head" ] || die "The version in use (${head:0:10}) did not come with the last update (${target:0:10})."
+    [ -f "$RELEASES/$OLD/setup.sh" ] || die "The release of the version before (${OLD:0:10}) is not on the server any more."
+    [ "$(sha256sum "$BACKUP" 2>/dev/null | cut -d' ' -f1)" = "$SHA" ] || die "The backup from before that update is missing or damaged: $BACKUP"
+}
+
+undo_now() {   # inside that service: the same way back as after a failed update, only later
+    local code=0
+    lock
+    last_update
+    systemctl stop rebel
+    as_rebel .venv/bin/python - "$OLD" "$BACKUP" "$SHA" "$LOG" <<'PY'
+import subprocess, sys
+from pathlib import Path
+from tools.update_app import log
+old, backup, sha, name = sys.argv[1:]
+head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+log.write_state(Path("data/logs").resolve(), {"pid": 0, "log": name, "old_head": old, "new_head": head, "backup_path": backup, "backup_sha256": sha,
+                                              "step": 8, "restarted": False, "started": "undo"})
+PY
+    make_whole
+    updater --recover || code=$?
+    [ $code = 0 ] || { alert rollback-failed; exit $code; }
+    REBEL_UPDATE=yes bash "$RELEASES/$OLD/setup.sh" > /var/log/rebel-setup.log 2>&1 || { say "WARNING: see /var/log/rebel-setup.log"; exit 2; }
+}
+
 main() {
     [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
     local mode=update yes=no code=0
@@ -166,9 +219,11 @@ main() {
             --from-github) mode=github ;;
             --rehearse)    mode=rehearse ;;
             --recover)     mode=recover ;;
+            --undo)        mode=undo ;;
             --show)        cat $CONSOLE 2>/dev/null || say "No update has run yet."; exit 0 ;;
-            --run-now)     run_now "$2"; exit ;;       # these two are for systemd, not for people
-            --recover-now) lock; make_whole; updater --recover; exit ;;
+            --run-now)     run_now "$2"; exit ;;       # these three are for systemd, not for people
+            --recover-now) recover_now ;;
+            --undo-now)    undo_now; exit ;;
             -h|--help)     sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
             -*)            die "unknown option: $1 (see --help)" ;;
             *)             [ -z "$FILE" ] || die "one file at a time"; FILE=$(realpath -- "$1") ;;
@@ -178,6 +233,18 @@ main() {
     if [ $mode = recover ]; then in_background --recover-now || code=$?; exit $code; fi
     lock
     if unfinished; then die "An update did not finish. First run: sudo rebel-update --recover"; fi
+    if [ $mode = undo ]; then
+        last_update
+        say "The last update was on $(date -r "$LOG" '+%Y-%m-%d %H:%M'). Going back to version ${OLD:0:10} and to the data from right before it."
+        say "EVERYTHING ENTERED SINCE THEN IS NO LONGER IN THE APP. (The database of now is kept in data/backups/pre-update.)"
+        if [ $yes = no ]; then
+            read -r -p "Type UNDO to continue; anything else cancels: " answer || answer=""
+            [ "$answer" = UNDO ] || die "Cancelled. Nothing was changed."
+        fi
+        exec 9>&-
+        in_background --undo-now || code=$?
+        exit $code
+    fi
     if [ $mode = github ]; then
         [ -z "$FILE" ] || die "either a file or --from-github"
         download

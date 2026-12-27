@@ -230,8 +230,10 @@ END
 if put_file /etc/systemd/system/rebel.service 644 root:root < "$HERE/files/rebel.service"; then
     systemctl daemon-reload; restart_app=yes
 fi
-put_file /usr/local/sbin/rebel-users 755 root:root < "$HERE/files/rebel-users" || true
-put_file /usr/local/sbin/rebel-update 755 root:root < "$HERE/files/rebel-update" || true
+for f in rebel-users rebel-update rebel-backup rebel-restore rebel-watch rebel-status; do
+    put_file /usr/local/sbin/$f 755 root:root < "$HERE/files/$f" || true
+done
+put_file /usr/local/sbin/rebel-ssh 755 root:root < "$HERE/harden-ssh.sh" || true
 if put_file /etc/systemd/system/rebel-recover.service 644 root:root < "$HERE/files/rebel-recover.service"; then systemctl daemon-reload; fi
 systemctl is-enabled -q rebel-recover 2>/dev/null || { systemctl enable -q rebel-recover; changed "an interrupted update is undone when the server starts"; }
 systemctl is-enabled -q rebel 2>/dev/null || { systemctl enable -q rebel; changed "the app starts with the server"; }
@@ -253,6 +255,39 @@ $lines"
 $lines"
 fi
 ok "the app answers"
+
+# ---------------------------------------------------------------- backups and alerts
+
+step "Backups and alerts"
+getent group rebel-pull >/dev/null || { groupadd --system rebel-pull; changed "group rebel-pull"; }
+getent group rebel-ssh >/dev/null || groupadd --system rebel-ssh
+if ! id rebel-pull >/dev/null 2>&1; then
+    useradd --system --gid rebel-pull --groups rebel-ssh --home-dir / --no-create-home --shell /usr/sbin/nologin rebel-pull
+    changed "user rebel-pull (can only read the backups)"
+fi
+# sshd locks rebel-pull into the first of these, so it must belong to root all the way up. Only the app's user writes the backups.
+put_dir /srv/rebel-backups 755 root:root
+put_dir /srv/rebel-backups/database 2750 rebel:rebel-pull
+put_dir /srv/rebel-backups/rebuild 750 root:rebel-pull
+mkdir -p /run/sshd  # sshd wants it even to check its settings, and it is not there until the first login
+PULL_CONF=/etc/ssh/sshd_config.d/01-rebel-pull.conf
+if put_file $PULL_CONF 644 root:root < "$HERE/files/sshd-rebel-pull.conf"; then
+    if ! sshd -t; then rm -f $PULL_CONF; die "sshd does not accept its settings (see above). They were taken back."; fi
+    systemctl try-reload-or-restart ssh
+fi
+sshd -T -C user=rebel-pull,host=x,addr=203.0.113.1 | grep -x 'forcecommand internal-sftp -R' >/dev/null ||
+    { rm -f $PULL_CONF; systemctl try-reload-or-restart ssh; die "another file in /etc/ssh overrules what rebel-pull may do. The login for the backups was taken back."; }
+units=no
+for f in rebel-backup.service rebel-backup.timer rebel-watch.service rebel-watch.timer; do
+    if put_file /etc/systemd/system/$f 644 root:root < "$HERE/files/$f"; then units=yes; fi
+done
+if [ $units = yes ]; then systemctl daemon-reload; systemctl try-restart rebel-backup.timer rebel-watch.timer; fi
+for f in rebel-backup.timer rebel-watch.timer; do
+    { systemctl is-enabled -q $f && systemctl is-active -q $f; } 2>/dev/null || { systemctl enable -q --now $f; changed "$f runs"; }
+done
+# The first backup, and after an update the new release for a rebuild. It waits until an update has given the lock back.
+[ -f /srv/rebel-backups/rebuild/rebel-release-"$(sed -n 's/^ *"made": "\(.*\)".*/\1/p' "$HERE/manifest.json")-${RELEASE_COMMIT:0:8}.tar.sha256" ] ||
+    systemctl start --no-block rebel-backup.service
 
 # ---------------------------------------------------------------- nginx and the certificate
 
@@ -282,7 +317,6 @@ systemctl is-active -q nginx || { systemctl enable -q nginx; systemctl start ngi
 
 step "Firewall"
 # The port SSH really listens on, so a provider's own choice of port can never lock anyone out.
-mkdir -p /run/sshd  # sshd wants it even to show its settings, and it is not there until the first login
 ssh_ports=$(sshd -T | awk '$1 == "port" {print $2}' | sort -u)
 [ -n "$ssh_ports" ] || die "could not read which port SSH uses, so the firewall was not switched on."
 rules=$(ufw show added)
@@ -347,4 +381,6 @@ for w in "${WARNINGS[@]+"${WARNINGS[@]}"}"; do say " - $w"; done
 if sshd -T -C user=root,host=x,addr=203.0.113.1 2>/dev/null | grep -x 'passwordauthentication yes' >/dev/null; then
     say " - SSH still accepts passwords. Next: harden-ssh.sh (docs/RUNNING-server.md)."
 fi
-say "The first user: sudo rebel-users create"
+[ -f $CONF/alerts.conf ] || say " - Nobody gets alerts yet: sudo rebel-watch --setup"
+[ -s $CONF/pull_keys ] || say " - No PC fetches the backups yet: pull-backups.cmd (docs/RUNNING-server.md)"
+say "The first user: sudo rebel-users create      How it all is: sudo rebel-status"

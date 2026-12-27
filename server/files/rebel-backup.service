@@ -1,0 +1,12 @@
+# A checked backup for outside the server. Installed by server/setup.sh; rebel-backup.timer starts it.
+[Unit]
+Description=Backup of the app's database for outside the server
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rebel-backup
+# 1: the backup was made, and what the integrity check found is an alert of rebel-watch
+SuccessExitStatus=1
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full

@@ -1,0 +1,464 @@
+#!/usr/bin/python3 -I
+"""Watches the server and tells a chat group when something is wrong (docs/RUNNING-server.md). rebel-watch.timer runs it every 5 minutes.
+
+  sudo rebel-watch --setup     choose the channel (Bale) and the group, and send a test message
+  sudo rebel-watch --test      send a test message
+  sudo rebel-status            everything it looks at, on one page
+
+It tells: the app does not answer / answers again; a backup failed or is too old (here, or on the PCs); the disk is almost full; the
+certificate is not renewed or browsers do not accept it; an update failed or was rolled back. Nothing else, and never anything from the data.
+What could not be sent is sent later. It runs as root, so it is a file of its own that uses nothing of the app's code.
+Another channel (an SMS service) is one more function in CHANNELS."""
+
+import argparse
+import getpass
+import json
+import os
+import re
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+CONF = Path("/etc/rebel/alerts.conf")
+SETUP = Path("/etc/rebel/setup.conf")
+HOME = Path("/var/lib/rebel-watch")
+BACKUPS = Path("/srv/rebel-backups/database")
+PULL_KEYS = Path("/etc/rebel/pull_keys")
+HOUR, DAY = 3600, 86400
+
+TRIES, BETWEEN = 3, 30  # a restart takes seconds and is no news
+BACKUP_HOURS = 13  # two missed ones
+PULL_DAYS = 3
+DISK_PERCENT, DISK_GB = 10, 3
+CERTIFICATE_DAYS = 30  # it renews at 40, so renewing has failed for 10 days then
+
+EVENTS = {
+    "rolled-back": "به‌روزرسانی ناموفق بود و خودش به نسخهٔ قبلی برگشت. پنل و داده‌ها مثل قبل از به‌روزرسانی هستند.",
+    "rollback-failed": "به‌روزرسانی ناموفق بود و برگشت به نسخهٔ قبلی هم کامل نشد. پنل بسته است. داده‌ها در پشتیبان قبل از به‌روزرسانی سالم‌اند.",
+    "not-updated": "به‌روزرسانی انجام نشد. چیزی تغییر نکرده است.",
+    "settings-failed": "نسخهٔ جدید کار می‌کند، ولی تنظیمات سرور کامل به‌روز نشد.",
+    "recovered": "به‌روزرسانی نیمه‌کاره مانده بود (مثلاً با قطع برق) و خودش به نسخهٔ قبلی برگشت.",
+}
+REASONS = {"disk_full": "دیسک پر است", "locked": "پایگاه داده قفل بود", "integrity": "نسخهٔ پشتیبان سالم نبود", "folder": "پوشهٔ پشتیبان ساخته نشد"}
+
+
+def settings(path: Path) -> dict:
+    try:
+        return dict(line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+    except OSError:
+        return {}
+
+
+# ---------------------------------------------------------------- channels: a function (settings, text) that raises Failed
+
+
+class Failed(Exception):
+    """The message did not go out. Never holds the address: the token is in it."""
+
+
+def bale(conf: dict, method: str, **values):
+    request = urllib.request.Request(
+        f"{conf.get('BALE_API', 'https://tapi.bale.ai')}/bot{conf['BALE_TOKEN']}/{method}",
+        data=json.dumps(values).encode(), headers={"Content-Type": "application/json"})
+    try:
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                answer = json.load(response)
+        except urllib.error.HTTPError as exc:  # an error of Bale itself comes with an explanation
+            answer = json.loads(exc.read() or b"{}")
+            answer.setdefault("description", f"HTTP {exc.code}")
+        if answer.get("ok") is not True:
+            raise Failed(f"Bale refused: {str(answer.get('description'))[:200]}")
+        return answer.get("result")
+    except (OSError, ValueError, AttributeError) as exc:
+        raise Failed(f"Bale does not answer ({type(exc).__name__})") from None
+
+
+def send_bale(conf: dict, text: str) -> None:
+    if not conf.get("BALE_TOKEN") or not conf.get("BALE_CHAT"):
+        raise Failed("the settings of Bale are not complete: sudo rebel-watch --setup")
+    bale(conf, "sendMessage", chat_id=int(conf["BALE_CHAT"]), text=text)
+
+
+CHANNELS = {"bale": send_bale}
+
+
+def send(text: str, conf: dict | None = None) -> None:
+    conf = conf or settings(CONF)
+    if conf.get("CHANNEL") not in CHANNELS:
+        raise Failed("no channel is set up: sudo rebel-watch --setup")
+    CHANNELS[conf["CHANNEL"]](conf, f"{text}\n{settings(SETUP).get('DOMAIN', socket.gethostname())}")
+
+
+# ---------------------------------------------------------------- what it looks at. A problem is (text, seconds until it is said again)
+
+
+def run(*args: str) -> str:
+    return subprocess.run(args, capture_output=True, text=True, errors="replace").stdout
+
+
+def busy() -> bool:
+    """An update or a restore is at work: the app is away on purpose, and they tell themselves how it ended."""
+    states = run("systemctl", "is-active", "rebel-update.service", "rebel-restore.service", "rebel-recover.service").split()
+    return any(state in ("active", "activating") for state in states)
+
+
+def app_answers(domain: str) -> bool:
+    """The way a visitor comes in: through nginx, with https. Whether the certificate is good is another question."""
+    context = ssl.create_default_context()
+    context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+    try:
+        with socket.create_connection(("127.0.0.1", 443), timeout=10) as raw, context.wrap_socket(raw, server_hostname=domain) as tls:
+            tls.sendall(f"GET /api/health HTTP/1.1\r\nHost: {domain}\r\nConnection: close\r\n\r\n".encode())
+            return re.match(rb"HTTP/1\.1 200 ", tls.recv(64)) is not None
+    except OSError:
+        return False
+
+
+def look_at_app(domain: str):
+    for attempt in range(TRIES):
+        if app_answers(domain):
+            return None
+        if attempt < TRIES - 1:
+            time.sleep(BETWEEN)
+    return "پنل جواب نمی‌دهد.", 6 * HOUR
+
+
+def newest_backup() -> tuple[str, float] | None:
+    found = sorted(path for path in BACKUPS.glob("daily-*.db") if path.with_name(path.name + ".sha256").exists())
+    return (found[-1].name, found[-1].stat().st_mtime) if found else None
+
+
+def backup_status() -> dict:
+    try:
+        return json.loads((BACKUPS / "status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def look_at_backup():
+    newest, status = newest_backup(), backup_status()
+    if status.get("ok") is False:
+        return f"پشتیبان‌گیری ناموفق بود ({REASONS.get(status.get('reason'), 'علت نامشخص')}).", DAY
+    if run("systemctl", "is-failed", "rebel-backup.service").strip() == "failed":  # it could not even write its status
+        return "پشتیبان‌گیری ناموفق بود (علت نامشخص).", DAY
+    if newest is None:
+        return "هنوز هیچ پشتیبانی روی سرور نیست.", DAY
+    hours = int((time.time() - newest[1]) / HOUR)
+    if hours >= BACKUP_HOURS:
+        return f"آخرین پشتیبان {hours} ساعت پیش گرفته شده است.", DAY
+    if status.get("check"):
+        return "پشتیبان گرفته شد، ولی بررسی داده‌ها در آن مشکل پیدا کرده است.", DAY
+    return None
+
+
+def pull_names() -> dict[str, str]:
+    """{fingerprint: name} of the PCs that may fetch the backups."""
+    if not PULL_KEYS.is_file():
+        return {}
+    lines = (line.split() for line in run("ssh-keygen", "-l", "-f", str(PULL_KEYS)).splitlines())
+    return {parts[1]: " ".join(parts[2:-1]) for parts in lines if len(parts) >= 4}
+
+
+def remember_pulls(state: dict) -> dict[str, float]:
+    """When each PC fetched backups last. sshd writes the logins down; the log is short-lived, so it is kept here."""
+    since, now = state.get("pulls_seen", time.time() - 7 * DAY), time.time()
+    seen = state.setdefault("pulls", {})
+    log = run("journalctl", "-q", "_COMM=sshd", "-o", "short-unix", "--no-pager", f"--since=@{int(since)}", "--grep=^Accepted publickey for rebel-pull ")
+    for line in log.splitlines():
+        match = re.match(r"(\d+)\.\d+ .*(SHA256:\S+)", line)
+        if match:
+            seen[match[2]] = max(float(match[1]), seen.get(match[2], 0))
+    state["pulls_seen"] = now - 60
+    return seen
+
+
+def look_at_pulls(state: dict):
+    names, seen = pull_names(), remember_pulls(state)
+    if not names:
+        return None  # no PC was set up yet; rebel-status says so
+    first = state.setdefault("pulls_since", time.time())
+    last = max([first, *(when for key, when in seen.items() if key in names)])
+    days = int((time.time() - last) / DAY)
+    if days >= PULL_DAYS:
+        return f"{days} روز است که هیچ کامپیوتری پشتیبان‌ها را از سرور نگرفته است. کامپیوترها را روشن و به اینترنت وصل کنید.", DAY
+    return None
+
+
+def look_at_disk(known: bool):
+    disk = shutil.disk_usage("/")
+    percent, gigabytes = 100 * disk.free / disk.total, disk.free / 1e9
+    margin = 1.2 if known else 1  # not back and forth at the border
+    if percent < DISK_PERCENT * margin or gigabytes < DISK_GB * margin:
+        return f"دیسک سرور تقریباً پر است: {percent:.0f}٪ خالی ({gigabytes:.1f} گیگابایت).", DAY
+    return None
+
+
+def certificate(domain: str) -> tuple[int | None, str]:
+    """(days left, "") of the certificate visitors get, or (None, why browsers do not accept it). Raises OSError when nothing answers."""
+    context = ssl.create_default_context()
+    with socket.create_connection(("127.0.0.1", 443), timeout=10) as raw:
+        try:
+            with context.wrap_socket(raw, server_hostname=domain) as tls:
+                return int((ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]) - time.time()) / DAY), ""
+        except ssl.SSLCertVerificationError as exc:
+            return None, exc.verify_message
+
+
+def look_at_certificate(domain: str):
+    days, _ = certificate(domain)
+    if days is None:
+        return "گواهی https معتبر نیست و مرورگرها به پنل هشدار امنیتی می‌دهند.", DAY
+    if days < CERTIFICATE_DAYS:
+        return f"گواهی https تا {days} روز دیگر تمام می‌شود و تمدید خودکار آن انجام نشده است.", 7 * DAY if days > 10 else DAY
+    return None
+
+
+# ---------------------------------------------------------------- telling
+
+
+def ago(seconds: float) -> str:
+    minutes = max(1, round(seconds / 60))
+    if minutes < 120:
+        return f"{minutes} دقیقه"
+    return f"{round(minutes / 60)} ساعت" if minutes < 48 * 60 else f"{round(minutes / 1440)} روز"
+
+
+GOOD_AGAIN = {
+    "app": "پنل دوباره جواب می‌دهد", "backup": "پشتیبان‌گیری دوباره درست کار می‌کند", "pulls": "کامپیوترها دوباره پشتیبان‌ها را می‌گیرند",
+    "disk": "دیسک دوباره جای کافی دارد", "certificate": "گواهی https دوباره درست است",
+}
+
+
+def tell(state: dict, found: dict, say=send) -> None:
+    """Sends what is new, what is over, and what goes on for long. What cannot be sent stays, and is tried at the next run."""
+    now, problems = time.time(), state.setdefault("problems", {})
+    for key, problem in found.items():
+        if problem is None and key in problems:
+            problems[key].setdefault("over", now)
+        elif problem is not None:
+            known = problems.setdefault(key, {"since": now, "told": None})
+            if known.pop("over", None) and known["told"] is None:
+                known["since"] = now
+            known["text"], known["again"] = problem
+    outbox = []
+    for key, known in problems.items():
+        lasted = ago(known.get("over", now) - known["since"])
+        if "over" in known:
+            if known["told"] or key == "app":
+                outbox.append((key, f"✅ {GOOD_AGAIN[key]} (مشکل {lasted} طول کشید)."))
+            else:
+                outbox.append((key, None))  # nobody heard of it, and it is over
+        elif known["told"] is None:
+            outbox.append((key, f"⚠️ {known['text']}"))
+        elif now - known["told"] >= known["again"]:
+            outbox.append((key, f"⚠️ هنوز ({lasted}): {known['text']}"))
+    state["failed"] = None
+    try:
+        for name in state.get("events", [])[:]:
+            say(f"⚠️ {EVENTS[name]}")
+            state["events"].remove(name)
+        for key, text in outbox:
+            if text:
+                say(text)
+                state["sent"] = time.time()
+            if "over" in problems[key]:
+                del problems[key]
+            else:
+                problems[key]["told"] = now
+    except Failed as exc:
+        state["failed"] = str(exc)
+        print(f"not sent: {exc}")
+
+
+def load() -> dict:
+    try:
+        return json.loads((HOME / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save(state: dict) -> None:
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = HOME / "state.json.new"
+    temp.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(temp, HOME / "state.json")
+
+
+def watch() -> int:
+    state, domain = load(), settings(SETUP).get("DOMAIN", "")
+    found = {}
+    looks = {
+        "app": lambda: look_at_app(domain), "backup": look_at_backup, "pulls": lambda: look_at_pulls(state),
+        "disk": lambda: look_at_disk("disk" in state.get("problems", {})), "certificate": lambda: look_at_certificate(domain),
+    }
+    if busy():
+        del looks["app"]
+    for key, look in looks.items():
+        try:
+            found[key] = look()
+        except Exception as exc:  # one broken look must not silence the others, and says nothing about its own subject
+            print(f"{key}: could not look ({type(exc).__name__}: {exc})")
+    if busy():
+        found.pop("app", None)  # it began while we looked
+    events = HOME / "events"
+    for path in sorted(events.glob("*")) if events.is_dir() else []:
+        name = path.name.split(".", 1)[1]
+        if name in EVENTS:
+            state.setdefault("events", []).append(name)
+        path.unlink()
+    if settings(CONF).get("CHANNEL") not in CHANNELS:
+        state["events"] = []  # nobody listens yet; old news must not arrive on the day it is set up
+    tell(state, found)
+    save(state)
+    for key, problem in found.items():
+        if problem:
+            print(f"{key}: a problem")
+    return 0
+
+
+def event(name: str) -> int:
+    folder = HOME / "events"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    (folder / f"{time.time_ns()}.{name}").touch()
+    subprocess.run(["systemctl", "start", "--no-block", "rebel-watch.service"], check=False)
+    return 0
+
+
+# ---------------------------------------------------------------- for people
+
+
+def groups(conf: dict) -> dict[int, str]:
+    found = {}
+    for update in bale(conf, "getUpdates", limit=100):
+        chat = (update.get("message") or update.get("edited_message") or {}).get("chat") or {}
+        if chat.get("type") in ("group", "supergroup"):
+            found[int(chat["id"])] = str(chat.get("title") or "(without a name)")
+    return found
+
+
+def set_up() -> int:
+    print("The bot: in Bale, open @botfather, send /newbot, and answer its questions. It then gives you a token.\n"
+          "Paste the token here (nothing shows while you paste), and press Enter.")
+    conf = {**settings(CONF), "CHANNEL": "bale"}
+    while True:
+        conf["BALE_TOKEN"] = getpass.getpass("Token: ").strip()
+        if not re.fullmatch(r"\d+:[\w-]+", conf["BALE_TOKEN"]):
+            print("That is not a token (numbers, a colon, then letters). Again, or Ctrl+C to stop.")
+            continue
+        try:
+            me = bale(conf, "getMe")
+            break
+        except Failed as exc:
+            print(f"{exc}. Again, or Ctrl+C to stop.")
+    print(f"\nThe bot is @{me.get('username')}. Now make a group in Bale with everybody who should get alerts, add this bot to it,\n"
+          "and write /start in the group.")
+    chats: dict[int, str] = {}
+    while not chats:
+        input("Then press Enter here ... ")
+        try:
+            chats = groups(conf)
+        except Failed as exc:
+            print(exc)
+            continue
+        if not chats:
+            print("The bot has not seen a message in a group yet. Make the bot an administrator of the group, write /start there again.")
+    chosen = list(chats)
+    for number, chat in enumerate(chosen, 1):
+        print(f"  {number}. {chats[chat]}")
+    while len(chosen) > 1:
+        answer = input("Which group? Its number: ").strip()
+        if answer.isdigit() and 1 <= int(answer) <= len(chosen):
+            chosen = [chosen[int(answer) - 1]]
+    conf["BALE_CHAT"] = str(chosen[0])
+    if test(conf) != 0:
+        return 2
+    if input("Did the test message arrive in the group? Type yes: ").strip().lower() != "yes":
+        print("Nothing was saved. Run this again.")
+        return 1
+    temp = CONF.with_name(CONF.name + ".new")
+    temp.touch(mode=0o600)
+    temp.write_text("".join(f"{key}={value}\n" for key, value in conf.items()), encoding="utf-8")
+    os.replace(temp, CONF)
+    print(f"Saved in {CONF}. Alerts go to this group from now on.")
+    return 0
+
+
+def test(conf: dict | None = None) -> int:
+    try:
+        send("🔔 این یک پیام آزمایشی است. هشدارهای پنل از این پس به این گروه می‌آید.", conf)
+    except Failed as exc:
+        print(f"FAILED: {exc}")
+        return 2
+    print("The test message was sent.")
+    return 0
+
+
+def status() -> int:
+    state, conf = load(), settings(SETUP)
+    domain, names, now = conf.get("DOMAIN", ""), pull_names(), time.time()
+
+    def when(moment: float | None) -> str:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(moment)) if moment else "never"
+
+    def line(name: str, good: bool, text: str) -> None:
+        print(f"  {'ok ' if good else 'BAD'}  {name:<12} {text}")
+
+    git = ["runuser", "-u", "rebel", "--", "git", "-C", "/srv/rebel/app"]
+    print(f"https://{domain}   {run('uptime', '-p').strip()}, {time.strftime('%Y-%m-%d %H:%M %Z')}\n")
+    line("app", app_answers(domain), f"version {run(*git, 'log', '-1', '--format=%h of %cs').strip()}, service {run('systemctl', 'is-active', 'rebel').strip()}")
+    newest, last = newest_backup(), backup_status()
+    size = f"{last.get('size', 0) / 1e6:.1f} MB" if last.get("ok") else str(last.get("reason", "none yet"))
+    line("backup", look_at_backup() is None, f"{newest[0] if newest else 'none'}, last try: {size}, integrity check: {'OK' if last.get('check') == 0 else last.get('check', '-')}")
+    seen = remember_pulls(state)
+    for key, name in names.items():
+        line("copy on a PC", now - seen.get(key, 0) < PULL_DAYS * DAY, f"{name}: fetched last {when(seen.get(key))}")
+    if not names:
+        line("copy on a PC", False, "no PC fetches the backups yet: sudo rebel-ssh add-backup-key FILE.pub NAME")
+    disk = shutil.disk_usage("/")
+    line("disk", look_at_disk(False) is None, f"{100 * disk.free / disk.total:.0f}% free ({disk.free / 1e9:.1f} GB)")
+    try:
+        days, why = certificate(domain)
+        line("certificate", days is not None and days >= CERTIFICATE_DAYS, f"{days} days left" if days is not None else f"browsers do not accept it: {why}")
+    except OSError:
+        line("certificate", False, "nothing answers on port 443")
+    alerts = settings(CONF).get("CHANNEL")
+    line("alerts", bool(alerts) and not state.get("failed"), (state.get("failed") or f"to {alerts}, last one {when(state.get('sent'))}") if alerts else "not set up: sudo rebel-watch --setup")
+    failed = run("systemctl", "--failed", "--no-legend", "--plain").split("\n")[:-1]
+    line("services", not failed, ", ".join(unit.split()[0] for unit in failed) or "none has failed")
+    if Path("/var/run/reboot-required").exists():
+        print("       A security update waits for the restart at 04:30.")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="rebel-watch", description="Watches the server and sends alerts.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--setup", action="store_true")
+    mode.add_argument("--test", action="store_true")
+    mode.add_argument("--status", action="store_true")
+    mode.add_argument("--event", choices=sorted(EVENTS))
+    args = parser.parse_args(argv)
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", sys.argv[0], *argv])
+    try:
+        if args.setup:
+            return set_up()
+        if args.test:
+            return test()
+        if args.status:
+            return status()
+        return event(args.event) if args.event else watch()
+    except (KeyboardInterrupt, EOFError):
+        print("\nStopped. Nothing was saved.")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

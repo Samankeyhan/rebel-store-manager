@@ -1,0 +1,60 @@
+#!/bin/bash
+# A checked backup of the database for outside the server, and what a rebuild from nothing needs beside it (docs/RUNNING-server.md).
+# rebel-backup.timer runs it every 6 hours; "sudo rebel-backup" makes one now. pull-backups.cmd on the PCs fetches /srv/rebel-backups:
+#   database/   the backups with their checksums (120 are kept, 30 days)
+#   rebuild/    the release in use and the https certificate
+# Exit codes: 0 done, 1 done but something is wrong (it says what), 2 no backup was made.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+APP=/srv/rebel/app
+RELEASES=/srv/rebel/releases
+OUT=/srv/rebel-backups
+LE=/etc/letsencrypt
+die() { printf '%s\n' "$*" >&2; exit 2; }
+
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+[ $# = 0 ] || { sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "$0"; exit 0; }
+
+# publish FILE: gives FILE.new its name, readable for the PCs, then its checksum. One after the other: a checksum that is there is complete.
+publish() {
+    chown root:rebel-pull "$1.new"; chmod 640 "$1.new"
+    sync "$1.new"; rm -f "$1.sha256"; mv "$1.new" "$1"
+    (cd "$(dirname "$1")" && sha256sum "$(basename "$1")") > "$1.sha256.new"
+    chown root:rebel-pull "$1.sha256.new"; chmod 640 "$1.sha256.new"; mv "$1.sha256.new" "$1.sha256"
+}
+
+rebuild_set() {
+    local commit made name domain cert=$OUT/rebuild/certificate.tar f
+    commit=$(runuser -u rebel -- git -C $APP rev-parse HEAD)
+    [[ $commit =~ ^[0-9a-f]{40}$ ]]
+    made=$(sed -n 's/^ *"made": "\([0-9-]\{10\}\)".*/\1/p' "$RELEASES/$commit/manifest.json")
+    name=rebel-release-$made-${commit:0:8}
+    if [ ! -f "$OUT/rebuild/$name.tar.sha256" ]; then
+        (cd "$RELEASES/$commit" && cut -c67- SHA256SUMS | tar -cf "$OUT/rebuild/$name.tar.new" --transform "s,^,$name/," SHA256SUMS -T -)
+        publish "$OUT/rebuild/$name.tar"
+        for f in "$OUT"/rebuild/rebel-release-*; do [[ $f == "$OUT/rebuild/$name.tar"* ]] || rm -f "$f"; done
+    fi
+    # With it, a rebuilt server has a good certificate at once, also when Let's Encrypt cannot be reached or the DNS still leads elsewhere.
+    domain=$(sed -n 's/^DOMAIN=//p' /etc/rebel/setup.conf)
+    if [ -f "$LE/live/$domain/fullchain.pem" ] && { [ ! -f "$cert.sha256" ] || [ "$LE/live/$domain/fullchain.pem" -nt "$cert" ]; }; then
+        (umask 077; tar -C / -cf "$cert.new" etc/letsencrypt)
+        publish "$cert"
+    fi
+}
+
+exec 9> /run/rebel-update.lock
+flock -w 900 9 || die "An update is running. No backup was made."
+if [ -e $APP/data/logs/update-state.json ] && ! grep -q '"restarted": true' $APP/data/logs/update-state.json; then
+    die "An update did not finish. No backup was made. First run: sudo rebel-update --recover"
+fi
+code=0
+(set -a; . /etc/rebel/rebel.env; set +a; cd $APP; umask 027; exec runuser -u rebel -- env HOME=/srv/rebel .venv/bin/python -m tools.server.backup) || code=$?
+set +e; (set -e; rebuild_set); rebuilt=$?; set -e   # not "rebuild_set || ...": bash would then go on after a failure in it
+if [ $rebuilt != 0 ]; then
+    rm -f "$OUT"/rebuild/*.new
+    echo "WARNING: the files for a rebuild could not be put in $OUT/rebuild. The backup of the database is not affected."
+    [ $code != 0 ] || code=1
+fi
+[ $code -gt 1 ] || systemctl reset-failed rebel-backup.service 2>/dev/null || true   # an earlier failure of the timer is over
+exit $code

@@ -345,7 +345,9 @@ def test_the_scripts_agree_on_the_lock_and_the_state_file(server):
 def test_the_recovery_puts_the_old_code_back_before_it_runs_from_it():
     """A real power cut left 0 bytes in a module that the recovery itself imports (tried on Ubuntu, a reset in the middle of git pull)."""
     command = (SERVER / "files" / "rebel-update").read_text(encoding="utf-8")
-    assert "--recover-now) lock; make_whole; updater --recover" in command
+    for name in ("recover_now", "undo_now"):
+        body = command.split(f"{name}() {{", 1)[1].split("\n}\n", 1)[0]
+        assert body.index("lock") < body.index("make_whole") < body.index("updater --recover"), name
     body = command.split("make_whole() {")[1].split("\n}")[0]
     order = [body.index(part) for part in ("api/health", "systemctl stop", "reset -q --hard", "git clean -ffdq -e /data/", "activate.sh")]
     assert order == sorted(order)

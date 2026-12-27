@@ -1,11 +1,13 @@
 #!/bin/bash
-# Who can log in to the server: people with a key, and nobody else (docs/RUNNING-server.md).
+# Who can log in to the server: people with a key, and nobody else (docs/RUNNING-server.md). After setup.sh it is also the command rebel-ssh.
 #
 #   sudo bash harden-ssh.sh add-key FILE.pub ["name"]   let the person with this key log in as rebeladmin
 #   sudo bash harden-ssh.sh list                        the keys that can log in now
 #   sudo bash harden-ssh.sh remove-key "name"           this key can no longer log in (never the last one)
 #   sudo bash harden-ssh.sh lock                        only keys from now on: no passwords, and no root at all
 #   sudo bash harden-ssh.sh undo                        back to how the provider delivered it (from the web console)
+#   sudo rebel-ssh add-backup-key FILE.pub NAME         let this PC fetch the backups: read them, and nothing else
+#   sudo rebel-ssh remove-backup-key NAME               this PC no longer may
 #
 # `lock` refuses until the server has really seen a login with a key, so it cannot shut out the person who runs it.
 set -euo pipefail
@@ -16,16 +18,17 @@ GROUP=rebel-ssh
 # sshd keeps the FIRST value it reads, and Ubuntu's cloud image has a 50-cloud-init.conf that allows passwords: so 00-.
 CONFIG=/etc/ssh/sshd_config.d/00-rebel.conf
 KEYS=/home/$ADMIN/.ssh/authorized_keys
+PULL_KEYS=/etc/rebel/pull_keys   # of the PCs that fetch backups; what these may do: files/sshd-rebel-pull.conf
 
 die() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
 effective() { sshd -T -C "user=$1,host=x,addr=203.0.113.1"; }
 reload_ssh() { systemctl try-reload-or-restart ssh; }
-key_lines() { if [ -f $KEYS ]; then grep -E '^(ssh|ecdsa|sk)-' $KEYS || true; fi; }
+key_lines() { local file=${1:-$KEYS}; if [ -f "$file" ]; then grep -E '^(ssh|ecdsa|sk)-' "$file" || true; fi; }
 
 [ "$(id -u)" = 0 ] || die "run it as root:  sudo bash harden-ssh.sh ..."
 mkdir -p /run/sshd  # sshd wants it even to check its settings, and it is not there until the first login
 
-add_key() {
+read_key() {   # FILE NAME: checks both and sets KEY and NAME
     local file=${1:?the file with the public key} name=${2:-} key
     [ -f "$file" ] || die "there is no file $file"
     ! grep -q 'PRIVATE KEY' "$file" || die "this is the PRIVATE key. It must never leave your computer: delete it here, and send the file that ends in .pub"
@@ -35,7 +38,23 @@ add_key() {
     ssh-keygen -l -f <(echo "$key") >/dev/null || die "$file is damaged; copy the .pub file again"
     name=${name:-$(cut -s -d' ' -f3- <<< "$key")}
     [[ $name =~ ^[A-Za-z0-9._@\ -]+$ ]] || die "give the key a name in plain letters, for example: add-key FILE.pub \"owner laptop\""
+    KEY=$(cut -d' ' -f1,2 <<< "$key") NAME=$name
+}
 
+append_key() {   # FILE: writes KEY and NAME down, once
+    if key_lines "$1" | cut -d' ' -f2 | grep -xF "$(cut -d' ' -f2 <<< "$KEY")" >/dev/null; then echo "This key can already log in."; return; fi
+    ! key_lines "$1" | cut -d' ' -f3- | grep -xF "$NAME" >/dev/null || die "another key is already called \"$NAME\"; choose another name"
+    echo "$KEY $NAME" >> "$1"
+    echo "Added \"$NAME\"."
+}
+
+without() {   # FILE NAME: the lines of all other keys
+    key_lines "$1" | cut -d' ' -f3- | grep -xF "$2" >/dev/null || die "no key is called \"$2\" (see: list)"
+    key_lines "$1" | awk -v name="$2" '{line = $0; sub(/^[^ ]+ [^ ]+ /, ""); if ($0 != name) print line}'
+}
+
+add_key() {
+    read_key "$@"
     getent group $GROUP >/dev/null || groupadd --system $GROUP
     if ! id $ADMIN >/dev/null 2>&1; then
         useradd --create-home --shell /bin/bash $ADMIN  # no password: this user exists only through a key
@@ -47,10 +66,27 @@ add_key() {
     visudo -cqf /etc/sudoers.d/rebeladmin.new && mv /etc/sudoers.d/rebeladmin.new /etc/sudoers.d/rebeladmin
     install -d -m 700 -o $ADMIN -g $ADMIN /home/$ADMIN/.ssh
     [ -f $KEYS ] || install -m 600 -o $ADMIN -g $ADMIN /dev/null $KEYS
-    if key_lines | cut -d' ' -f2 | grep -xF "$(cut -d' ' -f2 <<< "$key")" >/dev/null; then echo "This key can already log in."; return; fi
-    ! key_lines | cut -d' ' -f3- | grep -xF "$name" >/dev/null || die "another key is already called \"$name\"; choose another name"
-    echo "$(cut -d' ' -f1,2 <<< "$key") $name" >> $KEYS
-    echo "Added \"$name\". It logs in as $ADMIN."
+    append_key $KEYS
+    echo "It logs in as $ADMIN."
+}
+
+add_backup_key() {
+    id rebel-pull >/dev/null 2>&1 || die "first run setup.sh"
+    [ $# = 2 ] || die "give the PC a name without spaces:  add-backup-key FILE.pub mohanna-pc"   # PowerShell loses the quotes around one
+    read_key "$@"
+    ! key_lines | cut -d' ' -f2 | grep -xF "$(cut -d' ' -f2 <<< "$KEY")" >/dev/null ||
+        die "this is the key of a person who can do everything here. The backups need a key of their own (pull-backups.cmd makes it)."
+    [ -f $PULL_KEYS ] || install -m 644 -o root -g root /dev/null $PULL_KEYS
+    append_key $PULL_KEYS
+    echo "It can read the backups and nothing else."
+}
+
+remove_backup_key() {
+    local kept
+    kept=$(without $PULL_KEYS "${1:?the name of the PC, as \"list\" shows it}")
+    { [ -z "$kept" ] || echo "$kept"; } > $PULL_KEYS.new
+    chmod 644 $PULL_KEYS.new; mv $PULL_KEYS.new $PULL_KEYS
+    echo "Removed \"$1\"."
 }
 
 list_keys() {
@@ -59,10 +95,14 @@ list_keys() {
     key_lines | while read -r line; do ssh-keygen -l -f <(echo "$line"); done
 }
 
+list_all() {
+    list_keys
+    [ -z "$(key_lines $PULL_KEYS)" ] || { echo; echo "PCs that can only read the backups:"; ssh-keygen -l -f $PULL_KEYS; }
+}
+
 remove_key() {
     local name=${1:?the name of the key, as "list" shows it} kept
-    key_lines | cut -d' ' -f3- | grep -xF "$name" >/dev/null || die "no key is called \"$name\" (see: list)"
-    kept=$(key_lines | awk -v name="$name" '{line = $0; sub(/^[^ ]+ [^ ]+ /, ""); if ($0 != name) print line}')
+    kept=$(without $KEYS "$name")
     [ -n "$kept" ] || die "\"$name\" is the only key. Add another one first, or nobody can log in."
     echo "$kept" > $KEYS.new
     chown $ADMIN:$ADMIN $KEYS.new; chmod 600 $KEYS.new; mv $KEYS.new $KEYS
@@ -116,8 +156,10 @@ undo() {
 
 case ${1:-} in
     add-key)    shift; add_key "$@" ;;
-    list)       list_keys ;;
+    list)       list_all ;;
     remove-key) shift; remove_key "$@" ;;
+    add-backup-key)    shift; add_backup_key "$@" ;;
+    remove-backup-key) shift; remove_backup_key "$@" ;;
     lock)       lock ;;
     undo)       undo ;;
     *)          sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}"; exit 2 ;;

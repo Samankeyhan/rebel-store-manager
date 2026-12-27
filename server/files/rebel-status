@@ -1,0 +1,11 @@
+#!/bin/bash
+# sudo rebel-status: the app, the backups, the disk, the certificate and the alerts on one page. It changes nothing.
+#   --check   also run the integrity check on the app's database (half a minute)
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+/usr/local/sbin/rebel-watch --status
+if [ "${1:-}" = --check ]; then
+    set -a; . /etc/rebel/rebel.env; set +a
+    cd /srv/rebel/app
+    exec runuser -u rebel -- .venv/bin/python -m tools.integrity_check
+fi

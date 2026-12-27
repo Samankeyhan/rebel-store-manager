@@ -1,0 +1,27 @@
+# Looks whether all is well and sends alerts. Installed by server/setup.sh; rebel-watch.timer starts it.
+[Unit]
+Description=Watch the app and send alerts
+# every update and recovery starts it too
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rebel-watch
+TimeoutStartSec=240
+StateDirectory=rebel-watch
+StateDirectoryMode=0700
+# root without root's powers: it reads what these groups may read, and writes only its own folder
+SupplementaryGroups=rebel-pull systemd-journal
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native

@@ -27,7 +27,7 @@ from tools.run_app import frontend
 from tools.update_app.errors import CannotRun, Refused
 from tools.update_app.fsutil import sha256_file
 
-SCRIPTS = ("setup.sh", "activate.sh", "harden-ssh.sh", "preflight.sh")
+SCRIPTS = ("setup.sh", "activate.sh", "harden-ssh.sh", "preflight.sh", "rebuild.sh")
 LOCK = "requirements.lock"
 
 

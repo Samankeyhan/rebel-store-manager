@@ -57,7 +57,7 @@ def test_the_server_files_keep_linux_line_endings():
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="needs bash")
-@pytest.mark.parametrize("name", [*mr.SCRIPTS, "files/rebel-users", "files/rebel-update", "files/rebel-may-start"])
+@pytest.mark.parametrize("name", [*mr.SCRIPTS, *(f"files/rebel-{n}" for n in ("users", "update", "may-start", "backup", "restore", "status"))])
 def test_the_scripts_are_valid_bash(name):
     assert subprocess.run(["bash", "-n", str(SERVER / name)], capture_output=True).returncode == 0
 
@@ -78,6 +78,45 @@ def test_the_service_listens_inside_only_and_writes_only_its_data():
     assert "--host 127.0.0.1 --port 8000 --no-access-log" in unit and "--workers" not in unit
     assert re.findall(r"^ReadWritePaths=(.*)$", unit, re.M) == ["/srv/rebel/app/data"]
     assert "ProtectSystem=strict" in unit and "User=rebel" in unit and "Restart=on-failure" in unit
+
+
+def test_every_file_of_the_kit_is_installed_by_setup():
+    setup = _text("setup.sh")
+    loops = " ".join(re.findall(r"^for f in (.*?); do$", setup, re.M)).split()
+    for path in (SERVER / "files").iterdir():
+        assert path.name in loops or f"files/{path.name}" in setup, path.name
+
+
+def test_the_key_of_the_backups_can_only_read_them():
+    lines = [line.strip() for line in _text("files/sshd-rebel-pull.conf").splitlines() if not line.startswith("#")]
+    assert lines[0] == "Match User rebel-pull"
+    assert {"ChrootDirectory /srv/rebel-backups", "ForceCommand internal-sftp -R", "DisableForwarding yes", "PermitTTY no", "PasswordAuthentication no"} <= set(lines)
+    setup = _text("setup.sh")
+    assert "put_dir /srv/rebel-backups 755 root:root" in setup  # sshd refuses a folder that anybody else can change
+    assert "forcecommand internal-sftp -R" in setup  # setup asks sshd whether it really counts
+
+
+def test_the_watcher_has_no_powers_and_the_backup_runs_every_six_hours():
+    unit = _text("files/rebel-watch.service")
+    assert re.search(r"^CapabilityBoundingSet=$", unit, re.M) and "ProtectSystem=strict" in unit and "ProtectHome=yes" in unit
+    assert "OnCalendar=*-*-* 00,06,12,18:20:00" in _text("files/rebel-backup.timer") and "Persistent=yes" in _text("files/rebel-backup.timer")
+    assert "OnUnitActiveSec=5min" in _text("files/rebel-watch.timer")
+
+
+def test_a_failure_in_the_rebuild_files_stops_there():
+    """bash forgets "set -e" in "f || ...": then a release that did not fit on the disk got a checksum and looked whole."""
+    assert "(set -e; rebuild_set); rebuilt=$?" in _text("files/rebel-backup")
+
+
+def test_the_words_of_an_update_reach_the_watcher():
+    update, watch = _text("files/rebel-update"), _text("files/rebel-watch")
+    used = set(re.findall(r"\balert ([a-z-]+)", update))
+    known = re.search(r"^EVENTS = \{(.*?)^\}", watch, re.M | re.S).group(1)
+    assert used == set(re.findall(r'^    "([a-z-]+)":', known, re.M))
+    from tools.update_app import rollback
+
+    source = Path(rollback.__file__).read_text(encoding="utf-8")
+    assert "THE ROLLBACK FAILED" in source and "Rolled back to" in source  # what rebel-update looks for
 
 
 def test_ssh_allows_keys_only():
@@ -255,6 +294,16 @@ def test_the_guide_names_real_files_options_and_places():
     command = _text("files/rebel-update")
     for option in set(re.findall(r"rebel-update (--[a-z-]+)", GUIDE)):
         assert re.search(rf"^\s*{option}\)", command, re.M) and f"rebel-update {option}" in command.split("set -e")[0] or option == "--trial", option
+    for name in ("rebel-restore", "rebel-watch", "rebel-status"):
+        for option in set(re.findall(rf"{name} (--[a-z-]+)", GUIDE)):
+            assert option in _text(f"files/{name}"), f"{name} {option}"
+    for word in set(re.findall(r"rebel-ssh ([a-z-]+)", GUIDE)):
+        assert re.search(rf"^\s*{word}\)", _text("harden-ssh.sh"), re.M), word
+    pull = (PROJECT_ROOT / "tools" / "pull_backups" / "pull-backups.ps1").read_text(encoding="utf-8-sig")
+    for option in set(re.findall(r"pull-backups\.cmd`? -([A-Z]\w+)", GUIDE)):
+        assert f"${option}" in pull.split("$ErrorActionPreference")[0], option
+    for place in ("/srv/rebel-backups/database", "data/backups/before-restore", "data/backups/pre-update"):
+        assert place in GUIDE
     assert (PROJECT_ROOT / "server-update.cmd").is_file() and "server-update.cmd" in GUIDE
     for place in ("/srv/rebel/app", "/var/log/nginx/rebel-access.log"):
         assert place in GUIDE and any(place in _text(n) for n in ("files/rebel.service", "files/nginx-site.conf"))
