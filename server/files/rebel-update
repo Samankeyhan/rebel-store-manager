@@ -233,6 +233,7 @@ main() {
     if [ $mode = recover ]; then in_background --recover-now || code=$?; exit $code; fi
     lock
     if unfinished; then die "An update did not finish. First run: sudo rebel-update --recover"; fi
+    systemctl is-enabled -q rebel || die "The app on this server is closed on purpose: the shop works on the laptop. First: sudo rebel-close --open"
     if [ $mode = undo ]; then
         last_update
         say "The last update was on $(date -r "$LOG" '+%Y-%m-%d %H:%M'). Going back to version ${OLD:0:10} and to the data from right before it."

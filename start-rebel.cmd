@@ -13,6 +13,18 @@ echo.
 pause
 exit /b 1
 :start
+rem After the move to the server the database here is old (a practice copy, with REBEL_DB, may still be opened).
+if defined REBEL_DB goto python
+if not exist "data\moved-to-server.json" goto python
+echo THE APP WAS NOT STARTED: the shop's data is on the server now, and what is here is old.
+echo.
+echo   Work on the server, in the browser.
+echo   If the move did not go through: double-click move-to-server.cmd again.
+echo   To go back to this laptop: double-click back-to-laptop.cmd
+echo.
+pause
+exit /b 1
+:python
 if not exist ".venv\Scripts\python.exe" (
   echo The Python environment was not found in %CD%\.venv
   echo Open PowerShell in this folder and run these two commands, then double-click this file again:

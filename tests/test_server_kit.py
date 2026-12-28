@@ -57,7 +57,7 @@ def test_the_server_files_keep_linux_line_endings():
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="needs bash")
-@pytest.mark.parametrize("name", [*mr.SCRIPTS, *(f"files/rebel-{n}" for n in ("users", "update", "may-start", "backup", "restore", "status"))])
+@pytest.mark.parametrize("name", [*mr.SCRIPTS, *(f"files/rebel-{n}" for n in ("users", "update", "may-start", "backup", "restore", "close", "certificate", "status"))])
 def test_the_scripts_are_valid_bash(name):
     assert subprocess.run(["bash", "-n", str(SERVER / name)], capture_output=True).returncode == 0
 
@@ -117,6 +117,41 @@ def test_the_words_of_an_update_reach_the_watcher():
 
     source = Path(rollback.__file__).read_text(encoding="utf-8")
     assert "THE ROLLBACK FAILED" in source and "Rolled back to" in source  # what rebel-update looks for
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs openssl and bash")
+def test_the_trust_file_vouches_for_one_address_and_stays_the_same(tmp_path):
+    """rebel-certificate with its folders moved into a temporary one: nginx and root are not needed for making the files."""
+    (tmp_path / "tls").mkdir()
+    (tmp_path / "setup.conf").write_text("DOMAIN=panel.example.test\n")
+    script = _text("files/rebel-certificate").replace("/etc/rebel", str(tmp_path)).replace('[ "$(id -u)" = 0 ] ||', "true ||")
+    script = script.split('case ${1:-} in\n    "") show')[0]
+
+    def run(commands: str) -> str:
+        return subprocess.run(["bash", "-c", script + commands], capture_output=True, text=True, check=True).stdout
+
+    assert run("prepare") == "new\n"
+    trust = (tmp_path / "emergency.crt").read_bytes()
+    assert run("prepare; make_certificate") == "" and (tmp_path / "emergency.crt").read_bytes() == trust  # it is on everybody's phone
+    made = tmp_path / "tls" / "emergency.new" / "one.pem"
+    sign = """for n in panel.example.test shop.example.test example.test; do
+        openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=x -keyout $TLS/k -out $TLS/c 2>/dev/null
+        openssl x509 -req -in $TLS/c -CA $CA/ca.crt -CAkey $CA/ca.key -set_serial 5 -days 9 -out $TLS/o -extfile <(echo "subjectAltName=DNS:$n") 2>/dev/null
+        openssl verify -CAfile $TRUST $TLS/o >/dev/null 2>&1 && echo "$n"; done; true"""
+    assert run(sign) == "panel.example.test\n"
+    text = subprocess.run(["openssl", "x509", "-in", str(made), "-noout", "-text"], capture_output=True, text=True, check=True).stdout
+    assert "DNS:panel.example.test" in text and "TLS Web Server Authentication" in text and "CA:FALSE" in text
+    assert {oct(p.stat().st_mode)[-3:] for p in (tmp_path / "emergency").iterdir()} == {"600"}
+    (tmp_path / "setup.conf").write_text("DOMAIN=other.example.test\n")
+    assert run("prepare") == "new\n"
+
+
+def test_the_certificate_of_an_emergency_survives_setup_and_a_rebuild():
+    setup, backup, rebuild = _text("setup.sh"), _text("files/rebel-backup"), _text("rebuild.sh")
+    assert '[ "$(readlink $TLS/current)" = $TLS/placeholder ]; then' in setup  # only the first one is replaced by itself
+    assert "parts+=(etc/rebel/emergency)" in backup and "etc/(letsencrypt|rebel/emergency)/" in rebuild
+    days = int(re.search(r"^DAYS=(\d+)", _text("files/rebel-certificate"), re.M).group(1))
+    assert 365 <= days <= 825  # phones of Apple refuse a longer one
 
 
 def test_ssh_allows_keys_only():
@@ -294,11 +329,15 @@ def test_the_guide_names_real_files_options_and_places():
     command = _text("files/rebel-update")
     for option in set(re.findall(r"rebel-update (--[a-z-]+)", GUIDE)):
         assert re.search(rf"^\s*{option}\)", command, re.M) and f"rebel-update {option}" in command.split("set -e")[0] or option == "--trial", option
-    for name in ("rebel-restore", "rebel-watch", "rebel-status"):
+    for name in ("rebel-restore", "rebel-watch", "rebel-status", "rebel-close", "rebel-certificate"):
         for option in set(re.findall(rf"{name} (--[a-z-]+)", GUIDE)):
             assert option in _text(f"files/{name}"), f"{name} {option}"
     for word in set(re.findall(r"rebel-ssh ([a-z-]+)", GUIDE)):
         assert re.search(rf"^\s*{word}\)", _text("harden-ssh.sh"), re.M), word
+    for launcher in ("move-to-server.cmd", "back-to-laptop.cmd"):
+        assert (PROJECT_ROOT / launcher).is_file() and launcher in GUIDE
+        for option in set(re.findall(rf"{launcher}`? (--[a-z-]+)", GUIDE)):
+            assert f'"{option}"' in (PROJECT_ROOT / "tools" / "server" / "move.py").read_text(encoding="utf-8"), option
     pull = (PROJECT_ROOT / "tools" / "pull_backups" / "pull-backups.ps1").read_text(encoding="utf-8-sig")
     for option in set(re.findall(r"pull-backups\.cmd`? -([A-Z]\w+)", GUIDE)):
         assert f"${option}" in pull.split("$ErrorActionPreference")[0], option
@@ -314,4 +353,4 @@ def test_the_kit_holds_no_address_of_a_real_server():
     for path in [*SERVER.rglob("*"), PROJECT_ROOT / "docs" / "RUNNING-server.md"]:
         if path.is_file():
             found = set(re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", path.read_text(encoding="utf-8")))
-            assert found <= {"127.0.0.1", "203.0.113.1", "1.2.3.4"}, path
+            assert found <= {"127.0.0.1", "0.0.0.0", "203.0.113.1", "1.2.3.4"}, path

@@ -230,7 +230,7 @@ END
 if put_file /etc/systemd/system/rebel.service 644 root:root < "$HERE/files/rebel.service"; then
     systemctl daemon-reload; restart_app=yes
 fi
-for f in rebel-users rebel-update rebel-backup rebel-restore rebel-watch rebel-status; do
+for f in rebel-users rebel-update rebel-backup rebel-restore rebel-close rebel-certificate rebel-watch rebel-status; do
     put_file /usr/local/sbin/$f 755 root:root < "$HERE/files/$f" || true
 done
 put_file /usr/local/sbin/rebel-ssh 755 root:root < "$HERE/harden-ssh.sh" || true
@@ -300,6 +300,9 @@ if [ ! -f $TLS/placeholder/fullchain.pem ]; then
         -addext "subjectAltName=DNS:$DOMAIN" -keyout $TLS/placeholder/privkey.pem -out $TLS/placeholder/fullchain.pem 2>/dev/null
     changed "a self-signed certificate for the first minutes"
 fi
+if [ "$(rebel-certificate --prepare)" = new ]; then
+    changed "the trust file for emergencies, $CONF/emergency.crt (docs/RUNNING-server.md, section 14)"
+fi
 [ -e $TLS/current ] || { ln -sfn $TLS/placeholder $TLS/current; changed "$TLS/current"; }
 
 reload_nginx=no
@@ -352,7 +355,8 @@ else
             --key-type ecdsa ${ACME_SERVER:+--server "$ACME_SERVER"}; then
         changed "a certificate from Let's Encrypt"
     else
-        warn "Let's Encrypt gave no certificate (see above). Browsers will warn; run setup.sh again later."
+        warn "Let's Encrypt gave no certificate (see above). Browsers will warn; run setup.sh again later. If it cannot be reached
+            for long: sudo rebel-certificate --emergency"
     fi
 fi
 renewal=/etc/letsencrypt/renewal/$DOMAIN.conf

@@ -2,7 +2,7 @@
 # A checked backup of the database for outside the server, and what a rebuild from nothing needs beside it (docs/RUNNING-server.md).
 # rebel-backup.timer runs it every 6 hours; "sudo rebel-backup" makes one now. pull-backups.cmd on the PCs fetches /srv/rebel-backups:
 #   database/   the backups with their checksums (120 are kept, 30 days)
-#   rebuild/    the release in use and the https certificate
+#   rebuild/    the release in use, the https certificate and the one for emergencies
 # Exit codes: 0 done, 1 done but something is wrong (it says what), 2 no backup was made.
 set -euo pipefail
 export LC_ALL=C.UTF-8
@@ -25,7 +25,7 @@ publish() {
 }
 
 rebuild_set() {
-    local commit made name domain cert=$OUT/rebuild/certificate.tar f
+    local commit made name domain cert=$OUT/rebuild/certificate.tar f parts=()
     commit=$(runuser -u rebel -- git -C $APP rev-parse HEAD)
     [[ $commit =~ ^[0-9a-f]{40}$ ]]
     made=$(sed -n 's/^ *"made": "\([0-9-]\{10\}\)".*/\1/p' "$RELEASES/$commit/manifest.json")
@@ -37,8 +37,15 @@ rebuild_set() {
     fi
     # With it, a rebuilt server has a good certificate at once, also when Let's Encrypt cannot be reached or the DNS still leads elsewhere.
     domain=$(sed -n 's/^DOMAIN=//p' /etc/rebel/setup.conf)
-    if [ -f "$LE/live/$domain/fullchain.pem" ] && { [ ! -f "$cert.sha256" ] || [ "$LE/live/$domain/fullchain.pem" -nt "$cert" ]; }; then
-        (umask 077; tar -C / -cf "$cert.new" etc/letsencrypt)
+    # And the trust file for emergencies keeps its worth, which is already on everybody's devices.
+    for f in "$LE/live/$domain/fullchain.pem" /etc/rebel/emergency/ca.crt; do
+        if [ -f "$f" ]; then
+            case $f in $LE/*) parts+=(etc/letsencrypt) ;; *) parts+=(etc/rebel/emergency) ;; esac
+            if [ "$f" -nt "$cert" ]; then rm -f "$cert.sha256"; fi
+        fi
+    done
+    if [ ${#parts[@]} -gt 0 ] && [ ! -f "$cert.sha256" ]; then
+        (umask 077; tar -C / -cf "$cert.new" "${parts[@]}")
         publish "$cert"
     fi
 }

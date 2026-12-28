@@ -1,0 +1,104 @@
+#!/bin/bash
+# The https certificate in use, and the one for emergencies: when Let's Encrypt, which is abroad, cannot be reached for weeks
+# (docs/RUNNING-server.md, section 14).
+#
+#   sudo rebel-certificate               which one is in use, and until when each is valid
+#   sudo rebel-certificate --emergency   use the emergency certificate. Only devices that have its trust file open the app without a warning
+#   sudo rebel-certificate --normal      back to the one of Let's Encrypt
+#
+#   --prepare   make the trust file, if there is none yet (setup.sh does this)
+#
+# The trust file, /etc/rebel/emergency.crt, is no secret. It vouches for this one address and nothing else: a device that has it does not
+# trust anybody about any other website. The certificate itself is made new at every --emergency, so the devices keep the file for 10 years.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+umask 077
+
+TLS=/etc/rebel/tls
+CA=/etc/rebel/emergency
+TRUST=/etc/rebel/emergency.crt
+DAYS=390   # phones accept at most 825
+die() { printf '%s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+DOMAIN=$(sed -n 's/^DOMAIN=//p' /etc/rebel/setup.conf)
+[ -n "$DOMAIN" ] || die "This server is not set up yet: setup.sh."
+LIVE=/etc/letsencrypt/live/$DOMAIN
+
+until_day() { date -d "$(openssl x509 -in "$1" -noout -enddate | cut -d= -f2)" +%F; }
+good() { [ -f "$1" ] && openssl x509 -in "$1" -noout -checkend 3600 >/dev/null; }
+for_domain() { [ -f $CA/ca.crt ] && [ -f $CA/ca.key ] && openssl x509 -in $CA/ca.crt -noout -ext nameConstraints | sed 's/^ *//' | grep -xF "DNS:$DOMAIN" >/dev/null; }
+
+prepare() {   # says "new" when it made one
+    if ! for_domain; then
+        rm -rf $CA.new; install -d -m 700 $CA.new
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -days 3650 -subj "/CN=Emergency $DOMAIN" \
+            -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+            -addext "nameConstraints=critical,permitted;DNS:$DOMAIN,excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:::/::" \
+            -keyout $CA.new/ca.key -out $CA.new/ca.crt 2>/dev/null
+        rm -rf $CA; mv $CA.new $CA
+        echo new
+    fi
+    cmp -s $CA/ca.crt $TRUST || install -m 644 $CA/ca.crt $TRUST
+}
+
+make_certificate() {
+    local new=$TLS/emergency.new
+    rm -rf $new; install -d -m 700 $new
+    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -subj "/CN=$DOMAIN" -keyout $new/privkey.pem -out $new/csr.pem 2>/dev/null
+    openssl x509 -req -in $new/csr.pem -CA $CA/ca.crt -CAkey $CA/ca.key -set_serial "0x00$(openssl rand -hex 16)" -sha256 -days $DAYS -out $new/one.pem \
+        -extfile <(printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" "extendedKeyUsage=serverAuth" "subjectAltName=DNS:$DOMAIN" \
+            "subjectKeyIdentifier=hash" "authorityKeyIdentifier=keyid") 2>/dev/null
+    openssl verify -CAfile $CA/ca.crt -verify_hostname "$DOMAIN" $new/one.pem >/dev/null || die "The emergency certificate could not be made. Nothing was changed."
+    cat $new/one.pem $CA/ca.crt > $new/fullchain.pem
+}
+
+served() { openssl s_client -connect 127.0.0.1:443 -servername "$DOMAIN" </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null; }
+
+use() {   # use FOLDER: nginx takes the certificate in it, or everything stays as it was
+    local before
+    before=$(readlink $TLS/current)
+    ln -sfn "$1" $TLS/current
+    if ! nginx -t -q || ! systemctl reload nginx; then
+        ln -sfn "$before" $TLS/current; systemctl reload nginx || true
+        die "nginx does not accept that certificate (see above). The one from before is in use."
+    fi
+    for _ in $(seq 20); do   # nginx changes over a moment later
+        [ "$(served)" != "$(openssl x509 -in "$1/fullchain.pem" -noout -fingerprint -sha256)" ] || return 0
+        sleep 0.5
+    done
+    die "nginx does not show the new certificate. See: sudo systemctl status nginx"
+}
+
+show() {
+    local now=$TLS/current/fullchain.pem name
+    case $(readlink $TLS/current) in
+        "$LIVE") name="Let's Encrypt (normal)" ;;
+        $TLS/emergency) name="THE EMERGENCY CERTIFICATE: only devices with its trust file open the app without a warning" ;;
+        *) name="the one of the first minutes: every browser warns" ;;
+    esac
+    echo "In use         : $name, until $(until_day $now)"
+    if [ -f "$LIVE/fullchain.pem" ]; then echo "Let's Encrypt  : until $(until_day "$LIVE/fullchain.pem")"; else echo "Let's Encrypt  : none yet"; fi
+    if [ -f $TRUST ]; then echo "Trust file     : $TRUST, until $(until_day $TRUST)"; else echo "Trust file     : none yet (--prepare)"; fi
+}
+
+case ${1:-} in
+    "") show ;;
+    --prepare) prepare ;;
+    --emergency)
+        made=$(prepare)
+        [ -z "$made" ] || echo "NOTE: the trust file is new. No device has it yet: section 14 of the guide."
+        make_certificate
+        rm -rf $TLS/emergency.old
+        if [ -d $TLS/emergency ]; then mv $TLS/emergency $TLS/emergency.old; fi
+        mv $TLS/emergency.new $TLS/emergency
+        use $TLS/emergency
+        rm -rf $TLS/emergency.old
+        show
+        echo "When Let's Encrypt can be reached again, its certificate renews by itself. Then: sudo rebel-certificate --normal" ;;
+    --normal)
+        good "$LIVE/fullchain.pem" || die "There is no valid certificate of Let's Encrypt. Try to get one: sudo certbot renew. Nothing was changed."
+        use "$LIVE"
+        show ;;
+    -h|--help) sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "$0" ;;
+    *) die "unknown option: $1 (see --help)" ;;
+esac

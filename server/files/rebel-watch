@@ -30,6 +30,8 @@ SETUP = Path("/etc/rebel/setup.conf")
 HOME = Path("/var/lib/rebel-watch")
 BACKUPS = Path("/srv/rebel-backups/database")
 PULL_KEYS = Path("/etc/rebel/pull_keys")
+TLS = Path("/etc/rebel/tls")
+TRUST = Path("/etc/rebel/emergency.crt")
 HOUR, DAY = 3600, 86400
 
 TRIES, BETWEEN = 3, 30  # a restart takes seconds and is no news
@@ -200,9 +202,22 @@ def look_at_disk(known: bool):
     return None
 
 
+def emergency() -> bool:
+    """The certificate for emergencies is in use (rebel-certificate --emergency)."""
+    return (TLS / "current").is_symlink() and os.readlink(TLS / "current") == str(TLS / "emergency")
+
+
+def lets_encrypt_days(domain: str) -> int | None:
+    """What is left of the normal certificate, which may not be the one in use."""
+    end = run("openssl", "x509", "-noout", "-enddate", "-in", f"/etc/letsencrypt/live/{domain}/fullchain.pem").strip()
+    return int((ssl.cert_time_to_seconds(end.removeprefix("notAfter=")) - time.time()) / DAY) if end.startswith("notAfter=") else None
+
+
 def certificate(domain: str) -> tuple[int | None, str]:
     """(days left, "") of the certificate visitors get, or (None, why browsers do not accept it). Raises OSError when nothing answers."""
     context = ssl.create_default_context()
+    if emergency():
+        context.load_verify_locations(TRUST)  # as the devices do that have this file
     with socket.create_connection(("127.0.0.1", 443), timeout=10) as raw:
         try:
             with context.wrap_socket(raw, server_hostname=domain) as tls:
@@ -216,7 +231,10 @@ def look_at_certificate(domain: str):
     if days is None:
         return "گواهی https معتبر نیست و مرورگرها به پنل هشدار امنیتی می‌دهند.", DAY
     if days < CERTIFICATE_DAYS:
-        return f"گواهی https تا {days} روز دیگر تمام می‌شود و تمدید خودکار آن انجام نشده است.", 7 * DAY if days > 10 else DAY
+        how = "با sudo rebel-certificate --emergency تازه می‌شود" if emergency() else "تمدید خودکار آن انجام نشده است"
+        return f"گواهی https تا {days} روز دیگر تمام می‌شود و {how}.", 7 * DAY if days > 10 else DAY
+    if emergency() and (lets_encrypt_days(domain) or 0) >= CERTIFICATE_DAYS:
+        return "گواهی اصلی تمدید شده است و دیگر به گواهی اضطراری نیازی نیست: sudo rebel-certificate --normal", 7 * DAY
     return None
 
 
@@ -412,7 +430,8 @@ def status() -> int:
 
     git = ["runuser", "-u", "rebel", "--", "git", "-C", "/srv/rebel/app"]
     print(f"https://{domain}   {run('uptime', '-p').strip()}, {time.strftime('%Y-%m-%d %H:%M %Z')}\n")
-    line("app", app_answers(domain), f"version {run(*git, 'log', '-1', '--format=%h of %cs').strip()}, service {run('systemctl', 'is-active', 'rebel').strip()}")
+    closed = run("systemctl", "is-enabled", "rebel").strip() == "disabled"
+    line("app", app_answers(domain), "closed on purpose (sudo rebel-close --open opens it)" if closed else f"version {run(*git, 'log', '-1', '--format=%h of %cs').strip()}, service {run('systemctl', 'is-active', 'rebel').strip()}")
     newest, last = newest_backup(), backup_status()
     size = f"{last.get('size', 0) / 1e6:.1f} MB" if last.get("ok") else str(last.get("reason", "none yet"))
     line("backup", look_at_backup() is None, f"{newest[0] if newest else 'none'}, last try: {size}, integrity check: {'OK' if last.get('check') == 0 else last.get('check', '-')}")
@@ -425,7 +444,7 @@ def status() -> int:
     line("disk", look_at_disk(False) is None, f"{100 * disk.free / disk.total:.0f}% free ({disk.free / 1e9:.1f} GB)")
     try:
         days, why = certificate(domain)
-        line("certificate", days is not None and days >= CERTIFICATE_DAYS, f"{days} days left" if days is not None else f"browsers do not accept it: {why}")
+        line("certificate", days is not None and days >= CERTIFICATE_DAYS, f"{days} days left{', THE ONE FOR EMERGENCIES (sudo rebel-certificate)' if emergency() else ''}" if days is not None else f"browsers do not accept it: {why}")
     except OSError:
         line("certificate", False, "nothing answers on port 443")
     alerts = settings(CONF).get("CHANNEL")

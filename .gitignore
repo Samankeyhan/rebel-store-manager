@@ -11,6 +11,7 @@ frontend/out/
 frontend/.env*.local
 data/*.backup
 data/*.jsonl
+data/moved-to-server.json
 data/integrity-*.txt
 data/logs/
 data/restore-test/

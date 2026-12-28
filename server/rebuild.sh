@@ -30,7 +30,7 @@ echo "Backup: $backup"
     die "a file is damaged. Copy it again, or take an older backup."
 
 if [ -f "$FOLDER/certificate.tar" ] && [ ! -d /etc/letsencrypt/live ]; then
-    ! tar -tf "$FOLDER/certificate.tar" | grep -vq '^etc/letsencrypt/' || die "certificate.tar holds other things than the certificate."
+    ! tar -tf "$FOLDER/certificate.tar" | grep -vqE '^etc/(letsencrypt|rebel/emergency)/' || die "certificate.tar holds other things than the certificate."
     tar -C / -xpf "$FOLDER/certificate.tar" --no-same-owner
     echo "The https certificate is back."
 fi

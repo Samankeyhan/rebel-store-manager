@@ -23,6 +23,7 @@ from tools.run_app import frontend, procs
 
 DB_RELATIVE = Path("data") / "shop.db"
 PRE_UPDATE = Path("backups") / "pre-update"
+MOVED = "moved-to-server.json"  # beside the database: the data lives on the server now (tools/server/move.py)
 UTF8_ENV = {"PYTHONUTF8": "1"}
 
 
@@ -49,6 +50,7 @@ class Ctx:
     start_command = "start-rebel.cmd"
     # True: a rollback puts the screens back even when HEAD did not move (the server, where that takes a second).
     always_reset = False
+    coming_back = False
 
     @property
     def db(self) -> Path:
@@ -57,6 +59,10 @@ class Ctx:
     @property
     def logs(self) -> Path:
         return self.db.parent / "logs"
+
+    @property
+    def moved(self) -> Path:
+        return self.db.parent / MOVED
 
     @property
     def venv_python(self) -> Path:
@@ -146,7 +152,16 @@ class Ctx:
         return procs.stop(self.logs, self.out, self.run)
 
     def start_app(self) -> int:
-        args = Namespace(rebuild=False, no_browser=self.no_browser, port=self.port, stop=False)
+        """After the move to the server the data here is old: the app is started to see that it runs, and closed again."""
+        old = self.moved.exists() and not self.coming_back
+        code = self._start(no_browser=self.no_browser or old)
+        if code == 0 and old:
+            self.stop_app()
+            self.out("The app runs, and was closed again: the shop's data is on the server now (back-to-laptop.cmd brings it back).")
+        return code
+
+    def _start(self, no_browser: bool) -> int:
+        args = Namespace(rebuild=False, no_browser=no_browser, port=self.port, stop=False)
         env = dict(self.env)
         env["REBEL_DB"] = str(self.db)
         inner = run_app.Ctx(root=self.root, env=env, out=self.out, which=self.which, run=self.run, python=self.python)

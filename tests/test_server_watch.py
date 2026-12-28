@@ -162,6 +162,19 @@ def test_a_certificate_is_told_weekly_and_then_daily(watch, monkeypatch):
         assert (found and found[1]) == expected
 
 
+def test_the_certificate_for_emergencies_is_no_alarm_until_it_is_not_needed_any_more(watch, monkeypatch):
+    left = {"used": 300, "lets_encrypt": -5}
+    monkeypatch.setattr(watch, "certificate", lambda domain: (left["used"], ""))
+    monkeypatch.setattr(watch, "lets_encrypt_days", lambda domain: left["lets_encrypt"])
+    monkeypatch.setattr(watch, "emergency", lambda: True)
+    assert watch.look_at_certificate("x") is None  # the cut goes on, and everybody can work
+    left["lets_encrypt"] = 89
+    text, again = watch.look_at_certificate("x")
+    assert "rebel-certificate --normal" in text and again == 7 * 86400
+    left.update(used=20, lets_encrypt=None)
+    assert "--emergency" in watch.look_at_certificate("x")[0]
+
+
 def test_no_answer_says_nothing_about_the_certificate(watch, monkeypatch):
     """nginx is down: that is the alert of the app, and the certificate is neither good nor bad again."""
     def refused(domain):

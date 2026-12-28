@@ -9,7 +9,7 @@
 #   --yes               do not ask
 #   --accept-problems   also when the integrity check finds problems in it
 #
-# Exit codes: 0 done, 1 refused or put back (nothing changed), 2 the app does not run, or it could not run.
+# Exit codes: 0 done, 1 refused or put back (nothing changed), 2 the app does not run, or it could not run, 3 cut off in the middle: look.
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
@@ -34,7 +34,10 @@ while [ $# -gt 0 ]; do
         --check)           MODE=check ;;
         --yes)             YES=yes ;;
         --accept-problems) EXTRA+=("$1") ;;
-        --apply-now)       lock; tool --apply; exit ;;   # for systemd, not for people
+        --apply-now)       # for systemd, not for people
+            lock; tool --apply
+            systemctl enable -q rebel; systemctl enable -q --now rebel-watch.timer   # rebel-close may have switched them off
+            exit ;;
         -h|--help)         sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
         -*)                die "unknown option: $1 (see --help)" ;;
         *)                 [ -z "$FILE" ] || die "one file at a time"; FILE=$1 ;;
@@ -66,5 +69,9 @@ code=0
 systemd-run --quiet --collect --wait --unit=rebel-restore --description="Restore of a backup" \
     -p StandardOutput=append:$CONSOLE -p StandardError=append:$CONSOLE /usr/local/sbin/rebel-restore --apply-now || code=$?
 cat $CONSOLE
+# When the server goes down meanwhile, systemd says "failed" or even "done": only the restore's own last words count.
+if ! grep -qE '^(RESTORED|NOT RESTORED|THE APP DOES NOT RUN|It could not run|Nothing was changed)' $CONSOLE; then
+    echo "IT IS NOT KNOWN HOW THE RESTORE ENDED. See: sudo rebel-status"; code=3
+fi
 if [ $code = 0 ]; then /usr/local/sbin/rebel-backup || true; fi   # the PCs get this state too
 exit $code
