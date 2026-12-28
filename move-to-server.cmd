@@ -1,8 +1,9 @@
 @echo off
-rem Move day: closes the app here and moves its data to the server (docs\RUNNING-server.md, section 15). The day before: move-to-server.cmd --rehearse
+rem Move day, on the PC with the admin key: puts the last backup of the shop laptop on the server (docs\RUNNING-server.md, section 15).
+rem   move-to-server.cmd --file "...\daily-....db"   the day before with --rehearse at the end. The data of this PC is never sent
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
-  echo The Python environment was not found in %CD%\.venv - this is not the laptop with the app.
+  echo The Python environment was not found in %CD%\.venv - this is not the folder of the app.
   pause
   exit /b 2
 )

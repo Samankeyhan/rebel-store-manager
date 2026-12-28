@@ -19,7 +19,6 @@ if not exist "data\moved-to-server.json" goto python
 echo THE APP WAS NOT STARTED: the shop's data is on the server now, and what is here is old.
 echo.
 echo   Work on the server, in the browser.
-echo   If the move did not go through: double-click move-to-server.cmd again.
 echo   To go back to this laptop: double-click back-to-laptop.cmd
 echo.
 pause

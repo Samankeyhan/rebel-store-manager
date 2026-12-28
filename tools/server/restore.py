@@ -85,8 +85,11 @@ def check(ctx: ServerCtx, source, expected_sha: str | None, accept_problems: boo
     except (OSError, sqlite3.Error):
         now = {}
     ctx.out(f"\n{'':<16}{'This backup':<24}In use now")
-    for name, value in facts(incoming).items():
+    new = facts(incoming)
+    for name, value in new.items():
         ctx.out(f"{name:<16}{value!s:<24}{now.get(name, 'cannot be read')}")
+    if now.get("Last change", "-") > new["Last change"]:  # "-", nothing ever changed, sorts before every date
+        ctx.out("LOOK: the data in use was changed AFTER this backup. What was entered since then is not in it.")
     received.unlink()
     (folder / READY).write_text(json.dumps({"sha256": sha256_file(incoming), "was_healthy": bool(now)}), encoding="utf-8")
     return 0

@@ -343,6 +343,10 @@ def test_the_guide_names_real_files_options_and_places():
         assert (PROJECT_ROOT / launcher).is_file() and launcher in GUIDE
         for option in set(re.findall(rf"{launcher}`? (--[a-z-]+)", GUIDE)):
             assert f'"{option}"' in (PROJECT_ROOT / "tools" / "server" / "move.py").read_text(encoding="utf-8"), option
+    helper = (PROJECT_ROOT / "tools" / "old_laptop" / "close-old-laptop.cmd").read_text(encoding="utf-8")
+    assert r"tools\old_laptop\close-old-laptop.cmd" in GUIDE and "docs\\RUNNING-server.md" in helper
+    for option in set(re.findall(r"close-old-laptop\.cmd`? (--[a-z-]+)", GUIDE)):
+        assert f"'{option}'" in helper, option
     pull = (PROJECT_ROOT / "tools" / "pull_backups" / "pull-backups.ps1").read_text(encoding="utf-8-sig")
     for option in set(re.findall(r"pull-backups\.cmd`? -([A-Z]\w+)", GUIDE)):
         assert f"${option}" in pull.split("$ErrorActionPreference")[0], option

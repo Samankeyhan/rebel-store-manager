@@ -267,6 +267,8 @@ The last lines of step 5 are the integrity check (`OK` at the end) and the new s
 
 ## 6d. Link the old discount reasons to the presets (once)
 
+**If the shop moves to the server first, this runs there instead, after the move: `docs/RUNNING-server.md`, section 15, step 8.**
+
 Before the presets existed the reason of a line discount was typed by hand, in many spellings ("first", "black friday + first"...). This tool gives those lines the preset the owner approved for each spelling, so the discounts report shows one row per reason. The typed text stays, and **no amount, stock or profit changes**; closed periods are not affected. Spellings that are not in the approved list are printed and left as they are.
 
 Update first (the database must be at the newest schema). Keep the three names «خرید اول»، «بلک فرایدی» and «اعتبار» in Settings until this has run: the tool finds the presets by name and refuses if one was renamed. On the shop laptop, in PowerShell, in this order:

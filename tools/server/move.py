@@ -1,9 +1,10 @@
-"""python -m tools.server.move [--host rebel] [--rehearse]            move the shop's data from this laptop to the server (move-to-server.cmd)
-python -m tools.server.move --back [--file FILE | --as-it-was]     back to this laptop (back-to-laptop.cmd)
+"""python -m tools.server.move --file FILE [--rehearse] [--host rebel]       put the shop's last backup on the server (move-to-server.cmd)
+python -m tools.server.move --back [--file FILE | --as-it-was]          back to this laptop (back-to-laptop.cmd)
 
-There: closes the app here, checks the database, makes a last checked backup, sends it, and restores it on the server with `rebel-restore`,
-which checks it again and asks. From then on `data/moved-to-server.json` keeps the app closed here (start-rebel.cmd), so that nobody enters
-anything in the old place. `--rehearse` does the same the day before without closing or changing anything, here or there.
+There, on the PC with the admin key: FILE is the backup that `close-old-laptop.cmd` made on the shop laptop (tools/old_laptop/), which also closed
+the app there. It is checked here, sent, and restored on the server with `rebel-restore`, which checks it again, shows it beside the data in use
+and asks. The data of this PC is never sent, opened or changed; without FILE it only explains. `--rehearse` does the same the day before, up to
+the question, and changes nothing. `data/moved-to-server.json` on the shop laptop keeps a newer version of the app closed (start-rebel.cmd).
 Back: `rebel-close` closes the app on the server and sends its last backup, which takes the same way in as on the server (restore.py): tried
 out on a copy first, and the database that was here is kept in `data/backups/before-restore`. Without the server: `--file` with a copy that
 pull-backups.cmd brought, or `--as-it-was` with the data of the moment of the move.
@@ -21,9 +22,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from db.errors import BackupError
 from tools.server import restore
-from tools.server.backup import write
 from tools.server.send_update import HOST
 from tools.update_app import steps
 from tools.update_app.context import Ctx
@@ -31,11 +30,17 @@ from tools.update_app.errors import CannotRun, Refused
 from tools.update_app.fsutil import sha256_file
 from tools.update_app.steps import failing_lines
 
-SENT = Path("backups") / "move-to-server"
-REHEARSAL = Path("restore-test") / "move-rehearsal"
-KEEP = 10
 BACKUP_NAME = re.compile(r"daily-[0-9-]+\.db")
-OPEN_HERE = "The app on this laptop is closed; nothing in its data was changed. start-rebel.cmd opens it again."
+SHOP_BACKUP = re.compile(r"daily-(\d{4}-\d{2}-\d{2}-\d{6})(-\d+)?\.db")
+OLD_MINUTES = 60
+WHICH_FILE = """Which backup? This PC's own data is never sent, so the file must be named:
+
+  move-to-server.cmd --file "...\\daily-2026-12-28-133657.db"              move the shop to the server
+  move-to-server.cmd --file "...\\daily-2026-12-28-133657.db" --rehearse   the day before: changes nothing
+
+It is the file that close-old-laptop.cmd made on the shop laptop, with its .sha256 beside it (docs\\RUNNING-server.md, section 15)."""
+STILL_CLOSED = ("Nothing was changed on the server. The shop laptop stays closed: solve this and run the same again, or open the old app again "
+                "with close-old-laptop.cmd --undo.")
 
 
 class Laptop(Ctx):
@@ -81,10 +86,6 @@ def read_marker(ctx: Ctx) -> dict | None:
         return {}
 
 
-def write_marker(ctx: Ctx, state: str, host: str, backup: str) -> None:
-    write(ctx.moved, json.dumps({"state": state, "at": f"{ctx.now():%Y-%m-%d %H:%M}", "host": host, "backup": backup}, indent=1) + "\n")
-
-
 def show_facts(ctx: Ctx, path: Path) -> dict:
     facts = restore.facts(path)
     for name, value in facts.items():
@@ -95,62 +96,80 @@ def show_facts(ctx: Ctx, path: Path) -> dict:
 # ---------------------------------------------------------------------- to the server
 
 
-def move(ctx: Laptop, host: str, rehearse: bool) -> int:
+def checked(ctx: Laptop, file: Path, rehearse: bool) -> list[str]:
+    """Is it a whole and healthy backup of the shop? Returns the names to send. Raises Refused."""
+    name = SHOP_BACKUP.fullmatch(file.name)
+    if file.resolve().is_relative_to(ctx.db.parent):
+        raise Refused(f"{file} is this PC's own data, not the shop's. Take the file that came from the shop laptop.")
+    if name is None:
+        raise Refused(f"{file.name} is not the name of a backup (daily-2026-12-28-133657.db). If it was renamed on the way, give it back its name.")
+    if not file.is_file():
+        raise Refused(f"There is no file {file}.")
+    names, beside = [file.name], file.with_name(file.name + ".sha256")
+    if beside.is_file():
+        if beside.read_text(encoding="ascii", errors="replace")[:64].lower() != sha256_file(file):
+            raise Refused("The file does not match its checksum: it was damaged on the way, or the two files do not belong together. Get both again.")
+        names.append(beside.name)
+    elif rehearse:
+        ctx.out(f"NOTE: there is no {beside.name} beside it. That is enough for a rehearsal, not for the move.")
+    else:
+        raise Refused(f"There is no {beside.name} beside it. Both files of the folder from the shop laptop are needed.")
+    ctx.out("Checking the backup ...")
+    code, text = ctx.integrity(file)
+    if code != 0:
+        raise Refused(f"The integrity check finds problems. Send this to the planning chat:\n{failing_lines(text)}")
+    try:
+        made = datetime.strptime(name[1], "%Y-%m-%d-%H%M%S")
+        minutes = int((ctx.now() - made).total_seconds() // 60)
+        ctx.out(f"\nTHE SHOP'S BACKUP. Compare it with what the shop staff entered last:\n  {'Backup made':<16}{made:%Y-%m-%d %H:%M}   ({age(minutes)})")
+        show_facts(ctx, file)
+    except (sqlite3.Error, ValueError) as exc:
+        raise Refused(f"This is not a healthy database of this app ({exc}).") from None
+    if minutes > OLD_MINUTES and not rehearse:
+        ctx.out("  LOOK: THIS BACKUP IS NOT FROM JUST NOW. What the shop entered after it would be missing on the server.")
+    return names
+
+
+def age(minutes: int) -> str:
+    if minutes < -1:
+        return "later than the clock of this PC"
+    return f"{max(minutes, 0)} minutes ago" if minutes < 120 else f"{minutes // 60} hours ago" if minutes < 2880 else f"{minutes // 1440} days ago"
+
+
+def move(ctx: Laptop, host: str, file: Path, rehearse: bool) -> int:
     say, started = ctx.out, time.monotonic()
     ssh, scp = ctx.program("ssh"), ctx.program("scp")
-    earlier = read_marker(ctx)
-    if earlier is not None and earlier.get("state") != "started":
-        raise Refused(f"The data was already moved to the server ({earlier.get('at', '?')}). What is on this laptop is OLD and must not replace it.\n"
-                      "To go back to this laptop: back-to-laptop.cmd")
-    if not rehearse and not ctx.confirmed("MOVE THE SHOP TO THE SERVER. The app on this laptop closes now. Is anyone entering data?", "MOVE"):
-        raise Refused("Cancelled. Nothing was changed.")
-    folder = ctx.db.parent / (REHEARSAL if rehearse else SENT)
     try:
-        if not rehearse:
-            ctx.stop_app()
-        say("Checking the database ...")
-        code, text = ctx.integrity(ctx.db)
-        if code != 0:
-            raise Refused(f"The integrity check finds problems. Send this to the planning chat:\n{failing_lines(text)}")
-        try:
-            path = Path(ctx.make_backup(folder, KEEP)["path"])
-        except (BackupError, OSError) as exc:
-            raise CannotRun(f"the backup failed ({exc})") from None
-        write(path.with_name(path.name + ".sha256"), f"{sha256_file(path)}  {path.name}\n")
-        say(f"OK. {'A' if rehearse else 'The last'} backup: {path} ({path.stat().st_size / 1e6:.1f} MB)")
-        facts = show_facts(ctx, path)
+        names = checked(ctx, file, rehearse)
+        users = restore.facts(file)["Users"]
         say(f"\nSending it to {host} (it asks for the passphrase of your key, and once more for the next step) ...")
-        names = [path.name, path.name + ".sha256"]
-        if ctx.run([scp, "-C", *names, f"{host}:"], cwd=str(path.parent)).returncode != 0:
-            raise CannotRun("the file did not reach the server. Nothing was changed there. Check the internet and run this again")
-        if not rehearse:
-            write_marker(ctx, "started", host, path.name)
+        if ctx.run([scp, "-C", *names, f"{host}:"], cwd=str(file.parent)).returncode != 0:
+            raise CannotRun("the file did not reach the server. Check the internet")
         say("\nOn the server ...")
-        command = f"trap 'rm -f {' '.join(names)}' EXIT; sudo rebel-restore {'--check ' if rehearse else ''}{path.name}"
+        command = f"trap 'rm -f {' '.join(names)}' EXIT; sudo rebel-restore {'--check ' if rehearse else ''}{file.name}"
         code = ctx.run([ssh, "-t", host, command]).returncode
-        took = f"{int(time.monotonic() - started) // 60} min {int(time.monotonic() - started) % 60} s"
-        if rehearse:
-            say(f"\nREHEARSED in {took}. Nothing was changed." if code == 0 else "\nTHE REHEARSAL FAILED, see above. Nothing was changed.")
-            return min(code, 2)
-        if code not in (0, 1, 2):
-            # It may have gone through: the marker stays, so the app here stays closed until somebody has looked.
-            say(f"\nThe connection broke, or the server went down. A restore that had started goes on by itself. Look: ssh -t {host} sudo rebel-status\n"
-                "and open the app on the server. If your data is there, all is done. If not, run move-to-server.cmd again.")
-            return 2
-        if code != 0:
-            ctx.moved.unlink(missing_ok=True)
+        if code == 1 and not rehearse:
             raise Refused("THE DATA WAS NOT MOVED (the reason is above).")
-        write_marker(ctx, "done", host, path.name)
-        say(f"\nMOVED in {took}. From now on everybody works on the server; start-rebel.cmd no longer opens the app here.\n"
-            "Compare the figures there with those you wrote down. To go back: back-to-laptop.cmd")
-        if not facts["Users"]:
-            say(f"This data has no users yet, so nobody can log in. Make the first one: ssh -t {host} sudo rebel-users create")
-        return 0
     except (Refused, CannotRun) as exc:
-        raise exc if rehearse else type(exc)(f"{exc}\n{OPEN_HERE}") from None
-    finally:
-        if rehearse:
-            shutil.rmtree(folder, ignore_errors=True)
+        raise type(exc)(f"{exc}\n{'Nothing was changed.' if rehearse else STILL_CLOSED}") from None
+    seconds = int(time.monotonic() - started)
+    took = f"{seconds // 60} min {seconds % 60} s"
+    if rehearse:
+        say(f"\nREHEARSED in {took}. Nothing was changed." if code == 0 else "\nTHE REHEARSAL FAILED, see above. Nothing was changed.")
+        return min(code, 2)
+    if code == 2:
+        say("\nTHE DATA WAS NOT MOVED (the reason is above), and the app on the server may not run. Send the text above to the planning chat.\n"
+            "The shop laptop stays closed; to work there again meanwhile: close-old-laptop.cmd --undo.")
+        return 2
+    if code != 0:  # it may have gone through
+        say(f"\nThe connection broke, or the server went down. A restore that had started goes on by itself. Look: ssh -t {host} sudo rebel-status\n"
+            "and open the app on the server. If the data is there, all is done. If not, run the same again. The shop laptop stays closed.")
+        return 2
+    say(f"\nMOVED in {took}. From now on everybody works on the server.")
+    if not users:
+        say(f"This data has no users yet, so nobody can log in. For each «مدیر»: ssh -t {host} sudo rebel-users create\n"
+            "A «بازدیدکننده» is made by a «مدیر» afterwards, on the users screen of the app.")
+    return 0
 
 
 # ---------------------------------------------------------------------- and back
@@ -232,26 +251,29 @@ def main(argv: list[str] | None = None, ctx: Laptop | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tools.server.move", description="Move the shop's data to the server, or back to this laptop.")
     parser.add_argument("--host", default="rebel", help="the server's short name in the SSH settings (default: rebel)")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--rehearse", action="store_true", help="the day before: everything up to the restore; nothing is closed or changed")
+    mode.add_argument("--rehearse", action="store_true", help="the day before: everything up to the restore; nothing is changed")
     mode.add_argument("--back", action="store_true", help="back to this laptop (back-to-laptop.cmd)")
-    parser.add_argument("--file", type=Path, help="with --back: this backup instead of the one of the server")
+    parser.add_argument("--file", type=Path, help="the backup from the shop laptop; with --back: this one instead of the server's")
     parser.add_argument("--as-it-was", action="store_true", help="with --back: the data this laptop had at the move")
     parser.add_argument("--accept-problems", action="store_true", help="with --back: also when the integrity check finds problems")
     parser.add_argument("--port", type=int, default=8000, help="with --back: first port to try when the app starts (default 8000)")
     parser.add_argument("--no-browser", action="store_true", help="with --back: do not open the browser")
     args = parser.parse_args(argv)
-    if (args.file or args.as_it_was) and not args.back or (args.file and args.as_it_was):
-        parser.error("--file or --as-it-was, and only with --back")
+    if args.as_it_was and (args.file or not args.back):
+        parser.error("--as-it-was goes with --back, without --file")
     ctx = ctx or Laptop()
     ctx.port, ctx.no_browser = args.port, args.no_browser
     try:
         if not HOST.fullmatch(args.host):
             raise Refused(f"{args.host} is not the name of a server.")
-        steps.check_database_choice(ctx)
+        file = args.file.resolve() if args.file else None
+        if not args.back and file is None:
+            raise Refused(WHICH_FILE)
         steps.refuse_if_unfinished(ctx)
         if args.back:
-            return back(ctx, args.host, args.file.resolve() if args.file else None, args.as_it_was, args.accept_problems)
-        return move(ctx, args.host, args.rehearse)
+            steps.check_database_choice(ctx)
+            return back(ctx, args.host, file, args.as_it_was, args.accept_problems)
+        return move(ctx, args.host, file, args.rehearse)
     except Refused as exc:
         ctx.out(str(exc))
         return 1

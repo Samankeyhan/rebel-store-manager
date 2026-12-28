@@ -9,7 +9,7 @@ Plain steps for putting the app on a rented server at **https://panel.rebelshop.
 |---|---|---|
 | Before you pay | Ask the provider, make the keys | 2, 3 |
 | Setup day (an hour or two, no real data yet) | Log in, address, setup, first user, backups on both PCs, alerts, emergency certificate | 4 to 7, 10, 12, 14 |
-| The day before the move | The same version on the laptop and the server, and a rehearsal | 15 |
+| The day before the move | The file for the shop laptop, and a rehearsal | 15 |
 | Move day (half an hour) | The shop's data moves | 15 |
 | Every new version | `make-release.cmd`, `server-update.cmd` | 8 |
 | Never, hopefully | Interrupted update, restore, rebuild, going back to the laptop | 9, 11, 13, 16 |
@@ -148,7 +148,8 @@ sudo rebel-users create
 It asks for a username, a name and a password (nothing shows while you type). The same command with `password` or `unlock` helps somebody who
 cannot log in. Then open **https://panel.rebelshop.ir**: the browser must show no warning, and the login page appears.
 
-This user is only for trying things out. On move day the laptop's data replaces everything here, **users and passwords included**.
+This user is only for trying things out. On move day the shop's data replaces everything here, **users and passwords included**; the real
+accounts are made then (section 15, step 5).
 
 https://panel.rebelshop.ir/api/health shows `{"status":"ok","db":"ok"}` when the app and its database work. It needs no login and says nothing else.
 
@@ -399,73 +400,164 @@ ssh -t rebel sudo bash /root/release/setup.sh --hsts 15552000
 
 ## 15. Move day
 
-The data moves from the **laptop where the shop uses the app now**. All commands of this section run there. That laptop needs an admin key and the name
-`rebel` (sections 3 and 4); `ssh rebel` must work from it.
+The shop's data goes from the **shop laptop**, where it is entered now, to the server. The shop laptop still has the old version (it has no users, and it is
+**not updated** before the move). Three places have a part in it:
 
-**It cannot get lost on the way.** Nothing on the laptop is changed or deleted; the backup is checked on both sides; and until the server has said
-`RESTORED`, the laptop simply goes on.
+| Place | Part | With |
+|---|---|---|
+| **Shop laptop** | A last checked backup in a folder on the desktop; then the old app is closed | `close-old-laptop.cmd`, one file, in Persian |
+| **Your PC** (it has the admin key, sections 3 and 4) | Checks that backup and sends it. The data of your PC has nothing to do with it and is never sent | `move-to-server.cmd` |
+| **Server** | Tries it out on a copy, brings it to the new version, shows it beside what is there, and asks | `rebel-restore`, by itself |
+
+**It cannot get lost on the way.** `shop.db` on the shop laptop is not changed, moved or deleted; the backup is checked in all three places; and closing the
+old app can be undone with a double-click (section 16).
+
+### Checklist
+
+The day before
+- [ ] `ssh -t rebel sudo rebel-status`: every line `ok`
+- [ ] The newest version is on the server (section 8)
+- [ ] `close-old-laptop.cmd` is on the desktop of the shop laptop, not opened yet
+- [ ] The rehearsal ended with `REHEARSED in ...`
+- [ ] Every device has the bookmark `https://panel.rebelshop.ir` and the trust file (section 14)
+
+The day
+- [ ] Everybody has stopped; anything new goes on paper
+- [ ] Written down on the shop laptop: newest invoice, bank balance, partners' balances, the stock of three products
+- [ ] Shop laptop: `close-old-laptop.cmd` said «تمام شد»
+- [ ] Both files are on your PC
+- [ ] Your PC: `move-to-server.cmd --file ...`: the time, the newest invoice and the last change are right; then `RESTORE`; it ended with `MOVED in ...`
+- [ ] Three accounts: two «مدیر», one «بازدیدکننده»
+- [ ] The figures are the same, and an invoice opens
+- [ ] Both PCs fetched the new backup (`pull-backups.cmd`)
+- [ ] **Go or no-go**
+- [ ] Go: the discount tool on the server; then enter what is on paper
 
 ### The day before
 
-1. Setup day is finished: `ssh -t rebel sudo rebel-status` shows `ok` in every line.
-2. **The same version on both.** On the laptop double-click `update-rebel.cmd`. For the server, `make-release.cmd` and `server-update.cmd` (section 8).
-   A server that is older than the laptop refuses the data.
-3. **Rehearse.** The app stays open and nothing changes, here or on the server; the copy that was sent is deleted again:
+1. Setup day is finished: `ssh -t rebel sudo rebel-status` shows `ok` in every line. If there is a newer version, put it on the server (section 8).
+2. **The file for the shop laptop** is `tools\old_laptop\close-old-laptop.cmd` in the project. Put it in a zip and send it with Bale, or take it on a USB
+   stick; there it goes on the **desktop**, not into the folder of the app. Nobody opens it yet. It needs nothing else, and installs nothing.
+3. **Rehearse.** Ask the shop staff for the newest file of `rebel-store-manager\data\backups` (`daily-....db`; for a rehearsal it needs no `.sha256`).
+   *Windows, on your PC*, in the project folder:
    ```powershell
-   .\move-to-server.cmd --rehearse
+   .\move-to-server.cmd --file "$env:USERPROFILE\Downloads\daily-2026-12-27-101500.db" --rehearse
    ```
-   It must end with `REHEARSED in ...`. That is also how long the real thing will take. If it stops, solve it today.
-4. Every device has the address `https://panel.rebelshop.ir` as a bookmark, and the trust file (section 14).
+   Nothing changes, and the copy that was sent is deleted again. It must end with `REHEARSED in ...`. If it stops, solve it today.
 
 ### The day
 
-Choose a quiet hour. The computers need less than a minute; the times below are mostly for people, and generous. In the dry run (a copy of the shop's
-data, a test server in the same room) the move took **10 seconds** and the way back **8 seconds**; over the internet add the upload of about 10 MB, twice.
+Choose a quiet hour. The computers need a few minutes; most of the time is for people.
 
-| Minute | Who | What |
-|---|---|---|
-| 0 | Everybody | Stop entering, close the app's tabs. Anything new goes on paper |
-| 0 | You | On the laptop write down: the newest invoice number, the bank balance and the partners' balances (Reports), and the stock of three products |
-| 5 | You | Double-click **`move-to-server.cmd`** (or `.\move-to-server.cmd`). Type `MOVE`; the passphrase of your key twice; compare the two columns it shows and type `RESTORE` |
-| 7 | The scripts | It closes the laptop's app, makes and checks the last backup, sends it, tries it out on the server and puts it in place. The end must be `MOVED in ...` |
-| 8 | You | Only if it says that there is no user yet: `ssh -t rebel sudo rebel-users create` |
-| 10 | You | Open https://panel.rebelshop.ir and log in **with the username and password of the laptop's app**. Compare the figures; open the PDF of the last invoice |
-| 15 | Shop staff, on a phone | The same: log in, find the last order |
-| 20 | Both | On each PC double-click `pull-backups.cmd`: it must fetch the new backup. `ssh -t rebel sudo rebel-status`: every line `ok` |
-| 25 | Both | **Go or no-go** |
-| 30 | Everybody | Enter what is on paper |
+**1. Everybody stops.** Close the app's tabs. On the shop laptop write down: the newest invoice number, the bank balance and the partners' balances
+(Reports), and the stock of three products.
 
-### Go or no-go
+**2. Shop laptop: double-click `close-old-laptop.cmd`** and choose «بله» (Yes). If Windows warns about a downloaded file: *More info → Run anyway*, or
+*Run*. It opens the app if it was closed, makes the last backup, checks it, and closes the old app. At the end it says «تمام شد» and opens the folder
+`rebel-move-<date>-<time>` on the desktop, with two files: `daily-....db` and `daily-....db.sha256`.
+From now on `start-rebel.cmd` and `update-rebel.cmd` there only say, in Persian, that the work is in the panel now. The originals lie beside them
+(`*.before-move`). **Never rename or delete `shop.db`:** the old version would start with a new, empty one.
+If it says «انجام نشد», the reason is below it, nothing was closed, and the old app opens as before. The log is `data\logs\close-old-laptop.log`.
 
-**Go** when the figures are the same on both, the invoice opens, everybody can log in, and both PCs have fetched the first backup. Then delete the
-laptop's desktop shortcut. **No-go**, for whatever reason: section 16; it takes two minutes, and what was already entered on the server comes along.
+**3. Both files come to your PC,** by USB or Bale, into one folder, with their names as they are.
 
-- `start-rebel.cmd` on the laptop now says that the data is on the server, and does not open the app. So nobody enters an order in the old place by mistake.
-- **`THE DATA WAS NOT MOVED`** or `FAILED`: the reason is above it. The laptop's app is closed but unchanged: `start-rebel.cmd` opens it again, or solve
-  the reason and run `move-to-server.cmd` once more.
-- **The connection broke in the middle:** do what the window says: look at the panel. If your data is there, all is done. If not, run it again.
-- Keep the laptop and its data as they are for a month.
+**4. Your PC:**
+```powershell
+.\move-to-server.cmd --file "$env:USERPROFILE\Downloads\daily-2026-12-28-133657.db"
+```
+It checks the file and shows **when the backup was made, the newest invoice and the last change**. Compare them with step 1, on the phone with the shop. It
+asks for the passphrase of your key twice; the server shows the same again beside what is there now. Right? Type `RESTORE`. Anything else cancels.
+The end must be `MOVED in ...`.
+
+**5. The three accounts.** The old data has no users, and the trial user of setup day is gone. First the two «مدیر», you and the shop staff; run this
+once for each. It asks for a username, a name and a password, which does not show while it is typed:
+```powershell
+ssh -t rebel sudo rebel-users create
+```
+Then the «بازدیدکننده»: log in at https://panel.rebelshop.ir, open the users screen («کاربران») and add them there with that role. The app shows a one-time password: give it
+to them; they choose their own at the first login. They can see everything and change nothing.
+
+**6. Compare.** Open https://panel.rebelshop.ir and look at the figures of step 1; open the PDF of the last invoice. The shop staff do the same on a phone.
+Then double-click `pull-backups.cmd` on both PCs: it must fetch the new backup.
+
+**7. Go or no-go.** *Go* when the figures are the same, the invoice opens, all three can log in, and both PCs have the backup. *No-go*, for whatever
+reason: section 16.
+
+**8. After the go: the discount reasons, once.** This is step 6d of `docs/RUNNING.md`; it runs on the server now. No amount changes, only the reasons in the
+discounts report. The app is closed for a minute.
+*server*
+```bash
+sudo systemctl stop rebel
+cd /srv/rebel/app
+sudo runuser -u rebel -- .venv/bin/python -m tools.link_discount_reasons --db data/shop.db          # only shows what it would do
+sudo runuser -u rebel -- .venv/bin/python -m tools.link_discount_reasons --db data/shop.db --apply  # does it, after a backup of its own
+sudo systemctl start rebel
+sudo rebel-backup
+```
+It must end with `OK`. If it refuses, nothing was changed: start the app and send the text to the planning chat.
+
+**9.** Enter what is on paper. Keep the shop laptop and its data as they are for a month.
+
+### When it stops
+
+- **`move-to-server.cmd` stops before `RESTORE`:** nothing was changed on the server. Solve the reason and run the same again. The shop laptop stays closed
+  meanwhile; if it takes longer, open the old app again (section 16, the first case).
+- **`THE DATA WAS NOT MOVED`:** the reason is above it. The same applies.
+- **The connection broke in the middle:** do what the window says: look at the panel. If the data is there, all is done. If not, run it again.
+- **`THIS BACKUP IS NOT FROM JUST NOW`:** it is more than an hour old. Only go on if really nothing was entered since.
+- **`the data in use was changed AFTER this backup`:** somebody has worked on the server already, or it is an old file. Right only if that was a trial.
 
 ## 16. Back to the laptop
 
-If the server is not what you hoped for, on move day or a month later. On the same laptop:
+If the server is not what you hoped for, on move day or in the first month. First tell everybody to stop, then close the app on the server:
+```powershell
+ssh -t rebel sudo rebel-close
+```
+It makes a last backup, and nobody can enter anything there any more, also after a restart. (If the server cannot be reached, go on without it.)
+
+### The old shop laptop, and nothing was entered on the server
+
+*Shop laptop:* double-click `close-old-laptop.cmd` again. It asks whether the old app is to be opened again: «بله». Done: `start-rebel.cmd` opens it with
+everything it had. (The same as a command: `close-old-laptop.cmd --undo`.)
+
+### The old shop laptop, and something was entered on the server
+
+The old version **cannot read the server's data** (its orders page fails), so the laptop is updated first. It takes about ten minutes and needs the internet.
+
+1. *Your PC:* double-click `pull-backups.cmd`. Take the newest `daily-....db` **and its `.sha256`** from `rebel-backups\database` in your user folder to the shop
+   laptop, on a USB stick. Is the server gone? Then the newest one that is there already.
+2. *Shop laptop:* double-click `close-old-laptop.cmd` and choose «بله», as above. If that file lies in the folder of the app, move it to the desktop:
+   the update refuses while a strange file is there.
+3. *Shop laptop:* double-click `update-rebel.cmd`. At the end the app opens with the **old** data. Enter nothing yet.
+4. *Shop laptop*, PowerShell:
+   ```powershell
+   cd "$env:USERPROFILE\rebel-store-manager"
+   .\back-to-laptop.cmd --file "D:\daily-2026-12-30-181500.db"
+   ```
+   It tries the backup out on a copy and shows it beside the laptop's own data. Type `BACK`. The end must be `BACK ON THIS LAPTOP`.
+5. Log in with the username and password of the panel, and compare the last invoice. The laptop's old database is kept in `data\backups\before-restore`.
+
+- **"This backup comes from a newer version":** the server's version is not on GitHub's `main` yet. Merge it, then step 3 again.
+
+### A laptop that has the new version
+
+From then on, or if the app was moved from such a laptop, it is simpler. The laptop needs an admin key and the name `rebel` (sections 3 and 4) only for the
+first line:
 
 | Situation | Double-click or run |
 |---|---|
-| **Normal.** The server can be reached. It closes the app there, takes its last backup, and puts it on the laptop with everything that was entered | `back-to-laptop.cmd` |
-| The server cannot be reached, and **nothing was entered** on it yet | `.\back-to-laptop.cmd --as-it-was` |
-| The server is gone, and things were entered on it: the newest copy of `pull-backups.cmd` | `.\back-to-laptop.cmd --file "$env:USERPROFILE\rebel-backups\database\daily-....db"` |
-
-1. Tell everybody to stop, and run it. It asks once: type `BACK`.
-2. It tries the backup out on a copy, shows its figures beside those of the laptop, and puts it in place. The laptop's old database is kept in
-   `data\backups\before-restore`.
-3. The app opens on the laptop: `BACK ON THIS LAPTOP`. Compare the last invoice.
+| **Normal.** It closes the app on the server, takes its last backup, and puts it on the laptop with everything that was entered | `back-to-laptop.cmd` |
+| The server cannot be reached, and **nothing was entered** on it | `.\back-to-laptop.cmd --as-it-was` |
+| With a backup from a USB stick or from `pull-backups.cmd` | `.\back-to-laptop.cmd --file "...\daily-....db"` |
 
 - **"Update the laptop first":** the server has a newer version. Double-click `update-rebel.cmd`, then again. Nothing was closed.
 - **It failed after the server was closed:** run it again, or open the app on the server again: `ssh -t rebel sudo rebel-close --open`.
-- The app on the server stays closed (phones see *502 Bad Gateway*), also after a restart, and sends no alerts. Do not run `setup.sh` there now: it would open it.
-- **To the server again, another day:** `ssh -t rebel sudo rebel-close --open`, update it if there is a newer version, then section 15 from the start.
-  The laptop's data replaces what is there.
+
+### Afterwards
+
+- The app on the server stays closed (phones see *502 Bad Gateway*) and sends no alerts. Do not run `setup.sh` there now: it would open it.
+- **To the server again, another day:** `ssh -t rebel sudo rebel-close --open`, update it if there is a newer version, then section 15 from the start. On a
+  laptop with the new version, step 2 is `close-old-laptop.cmd --updated` in a PowerShell window; its users come along, so step 5 falls away.
 
 ## 17. When something is wrong
 
@@ -478,7 +570,7 @@ If the server is not what you hoped for, on move day or a month later. On the sa
 | `systemctl status rebel` says *failed* | It gave up after 5 tries. `sudo journalctl -u rebel -n 50` shows why; send it to the planning chat |
 | `Permission denied (publickey)` | The wrong key, or this key was never added: section 4 |
 | `make-release.cmd`: *git fetch failed* or *git checkout failed*, again and again | Delete the folder `dist\work` (a working copy that it makes itself), then once more |
-| `start-rebel.cmd`: *the shop's data is on the server now* | Right so, since move day. Back to the laptop: section 16 |
+| `start-rebel.cmd`: *the shop's data is on the server now*, or «برنامهٔ این لپ‌تاپ بسته شده است» | Right so, since move day. Back to the laptop: section 16 |
 | *An update did not finish* | `sudo rebel-update --recover` (section 9) |
 | A message in the Bale group | `sudo rebel-status` shows all at once. App down: the two lines about it above. Backup failed: `sudo rebel-backup` shows why. Disk: `df -h /` |
 | `pull-backups.cmd`: *the server is another one* | Only after a rebuild: `pull-backups.cmd -NewServer`. If nobody rebuilt it, stop and ask the planning chat |
@@ -508,9 +600,11 @@ To try a branch without releasing it: `python -m tools.server.make_release --bra
 - `tools/pull_backups/pull-backups.ps1` must work on a PC without the project: Windows PowerShell 5.1 only, and it is copied into `rebel-backups\program`,
   so a fix to it needs one more double-click on `pull-backups.cmd` on each PC.
 
-**The move.** `tools/server/move.py` is both ways. Back uses the same `restore.py` as the server. `data/moved-to-server.json` is what keeps the laptop's app
-closed: `start-rebel.cmd` looks for it, and an update there starts the app only to check it. Only the last words of a restore count (`RESTORED`...), never
-the exit code of a connection or a service that was cut off.
+**The move.** `tools/old_laptop/close-old-laptop.cmd` is the shop laptop's part: a batch line that runs the PowerShell below it, all in one file, because it is
+sent to a laptop with release `e181e6c` (Windows PowerShell 5.1, nothing else). It uses that version's own `tools.run_app` and `tools.integrity_check`; on a
+laptop with the new version it refuses without `--updated`, and then only writes `data/moved-to-server.json`, which `start-rebel.cmd` looks for.
+`tools/server/move.py` is the PC's part and the way back, which uses the same `restore.py` as the server. Only the last words of a restore count (`RESTORED`...),
+never the exit code of a connection or a service that was cut off.
 
 **The emergency certificate** is `server/files/rebel-certificate`: an authority of the server's own, limited to the one address (`nameConstraints`), in
 `/etc/rebel/emergency`. `setup.sh` makes it once; it must never be made again while the address is the same, or every device needs a new trust file.

@@ -1,5 +1,6 @@
-"""tools/server/move.py: to the server and back, on real databases in temporary folders. The laptop's app, the integrity check and SSH are played;
-the server behind that SSH restores what it was really sent. Both ways were also walked for real (docs/RUNNING-server.md)."""
+"""tools/server/move.py: to the server and back, on real databases in temporary folders. The app, the integrity check and SSH are played; the server
+behind that SSH restores what it was really sent. Both ways were also walked for real (docs/RUNNING-server.md). The shop laptop's own part of the
+move is tests/test_old_laptop.py."""
 
 import hashlib
 import io
@@ -8,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,12 +23,17 @@ from tools.update_app import context, log
 LOST = 255  # ssh's own exit code
 
 
+def checksum(path: Path) -> str:
+    return f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+
+
 class Laptop(move.Laptop):
     def __init__(self, root: Path):
         super().__init__(root=root, env={}, out=lambda text: self.lines.append(text), ask=lambda prompt: self.answer, run=self.play,
                          which=lambda name: name, sleep=lambda s: None)
         self.lines, self.commands, self.home = [], [], root.parent / "server-home"
-        self.running, self.answer, self.integrity_result, self.start_code = True, "MOVE", (0, "OK\n"), 0
+        self.running, self.answer, self.integrity_result, self.start_code = True, "BACK", (0, "OK\n"), 0
+        self.now, self.checked_files, self.to_server = lambda: datetime(2026, 12, 28, 13, 40), [], False
         self.scp_code, self.restore_code, self.close_code, self.on_server, self.closed = 0, 0, 0, root.parent / "server.db", False
         self.home.mkdir()
 
@@ -41,6 +48,7 @@ class Laptop(move.Laptop):
     other_server = db_lock_problem = lambda self: None
 
     def integrity(self, db):
+        self.checked_files.append(Path(db))
         return self.integrity_result
 
     def migrate(self, db):
@@ -50,7 +58,7 @@ class Laptop(move.Laptop):
     # the server
     def play(self, command, cwd=None, stdout=None, **_):
         self.commands.append(command)
-        assert not self.running, "nothing is sent while somebody can still enter something"
+        assert self.to_server or not self.running, "nothing is fetched while somebody can still enter something here"
         if command[0] == "scp":
             if self.scp_code == 0:
                 for name in command[2:-1]:
@@ -58,8 +66,8 @@ class Laptop(move.Laptop):
             return SimpleNamespace(returncode=self.scp_code)
         if "rebel-restore" in command[-1]:
             (sent,) = self.home.glob("daily-*.db")
-            line = (self.home / f"{sent.name}.sha256").read_text()
-            assert line == f"{hashlib.sha256(sent.read_bytes()).hexdigest()}  {sent.name}\n"
+            if "--check" not in command[-1]:
+                assert (self.home / f"{sent.name}.sha256").read_text() == checksum(sent)
             if self.restore_code == 0 and "--check" not in command[-1]:
                 shutil.copy(sent, self.on_server)
             for uploaded in self.home.iterdir():
@@ -99,89 +107,136 @@ def laptop(tmp_path, monkeypatch):
     return ctx
 
 
-def run(laptop, *args, answer=None) -> int:
-    laptop.answer = answer or ("BACK" if "--back" in args else "MOVE")
+def run(laptop, *args, answer="BACK") -> int:
+    laptop.answer, laptop.to_server = answer, "--back" not in args
     laptop.lines.clear()
-    return move.main(list(args), laptop)
+    return move.main([str(arg) for arg in args], laptop)
 
 
-def marker(laptop) -> str | None:
-    return json.loads(laptop.moved.read_text(encoding="utf-8"))["state"] if laptop.moved.exists() else None
+@pytest.fixture
+def backup(tmp_path) -> Path:
+    """What close-old-laptop.cmd left on the shop laptop's desktop, brought to this PC."""
+    path = make(tmp_path / "rebel-move-2026-12-28-133702" / "daily-2026-12-28-133657.db", "from the shop")
+    path.with_name(path.name + ".sha256").write_text(checksum(path))
+    return path
+
+
+@pytest.fixture
+def moved(laptop):
+    """The laptop with the shop's data after the move: closed, and the server works with what it had."""
+    shutil.copy(laptop.db, laptop.on_server)
+    laptop.running = False
+    laptop.moved.write_text(json.dumps({"state": "done", "at": "2026-12-28 13:37", "host": "rebel", "backup": "daily-2026-12-28-133657.db"}))
+    return laptop
+
+
+def marker(laptop) -> bool:
+    return laptop.moved.exists()
 
 
 # ------------------------------------------------------------------ to the server
 
 
-def test_the_move_brings_the_data_over_and_closes_the_laptop(laptop):
+def test_the_move_puts_the_shop_s_backup_on_the_server(laptop, backup):
     before = laptop.db.read_bytes()
-    assert run(laptop) == 0, laptop.text
-    assert names(laptop.on_server) == ["from the laptop"] and laptop.db.read_bytes() == before
-    assert marker(laptop) == "done" and not laptop.running
-    assert "Newest invoice" in laptop.text and "MOVED in" in laptop.text
-    assert len(list((laptop.db.parent / move.SENT).glob("daily-*.db"))) == 1
+    assert run(laptop, "--file", backup) == 0, laptop.text
+    assert names(laptop.on_server) == ["from the shop"]
+    assert "Backup made     2026-12-28 13:36   (3 minutes ago)" in laptop.text and "Newest invoice" in laptop.text and "Last change" in laptop.text
+    assert "NOT FROM JUST NOW" not in laptop.text and "MOVED in" in laptop.text and "rebel-users create" in laptop.text
     assert "rm -f daily-" in laptop.commands[-1][-1]  # nothing stays in the folder where it was uploaded
+    # this PC has nothing to do with it: its app runs on, its data was not read, and it is not marked as moved
+    assert laptop.running and laptop.db.read_bytes() == before and not marker(laptop) and laptop.checked_files == [backup]
 
 
-def test_the_old_data_can_not_replace_the_new(laptop):
-    assert run(laptop) == 0
-    commands = len(laptop.commands)
-    assert run(laptop) == 1 and "OLD" in laptop.text and run(laptop, "--rehearse") == 1
-    assert len(laptop.commands) == commands
+@pytest.mark.parametrize("args", [[], ["--rehearse"]])
+def test_without_a_file_it_only_explains(laptop, args):
+    laptop.db.unlink()
+    assert run(laptop, *args) == 1 and not laptop.commands and not laptop.checked_files and not laptop.db.exists()
+    assert "never sent" in laptop.text and '--file "' in laptop.text and "close-old-laptop.cmd" in laptop.text
 
 
-@pytest.mark.parametrize("trouble", ["answer", "integrity", "backup", "scp", "restore"])
-def test_when_something_goes_wrong_the_laptop_goes_on(laptop, trouble, monkeypatch):
-    before = laptop.db.read_bytes()
+def test_the_data_of_this_pc_is_refused(laptop):
+    own = laptop.db.parent / "backups" / "daily-2026-12-28-133000.db"
+    own.parent.mkdir()
+    shutil.copy(laptop.db, own)
+    own.with_name(own.name + ".sha256").write_text(checksum(own))
+    for file in (laptop.db, own):
+        assert run(laptop, "--file", file) == 1 and run(laptop, "--file", file, "--rehearse") == 1 and "this PC's own data" in laptop.text
+    assert not laptop.commands and not laptop.checked_files
+
+
+@pytest.mark.parametrize("trouble, says", [
+    ("no file", "There is no file"), ("renamed", "not the name of a backup"), ("no checksum", "Both files"), ("damaged", "does not match its checksum"),
+    ("integrity", "integrity check"), ("not a database", "not a healthy database"), ("scp", "did not reach the server"), ("restore", "NOT MOVED"),
+])
+def test_when_something_goes_wrong_nothing_changes_and_it_says_what_to_do(laptop, backup, trouble, says):
+    beside = backup.with_name(backup.name + ".sha256")
+    if trouble == "no file":
+        backup.unlink()
+    if trouble == "renamed":
+        backup = backup.rename(backup.with_name("daily-2026-12-28-133657 (1).db"))
+    if trouble == "no checksum":
+        beside.unlink()
+    if trouble == "damaged":
+        backup.write_bytes(backup.read_bytes()[:-1] + b"x")
+    if trouble == "not a database":
+        backup.write_bytes(b"a photo")
+        beside.write_text(checksum(backup))
     if trouble == "integrity":
         laptop.integrity_result = (1, "FAIL the stock\n")
-    if trouble == "backup":
-        monkeypatch.setattr(laptop, "make_backup", lambda folder, keep: (_ for _ in ()).throw(OSError("disk full")))
     laptop.scp_code, laptop.restore_code = int(trouble == "scp"), int(trouble == "restore")
-    assert run(laptop, answer="no" if trouble == "answer" else None) in (1, 2)
-    assert marker(laptop) is None and laptop.db.read_bytes() == before and not laptop.on_server.exists()
-    assert laptop.running == (trouble == "answer") and ("start-rebel.cmd opens it again" in laptop.text) == (trouble != "answer")
+    assert run(laptop, "--file", backup) in (1, 2)
+    assert says in laptop.text and "The shop laptop stays closed" in laptop.text and not laptop.on_server.exists()
+    assert bool(laptop.commands) == (trouble in ("scp", "restore"))
 
 
-@pytest.mark.parametrize("code", [LOST, 143, 3])  # the connection, the server going down, a restore that was cut off
-def test_when_nobody_knows_how_it_ended_the_laptop_stays_closed_until_somebody_looked(laptop, code):
+def test_an_old_backup_is_pointed_out(laptop, backup):
+    laptop.now = lambda: datetime(2026, 12, 29, 15, 0)
+    assert run(laptop, "--file", backup) == 0 and "(25 hours ago)" in laptop.text and "NOT FROM JUST NOW" in laptop.text
+
+
+@pytest.mark.parametrize("code, says", [(LOST, "rebel-status"), (143, "rebel-status"), (3, "rebel-status"), (2, "may not run")])
+def test_when_nobody_knows_how_it_ended_it_does_not_say_that_nothing_changed(laptop, backup, code, says):
     laptop.restore_code = code
-    assert run(laptop) == 2 and marker(laptop) == "started" and "rebel-status" in laptop.text
-    laptop.restore_code = 0
-    assert run(laptop) == 0 and marker(laptop) == "done"
+    assert run(laptop, "--file", backup) == 2 and says in laptop.text and "Nothing was changed" not in laptop.text and "MOVED in" not in laptop.text
 
 
-def test_the_rehearsal_changes_nothing_and_leaves_no_copy(laptop, monkeypatch):
-    monkeypatch.setattr(laptop, "run", lambda command, **kw: laptop.commands.append(command) or SimpleNamespace(returncode=0))
+@pytest.mark.parametrize("with_checksum", [True, False])
+def test_the_rehearsal_changes_nothing(laptop, backup, with_checksum):
+    if not with_checksum:  # any backup of the shop laptop will do
+        backup.with_name(backup.name + ".sha256").unlink()
+    laptop.now = lambda: datetime(2026, 12, 29, 15, 0)
     before = laptop.db.read_bytes()
-    assert run(laptop, "--rehearse", answer="nobody is asked") == 0
-    assert laptop.running and marker(laptop) is None and laptop.db.read_bytes() == before and "REHEARSED" in laptop.text
-    assert "rebel-restore --check daily-" in laptop.commands[-1][-1]
-    assert not (laptop.db.parent / move.REHEARSAL).exists() and not (laptop.db.parent / "backups").exists()
+    assert run(laptop, "--file", backup, "--rehearse") == 0, laptop.text
+    assert "REHEARSED" in laptop.text and "Last change" in laptop.text and "NOT FROM JUST NOW" not in laptop.text
+    assert "rebel-restore --check daily-" in laptop.commands[-1][-1] and not laptop.on_server.exists() and not list(laptop.home.iterdir())
+    assert laptop.running and laptop.db.read_bytes() == before and not marker(laptop)
+    laptop.restore_code = 1
+    assert run(laptop, "--file", backup, "--rehearse") == 1 and "THE REHEARSAL FAILED" in laptop.text
 
 
-def test_it_waits_for_an_unfinished_update(laptop):
+def test_it_waits_for_an_unfinished_update(laptop, backup):
     log.write_state(laptop.logs, {"step": 7, "pid": 1, "restarted": False})
-    assert run(laptop) == 1 and run(laptop, "--back") == 1 and laptop.running and not laptop.commands
+    assert run(laptop, "--file", backup) == 1 and run(laptop, "--back") == 1 and laptop.running and not laptop.commands
 
 
 # ------------------------------------------------------------------ and back
 
 
-def test_back_brings_what_was_entered_on_the_server(laptop):
-    run(laptop)
+def test_back_brings_what_was_entered_on_the_server(moved):
+    laptop = moved
     make(laptop.on_server, "entered on the server")
     assert run(laptop, "--back") == 0, laptop.text
     assert names(laptop.db) == ["from the laptop", "entered on the server"]
-    assert laptop.running and laptop.closed and marker(laptop) is None
+    assert laptop.running and laptop.closed and not marker(laptop)
     (kept,) = (laptop.db.parent / restore.KEPT).glob("*.db")
     assert names(kept) == ["from the laptop"]
     assert "--send " + max(p.name for p in (PROJECT_ROOT / "migrations").glob("0*.sql")) in laptop.commands[-1][-1]
-    assert run(laptop) == 0  # and to the server again, another day
 
 
 @pytest.mark.parametrize("trouble", ["answer", "refused", "connection", "torn", "changed", "integrity", "does not start"])
-def test_when_the_way_back_goes_wrong_nobody_works_with_old_data(laptop, trouble, monkeypatch):
-    run(laptop)
+def test_when_the_way_back_goes_wrong_nobody_works_with_old_data(moved, trouble, monkeypatch):
+    laptop = moved
     before = laptop.db.read_bytes()
     make(laptop.on_server, "entered on the server")
     laptop.close_code = {"refused": 1, "connection": LOST}.get(trouble, 0)
@@ -194,31 +249,35 @@ def test_when_the_way_back_goes_wrong_nobody_works_with_old_data(laptop, trouble
         monkeypatch.setattr(Laptop, "sent", sent.replace(b"entered on the server", b"entered 0n the server"))
     if trouble == "does not start":
         laptop.start_code = 1
-    assert run(laptop, "--back", answer="no" if trouble == "answer" else None) in (1, 2)
-    assert laptop.db.read_bytes() == before and not laptop.running and marker(laptop) == "done"
+    assert run(laptop, "--back", answer="no" if trouble == "answer" else "BACK") in (1, 2)
+    assert laptop.db.read_bytes() == before and not laptop.running and marker(laptop)
     assert laptop.closed == (trouble not in ("answer", "refused"))
     assert ("sudo rebel-close --open" in laptop.text) == laptop.closed, laptop.text
     assert not restore.folder_of(laptop).exists()
 
 
-def test_back_without_the_server_from_a_copy_on_this_pc(laptop, tmp_path):
-    run(laptop)
+@pytest.mark.parametrize("closed_by_the_mark", [True, False])  # False: an old laptop that was undone and updated first
+def test_back_without_the_server_from_a_copy(moved, tmp_path, closed_by_the_mark):
+    laptop = moved
+    if not closed_by_the_mark:
+        laptop.moved.unlink()
     commands = len(laptop.commands)
     copy = make(tmp_path / "copies" / "daily-2026-12-28-061500.db", "from the copy")
     copy.with_name(copy.name + ".sha256").write_text("0" * 64 + f"  {copy.name}\n")
     assert run(laptop, "--back", "--file", str(copy)) == 1 and "checksum" in laptop.text
     copy.with_name(copy.name + ".sha256").write_text(f"{hashlib.sha256(copy.read_bytes()).hexdigest()}  {copy.name}\n")
-    assert run(laptop, "--back", "--file", str(copy), answer="no") == 1 and marker(laptop) == "done"
+    assert run(laptop, "--back", "--file", str(copy), answer="no") == 1 and marker(laptop) == closed_by_the_mark
     assert run(laptop, "--back", "--file", str(copy)) == 0
-    assert names(laptop.db) == ["from the copy"] and laptop.running and marker(laptop) is None and len(laptop.commands) == commands
+    assert names(laptop.db) == ["from the copy"] and laptop.running and not marker(laptop) and len(laptop.commands) == commands
 
 
 def test_back_before_anything_was_entered(laptop):
     assert run(laptop, "--back", "--as-it-was") == 1 and "was not moved" in laptop.text
-    run(laptop)
+    laptop.moved.write_text("{}")
+    laptop.running = False
     before = laptop.db.read_bytes()
     assert run(laptop, "--back", "--as-it-was") == 0
-    assert laptop.db.read_bytes() == before and laptop.running and marker(laptop) is None and "sudo rebel-close" in laptop.text
+    assert laptop.db.read_bytes() == before and laptop.running and not marker(laptop) and "sudo rebel-close" in laptop.text
 
 
 # ------------------------------------------------------------------ the laptop stays closed

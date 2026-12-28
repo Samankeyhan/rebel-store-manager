@@ -154,6 +154,18 @@ def test_a_damaged_file_is_refused(server, old, tmp_path, damage, why):
     assert names(server.db) == ["now"] and server.stops == 0 and not (server.db.parent / restore.TRIAL).exists()
 
 
+@pytest.mark.parametrize("now, backup, warns", [("12:30", "12:29", True), ("12:29", "12:30", False), (None, "12:30", False)])
+def test_it_says_when_the_data_in_use_is_newer_than_the_backup(server, old, now, backup, warns, monkeypatch):
+    real = restore.facts
+
+    def facts(path):
+        time = now if path == server.db else backup
+        return {**real(path), "Last change": f"2026-12-28 {time}" if time else "-"}
+
+    monkeypatch.setattr(restore, "facts", facts)
+    assert check(server, old) == 0 and ("changed AFTER this backup" in server.text) == warns
+
+
 def test_a_wrong_checksum_is_refused(server, old):
     assert check(server, old, "--sha256", "0" * 64) == 1
     assert "checksum" in server.text
