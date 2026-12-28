@@ -477,6 +477,7 @@ If the server is not what you hoped for, on move day or a month later. On the sa
 | *502 Bad Gateway* | The app is not running: `sudo systemctl status rebel`, then `sudo systemctl restart rebel`. It comes back by itself after a crash and after a restart of the server |
 | `systemctl status rebel` says *failed* | It gave up after 5 tries. `sudo journalctl -u rebel -n 50` shows why; send it to the planning chat |
 | `Permission denied (publickey)` | The wrong key, or this key was never added: section 4 |
+| `make-release.cmd`: *git fetch failed* or *git checkout failed*, again and again | Delete the folder `dist\work` (a working copy that it makes itself), then once more |
 | `start-rebel.cmd`: *the shop's data is on the server now* | Right so, since move day. Back to the laptop: section 16 |
 | *An update did not finish* | `sudo rebel-update --recover` (section 9) |
 | A message in the Bale group | `sudo rebel-status` shows all at once. App down: the two lines about it above. Backup failed: `sudo rebel-backup` shows why. Disk: `df -h /` |
