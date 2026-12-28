@@ -1,7 +1,7 @@
 #!/bin/bash
 # The app on an empty server again, from what a PC keeps in its folder of backups (docs/RUNNING-server.md):
 #
-#     sudo bash rebuild.sh --domain panel.example.ir FOLDER
+#     sudo bash rebuild.sh FOLDER
 #
 # FOLDER holds the newest daily-....db and its .sha256, and certificate.tar if there is one. It runs setup.sh and rebel-restore of this
 # release, so everything they check is checked here too. All other options go to setup.sh (--mirror, --no-certificate ...).
@@ -21,7 +21,7 @@ while [ $# -gt 0 ]; do
         *)                FOLDER=$(cd "$1" && pwd) || exit 1; shift ;;
     esac
 done
-[ -n "$FOLDER" ] || die "say the folder with the backup:  sudo bash rebuild.sh --domain panel.example.ir ."
+[ -n "$FOLDER" ] || die "say the folder with the backup:  sudo bash rebuild.sh ."
 START=$SECONDS
 backup=$(cd "$FOLDER" && ls daily-*.db 2>/dev/null | sort | tail -n 1)
 [ -n "$backup" ] || die "there is no daily-....db in $FOLDER."

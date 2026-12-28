@@ -15,13 +15,14 @@ from pathlib import Path
 import pytest
 
 from db.connection import PROJECT_ROOT
+from tools.server import domain
 from tools.server.move import SHOP_BACKUP
 
 HELPER = PROJECT_ROOT / "tools" / "old_laptop" / "close-old-laptop.cmd"
 RAW = HELPER.read_bytes()
 SCRIPT = RAW.decode("utf-8")
 START_FILES = ("start-rebel.cmd", "update-rebel.cmd")
-PANEL = "https://panel.rebelshop.ir"
+PANEL = "https://kiosk.example.test"  # not the real one: the address of the setting must reach what the shop staff see
 windows = pytest.mark.skipif(sys.platform != "win32", reason="runs a Windows .cmd file")
 
 RUN_APP = '''
@@ -78,7 +79,8 @@ class ShopLaptop:
             (self.root / name).write_bytes(f"@echo the original {name}\r\n".encode())
         self.helper = base / "from Bale" / HELPER.name
         self.helper.parent.mkdir()
-        shutil.copy(HELPER, self.helper)
+        text = HELPER.read_bytes().decode("utf-8")
+        self.helper.write_bytes(domain.stamp(text, domain.STAMPED["tools/old_laptop/close-old-laptop.cmd"], PANEL.removeprefix("https://")).encode("utf-8"))
         self.before = self.state()
 
     def state(self) -> dict:

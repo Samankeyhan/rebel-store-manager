@@ -1,6 +1,7 @@
+<!-- The address rebelify.ir is written into this file by tools/server/domain.py. The setting is panelDomain in frontend/branding/brand.json. -->
 # The app on a server
 
-Plain steps for putting the app on a rented server at **https://panel.rebelshop.ir**. Commands in a box marked *Windows* go into
+Plain steps for putting the app on a rented server at **https://rebelify.ir**. Commands in a box marked *Windows* go into
 **PowerShell** in the project folder; commands marked *server* go into the window that is logged in to the server.
 
 **Something is wrong right now?** Section 17. In Persian, on one page: [صفحهٔ اضطراری](#19-صفحهٔ-اضطراری).
@@ -71,7 +72,7 @@ The first time it asks whether you trust the server: type `yes`.
 *server*
 ```bash
 mkdir -p release && tar -xf rebel-release-*.tar -C release --strip-components=1 && cd release
-bash preflight.sh panel.rebelshop.ir
+bash preflight.sh
 bash harden-ssh.sh add-key ~/owner.pub "owner laptop"
 ```
 `preflight.sh` changes nothing and must end with **The app can live here.** If something is marked BAD, stop and send the text to the planning chat.
@@ -108,30 +109,49 @@ Add the other keys (copy each with `scp FILE.pub rebel:`): `sudo bash /root/rele
 **Nobody can log in:** open the web console in the provider's panel, log in as `root` with the root password, and run
 `bash /root/release/harden-ssh.sh undo`. Then SSH accepts the root password again; solve the problem and run `lock` again.
 
-## 5. The address panel.rebelshop.ir
+## 5. The address rebelify.ir
 
-The DNS of `rebelshop.ir` is at **Sazito**, and their support adds the record. Send them this, with the real IP:
+The DNS of `rebelify.ir` is at **ArvanCloud**, which goes on working when the international internet is cut. In its panel, open the domain, then the
+DNS records, and add **two records**, both with the IP of the server (here `1.2.3.4`):
 
-> سلام. لطفاً برای دامنه‌ی rebelshop.ir یک رکورد A با نام panel و مقدار 1.2.3.4 اضافه کنید. رکوردهای دیگر (سایت و ایمیل) تغییر نکنند. ممنون.
+| Type | Name | Value | Cloud (proxy) |
+|---|---|---|---|
+| A | `@` | `1.2.3.4` | **off** |
+| A | `www` | `1.2.3.4` | **off** |
 
-Until that is done, `panel.rebelshop.ir` leads to the shop's website, because Sazito sends every unknown name there. After it is done it can take
-**up to 3 hours** until everybody sees the new address. Check it:
+- **The cloud must be off on both.** When it is on, visitors, the certificate and the copies on the PCs reach Arvan instead of the server.
+- Remove other records of the names `@` and `www` (A, AAAA, CNAME). Leave the other records alone.
+- https://www.rebelify.ir leads to https://rebelify.ir by itself. The app has only this one address.
+
+Check it after some minutes. When the domain was moved to ArvanCloud just now, it can take a day or two.
 
 *Windows*
 ```powershell
-nslookup panel.rebelshop.ir
+nslookup rebelify.ir
 ```
-The last line must be the IP of the server.
+```powershell
+nslookup www.rebelify.ir
+```
+The last line of **both** must be the IP of the server, and nothing else. Another IP is one of Arvan's: the cloud is still on. If it is
+the old one of before, wait a little: your own network remembers it for a while.
+
+**Another address, some day.** It is written in one place, `panelDomain` in `frontend/branding/brand.json`, and a release takes it to the server:
+
+1. Add the two records for the new address, and check them as above.
+2. On your PC, with the new address: `.venv\Scripts\python.exe -m tools.server.domain new-address.ir`. It changes the setting and the files that name the
+   address (this guide too). Commit and push that, make a release and update the server (section 8). The update puts the new address and its certificate in place.
+3. The trust file for emergencies is a new one: put it on every device again (section 14). On each PC with copies, replace the two files of section 10 and double-click
+   `pull-backups.cmd`. Change the bookmarks. Everybody logs in again.
 
 ## 6. Set up the server
 
 *server* (a few minutes)
 ```bash
-sudo bash /root/release/setup.sh --domain panel.rebelshop.ir
+sudo bash /root/release/setup.sh
 ```
 
 - If Ubuntu's packages do not come (preflight said so), add `--mirror http://mirror.arvancloud.ir/ubuntu`.
-- **DONE** at the end is what counts. Below it are the warnings. *"does not lead to this server yet"* means the record of section 5 is not there:
+- **DONE** at the end is what counts. Below it are the warnings. *"does not lead to this server yet"* means a record of section 5 is not there, or its cloud is on:
   everything else is ready; run the same line again later and it gets the certificate.
 - It may be run again at any time, also from an old release: it hands over to the one of the installed version. It repairs what is not right, never touches the database, and says `Changes made: 0` when all is well.
 
@@ -146,12 +166,12 @@ swap, and limits on the logs. Port 80 only answers Let's Encrypt and sends brows
 sudo rebel-users create
 ```
 It asks for a username, a name and a password (nothing shows while you type). The same command with `password` or `unlock` helps somebody who
-cannot log in. Then open **https://panel.rebelshop.ir**: the browser must show no warning, and the login page appears.
+cannot log in. Then open **https://rebelify.ir**: the browser must show no warning, and the login page appears.
 
 This user is only for trying things out. On move day the shop's data replaces everything here, **users and passwords included**; the real
 accounts are made then (section 15, step 5).
 
-https://panel.rebelshop.ir/api/health shows `{"status":"ok","db":"ok"}` when the app and its database work. It needs no login and says nothing else.
+https://rebelify.ir/api/health shows `{"status":"ok","db":"ok"}` when the app and its database work. It needs no login and says nothing else.
 
 ## 8. Update the app
 
@@ -225,7 +245,7 @@ Do this once on your PC and once on the second one. It needs Windows 10 or 11 an
 
 1. **The files.** On the PC with the project they are there. For another PC, put these two into one folder there (a USB stick, or a zip over Bale):
    `pull-backups.cmd` and `tools\pull_backups\pull-backups.ps1`. Keep that folder; you need it for the commands below.
-2. **Install.** Double-click `pull-backups.cmd` and type the address `panel.rebelshop.ir`. (The same as one command: `.\pull-backups.cmd -Server panel.rebelshop.ir`.)
+2. **Install.** Double-click `pull-backups.cmd` (the same as the command `.\pull-backups.cmd`). It knows the address of the server, `rebelify.ir`.
    It makes a key of its own for this PC and sets up the copy that runs by itself. The key has no passphrase, because it works while nobody is there, and it
    can **only read the backups**: no commands, no writing, nothing else on the server.
 3. **Allow this PC, once.** It says `THE SERVER DOES NOT KNOW THIS COMPUTER YET`. The key of the second PC, the file `.ssh\rebel_backup.pub` in the user folder there, is
@@ -317,7 +337,7 @@ The settings are in `/etc/rebel/alerts.conf`; to stop the messages, write `CHANN
 
 | Field | Value |
 |---|---|
-| Address | `https://panel.rebelshop.ir/api/health` |
+| Address | `https://rebelify.ir/api/health` |
 | Method | `GET` |
 | Phrase it must find | `"status":"ok"` |
 | Every | 5 minutes, or the shortest the plan has |
@@ -340,11 +360,11 @@ For a server that is lost, broken beyond repair, or at a provider that stopped. 
 2. It prints the lines for the server. Log in with `ssh root@1.2.3.4` and run them:
    ```bash
    mkdir -p release && tar -xf rebel-release-*.tar -C release --strip-components=1
-   sudo bash release/rebuild.sh --domain panel.rebelshop.ir .
+   sudo bash release/rebuild.sh .
    ```
    Add `--mirror http://mirror.arvancloud.ir/ubuntu` if Ubuntu's packages do not come. If it stops, solve what it says and run it again.
 3. It ends with the figures of the backup, `rebel-status`, and **REBUILT**. The app is online with everything up to that backup, users and passwords too.
-4. If the address is a new one: ask Sazito to change the record (section 5). Until everybody sees it, add the line `1.2.3.4 panel.rebelshop.ir` to
+4. If the IP is a new one: change both records at ArvanCloud (section 5). Until everybody sees it, add the line `1.2.3.4 rebelify.ir www.rebelify.ir` to
    `C:\Windows\System32\drivers\etc\hosts` on your PCs (Notepad as administrator), and remove it afterwards. The certificate came along, so there is no warning.
 5. Then, without hurry: keys only (section 4 from `harden-ssh.sh` on), the alerts (section 12, with the token from your password manager), and the PCs:
    `pull-backups.cmd -NewServer` on each, and its key again with `rebel-ssh add-backup-key` (section 10).
@@ -359,7 +379,7 @@ For a server that is lost, broken beyond repair, or at a provider that stopped. 
 | `rebuild.sh` | 2 to 10 minutes, depending on the mirror |
 | Reading, logging in, comparing the figures | 10 minutes |
 
-So the goal of **one hour** holds when the IP address stays. With a new address, the DNS change at Sazito comes on top (up to 3 hours after they did it); the
+So the goal of **one hour** holds when the IP address stays. With a new IP, the change of the two DNS records comes on top (some minutes, sometimes an hour or two); the
 line in `hosts` in step 4 bridges it for your own PCs.
 
 ## 14. The certificate, and the one for emergencies
@@ -369,7 +389,7 @@ days before it ends. When Iran is cut off from the international internet for lo
 For that day the server can make **its own certificate**. A device accepts it only if you have put the server's **trust file** on it, which takes two
 minutes per device, **once, in good times**.
 
-The trust file is no secret, and it cannot be misused to read your other traffic: it vouches for `panel.rebelshop.ir` and for nothing else.
+The trust file is no secret, and it cannot be misused to read your other traffic: it vouches for `rebelify.ir` and the names under it, like `www.rebelify.ir`, and for nothing else.
 
 ### Once, on every PC and phone that uses the panel
 
@@ -441,7 +461,7 @@ The day before
 - [ ] The newest version is on the server (section 8)
 - [ ] `close-old-laptop.cmd` is on the desktop of the shop laptop, not opened yet
 - [ ] The rehearsal ended with `REHEARSED in ...`
-- [ ] Every device has the bookmark `https://panel.rebelshop.ir` and the trust file (section 14)
+- [ ] Every device has the bookmark `https://rebelify.ir` and the trust file (section 14)
 
 The day
 - [ ] Everybody has stopped; anything new goes on paper
@@ -496,10 +516,10 @@ once for each. It asks for a username, a name and a password, which does not sho
 ```powershell
 ssh -t rebel sudo rebel-users create
 ```
-Then the «بازدیدکننده»: log in at https://panel.rebelshop.ir, open the users screen («کاربران») and add them there with that role. The app shows a one-time password: give it
+Then the «بازدیدکننده»: log in at https://rebelify.ir, open the users screen («کاربران») and add them there with that role. The app shows a one-time password: give it
 to them; they choose their own at the first login. They can see everything and change nothing.
 
-**6. Compare.** Open https://panel.rebelshop.ir and look at the figures of step 1; open the PDF of the last invoice. The shop staff do the same on a phone.
+**6. Compare.** Open https://rebelify.ir and look at the figures of step 1; open the PDF of the last invoice. The shop staff do the same on a phone.
 Then double-click `pull-backups.cmd` on both PCs: it must fetch the new backup.
 
 **7. Go or no-go.** *Go* when the figures are the same, the invoice opens, all three can log in, and both PCs have the backup. *No-go*, for whatever
@@ -586,7 +606,7 @@ first line:
 | What you see | What to do |
 |---|---|
 | `setup.sh` says STOPPED | Read the lines above it, fix that, run it again. What was done stays |
-| The browser warns about the certificate | `sudo rebel-certificate` shows which one is in use. In the first days: run `setup.sh` again and read its warnings; usually the DNS record. In a long internet cut: section 14 |
+| The browser warns about the certificate | `sudo rebel-certificate` shows which one is in use. In the first days: run `setup.sh` again and read its warnings; usually a DNS record. In a long internet cut: section 14 |
 | *502 Bad Gateway* after going back to the laptop | Right so: the app on the server is closed (section 16) |
 | *502 Bad Gateway* | The app is not running: `sudo systemctl status rebel`, then `sudo systemctl restart rebel`. It comes back by itself after a crash and after a restart of the server |
 | `systemctl status rebel` says *failed* | It gave up after 5 tries. `sudo journalctl -u rebel -n 50` shows why; send it to the planning chat |
@@ -644,7 +664,7 @@ Enter بزنید. هر بار رمز کلید شما (passphrase) را می‌پ
 
 ### ۱. پنل کار می‌کند؟
 
-این نشانی را باز کنید: https://panel.rebelshop.ir/api/health — اگر `"status":"ok"` دیدید، پنل سالم است و مشکل از مرورگر یا اینترنت شماست: صفحه را تازه
+این نشانی را باز کنید: https://rebelify.ir/api/health — اگر `"status":"ok"` دیدید، پنل سالم است و مشکل از مرورگر یا اینترنت شماست: صفحه را تازه
 کنید یا با گوشی و اینترنت همراه امتحان کنید. اگر باز نشد:
 
 </div>

@@ -176,6 +176,34 @@ def test_the_certificate_for_emergencies_is_no_alarm_until_it_is_not_needed_any_
     assert "--emergency" in watch.look_at_certificate("x")[0]
 
 
+def test_the_certificate_is_looked_at_under_both_names(watch, monkeypatch):
+    asked, good_for = [], ["panel.example.test", "www.panel.example.test"]
+
+    class Tls:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def getpeercert(self):
+            return {"notAfter": time.strftime("%b %d %H:%M:%S %Y GMT", time.gmtime(watch.clock[0] + 50.5 * 86400))}
+
+    def wrap(raw, server_hostname):
+        asked.append(server_hostname)
+        if server_hostname not in good_for:
+            error = watch.ssl.SSLCertVerificationError()
+            error.verify_message = "Hostname mismatch"
+            raise error
+        return Tls()
+
+    monkeypatch.setattr(watch.ssl, "create_default_context", lambda: SimpleNamespace(wrap_socket=wrap))
+    monkeypatch.setattr(watch.socket, "create_connection", lambda *args, **kwargs: Tls())
+    assert watch.certificate("panel.example.test") == (50, "") and asked == good_for
+    good_for.pop()
+    assert watch.certificate("panel.example.test") == (None, "www.panel.example.test: Hostname mismatch")
+
+
 def test_no_answer_says_nothing_about_the_certificate(watch, monkeypatch):
     """nginx is down: that is the alert of the app, and the certificate is neither good nor bad again."""
     def refused(domain):

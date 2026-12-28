@@ -16,7 +16,8 @@ exit /b %ERRORLEVEL%
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
-$PANEL = 'https://panel.rebelshop.ir'
+$DOMAIN = 'rebelify.ir'                    # written here by tools/server/domain.py; the setting is in frontend/branding/brand.json
+$PANEL = "https://$DOMAIN"
 $CLOSED = 'REBEL-MOVED-TO-SERVER'          # stands in the files that replace the start files
 $KEPT = '.before-move'                     # the original beside each of them
 $START_FILES = 'update-rebel.cmd', 'start-rebel.cmd'

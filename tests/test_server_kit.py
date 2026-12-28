@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from db.connection import PROJECT_ROOT
+from tools.server import domain
 from tools.server import make_release as mr
 from tools.update_app.errors import CannotRun, Refused
 
@@ -135,17 +136,17 @@ def test_the_trust_file_vouches_for_one_address_and_stays_the_same(tmp_path):
     trust = (tmp_path / "emergency.crt").read_bytes()
     assert run("prepare; make_certificate") == "" and (tmp_path / "emergency.crt").read_bytes() == trust  # it is on everybody's phone
     made = tmp_path / "tls" / "emergency.new" / "one.pem"
-    sign = """for n in panel.example.test shop.example.test example.test; do
+    sign = """for n in panel.example.test www.panel.example.test shop.example.test example.test; do
         openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=x -keyout $TLS/k -out $TLS/c 2>/dev/null
         openssl x509 -req -in $TLS/c -CA $CA/ca.crt -CAkey $CA/ca.key -set_serial 5 -days 9 -out $TLS/o -extfile <(echo "subjectAltName=DNS:$n") 2>/dev/null
         openssl verify -CAfile $TRUST $TLS/o >/dev/null 2>&1 && echo "$n"; done; true"""
-    assert run(sign) == "panel.example.test\n"
+    assert run(sign) == "panel.example.test\nwww.panel.example.test\n"
     text = subprocess.run(["openssl", "x509", "-in", str(made), "-noout", "-text"], capture_output=True, text=True, check=True).stdout
     for crt in (made, tmp_path / "emergency.crt"):  # a device whose clock is behind the server's must accept both
         start = subprocess.run(["openssl", "x509", "-in", str(crt), "-noout", "-startdate"], capture_output=True, text=True, check=True).stdout
         begins = datetime.strptime(start.strip(), "notBefore=%b %d %H:%M:%S %Y GMT")
         assert datetime.now(timezone.utc).replace(tzinfo=None) - begins > timedelta(hours=23)
-    assert "DNS:panel.example.test" in text and "TLS Web Server Authentication" in text and "CA:FALSE" in text
+    assert "DNS:panel.example.test, DNS:www.panel.example.test\n" in text and "TLS Web Server Authentication" in text and "CA:FALSE" in text
     assert {oct(p.stat().st_mode)[-3:] for p in (tmp_path / "emergency").iterdir()} == {"600"}
     (tmp_path / "setup.conf").write_text("DOMAIN=other.example.test\n")
     assert run("prepare") == "new\n"
@@ -179,7 +180,8 @@ def git(cwd: Path, *args: str) -> str:
 def ctx(tmp_path):
     root = tmp_path / "repo"
     (root / "server" / "files").mkdir(parents=True)
-    (root / "frontend").mkdir()
+    (root / "frontend" / "branding").mkdir(parents=True)
+    (root / domain.SETTING).write_text('{"panelDomain": "kiosk.example.test"}')
     (root / "migrations").mkdir()
     for name in mr.SCRIPTS:
         (root / "server" / name).write_bytes(b"#!/bin/bash\necho " + name.encode() + b"\n")
@@ -245,7 +247,7 @@ def test_a_release_holds_one_commit_with_right_checksums(ctx, tmp_path):
     assert sums == {name: hashlib.sha256(data).hexdigest() for name, (data, _) in files.items() if name != "SHA256SUMS"}
     assert files["setup.sh"] == (b"#!/bin/bash\necho setup.sh\n", 0o755)  # the committed one, able to run, Linux line endings
     manifest = json.loads(files["manifest.json"][0])
-    assert (manifest["commit"], manifest["branch"], manifest["schema"]) == (commit, "main", 22)
+    assert (manifest["commit"], manifest["branch"], manifest["schema"], manifest["domain"]) == (commit, "main", 22, "kiosk.example.test")
     # setup.sh finds the commit with this pattern
     assert re.search(r'^ *"commit": "([0-9a-f]{40})"', files["manifest.json"][0].decode(), re.M).group(1) == commit
 
@@ -258,6 +260,20 @@ def test_a_release_holds_one_commit_with_right_checksums(ctx, tmp_path):
 
     assert git(ctx.root, "status", "--porcelain") == before and not (ctx.root / "frontend" / "out").exists()
     assert ctx.built == [(ctx.work, commit, "true")]
+
+
+def test_a_file_with_another_address_than_the_setting_is_refused(ctx):
+    (ctx.root / "start-rebel.cmd").write_text("echo   Work on the server, in the browser: https://old.example.test\n")
+    git(ctx.root, "add", "-A")
+    git(ctx.root, "commit", "-qm", "old address")
+    git(ctx.root, "branch", "b")
+    with pytest.raises(Refused, match="start-rebel.cmd: another address than kiosk.example.test"):
+        mr.make(ctx, "b")
+    (ctx.root / domain.SETTING).write_text("{}")
+    git(ctx.root, "commit", "-qam", "no address")
+    git(ctx.root, "branch", "c")
+    with pytest.raises(Refused, match="brand.json"):
+        mr.make(ctx, "c")
 
 
 def test_the_packages_are_asked_for_linux_with_their_checksums_and_only_once(ctx):

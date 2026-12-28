@@ -8,8 +8,8 @@
 #
 #   --prepare   make the trust file, if there is none yet (setup.sh does this)
 #
-# The trust file, /etc/rebel/emergency.crt, is no secret. It vouches for this one address and nothing else: a device that has it does not
-# trust anybody about any other website. The certificate itself is made new at every --emergency, so the devices keep the file for 10 years.
+# The trust file, /etc/rebel/emergency.crt, is no secret. It vouches for the app's address and the names under it (www.), nothing else: a device
+# that has it does not trust anybody about any other website. The certificate itself is made new at every --emergency, so the devices keep the file for 10 years.
 set -euo pipefail
 export LC_ALL=C.UTF-8
 umask 077
@@ -55,14 +55,16 @@ prepare() {   # says "new" when it made one
 }
 
 make_certificate() {
-    local new=$TLS/emergency.new
+    local new=$TLS/emergency.new name
     rm -rf $new; install -d -m 700 $new $new/work
     openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -subj "/CN=$DOMAIN" -keyout $new/privkey.pem -out $new/work/csr.pem 2>/dev/null
-    printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" "extendedKeyUsage=serverAuth" "subjectAltName=DNS:$DOMAIN" \
+    printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" "extendedKeyUsage=serverAuth" "subjectAltName=DNS:$DOMAIN,DNS:www.$DOMAIN" \
         "subjectKeyIdentifier=hash" "authorityKeyIdentifier=keyid" |
         sign $new/work $new/work/csr.pem $new/one.pem $DAYS -cert $CA/ca.crt -keyfile $CA/ca.key
     rm -rf $new/work
-    openssl verify -CAfile $CA/ca.crt -verify_hostname "$DOMAIN" $new/one.pem >/dev/null || die "The emergency certificate could not be made. Nothing was changed."
+    for name in "$DOMAIN" "www.$DOMAIN"; do
+        openssl verify -CAfile $CA/ca.crt -verify_hostname "$name" $new/one.pem >/dev/null || die "The emergency certificate could not be made. Nothing was changed."
+    done
     cat $new/one.pem $CA/ca.crt > $new/fullchain.pem
 }
 

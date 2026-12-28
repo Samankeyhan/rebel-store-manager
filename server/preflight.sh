@@ -1,9 +1,9 @@
 #!/bin/bash
 # Looks at a new server and says whether the app can live there. It changes nothing. About half a minute.
-#     bash preflight.sh [panel.example.ir]
+#     bash preflight.sh
 set -uo pipefail
 export LC_ALL=C.UTF-8
-DOMAIN=${1:-}
+DOMAIN=$(sed -n 's/^ *"domain": "\([^"]*\)".*/\1/p' "$(dirname "${BASH_SOURCE[0]}")/manifest.json" 2>/dev/null)
 BAD=0
 good() { printf '  ok    %s\n' "$*"; }
 note() { printf '  note  %s\n' "$*"; }
@@ -41,11 +41,13 @@ else bad "Ubuntu's packages, neither from abroad nor from the Iranian mirror: as
 [ -e "$TMP/github" ] && good "GitHub" || note "GitHub does not answer. That is fine: releases are uploaded from Windows"
 
 if [ -n "$DOMAIN" ]; then
-    echo "The address $DOMAIN"
-    leads=$(getent ahostsv4 "$DOMAIN" | awk 'NR==1 {print $1}')
+    echo "The address"
     mine=$(ip -4 -o addr show scope global | awk '{sub("/.*", "", $4); print $4}' | paste -sd' ')
-    if [ -n "$leads" ] && [[ " $mine " == *" $leads "* ]]; then good "leads to this server ($leads)"
-    else note "leads to ${leads:-nowhere}, and this server is $mine. The certificate needs the DNS record first"; fi
+    for name in "$DOMAIN" "www.$DOMAIN"; do
+        leads=$(getent ahostsv4 "$name" | awk 'NR==1 {print $1}')
+        if [ -n "$leads" ] && [[ " $mine " == *" $leads "* ]]; then good "$name leads to this server ($leads)"
+        else note "$name leads to ${leads:-nowhere}, and this server is $mine. The certificate needs its DNS record first, with the cloud off"; fi
+    done
 fi
 
 echo

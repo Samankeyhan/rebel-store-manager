@@ -18,6 +18,7 @@ param([string]$Server, [int]$Port, [string]$Folder, [string]$SendTo, [switch]$St
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
+$DOMAIN = 'rebelify.ir'                # written here by tools/server/domain.py; the setting is in frontend/branding/brand.json
 $KEEP_DAYS = 28
 $ALWAYS = 8                            # the newest ones stay whatever the clock says
 $RELEASE_COUNT = 2
@@ -200,7 +201,7 @@ function Install-Task {
 function Write-SshConfig {
     $key = $KeyFile.Replace('\', '/'); $known = (Join-Path $Program 'known_hosts').Replace('\', '/')
     $text = @("Host backups", "  User rebel-pull", "Host receipt", "  User rebel-pulled",
-              "Host *", "  HostName $($Settings['server'])", "  Port $($Settings['port'])", "  IdentityFile `"$key`"", "  IdentitiesOnly yes",
+              "Host *", "  HostName $Address", "  Port $($Settings['port'])", "  IdentityFile `"$key`"", "  IdentitiesOnly yes",
               "  UserKnownHostsFile `"$known`"", "  StrictHostKeyChecking accept-new", "  BatchMode yes", "  ConnectTimeout 20", "  ServerAliveInterval 15", "  ServerAliveCountMax 4") -join "`n"
     [IO.File]::WriteAllText($SshConfig, $text + "`n", $UTF8)
 }
@@ -239,7 +240,7 @@ function Send-ForRebuild {
     Write-Host ''
     Write-Host "Sent. Now on the server (ssh $SendTo):"
     Write-Host "  mkdir -p release && tar -xf $($release.Name) -C release --strip-components=1"
-    Write-Host "  sudo bash release/rebuild.sh --domain $($Settings['server']) ."
+    Write-Host "  sudo bash release/rebuild.sh ."
 }
 
 function Show-Status {
@@ -280,14 +281,11 @@ try {
     $Settings = Read-Json $SettingsFile
     if ($Status) { Show-Status; exit 0 }
 
-    if (-not $Server -and -not $Settings['server']) {
-        if ($Quiet) { throw 'not set up yet: run pull-backups.cmd' }
-        $Server = (Read-Host 'The address of the panel (for example panel.example.ir)').Trim() -replace '^https?://', '' -replace '/.*$', ''
-    }
-    if ($Server) {
+    if ($Server) {   # only when it is another one than the panel's own, for example a bare IP; remembered
         if ($Server -notmatch '^[A-Za-z0-9.-]+$') { throw 'that is not an address' }
-        $Settings['server'] = $Server
+        $Settings['server'] = $(if ($Server -eq $DOMAIN) { '' } else { $Server })
     }
+    $Address = if ($Settings['server']) { $Settings['server'] } else { $DOMAIN }
     if ($Port) { $Settings['port'] = $Port } elseif (-not $Settings['port']) { $Settings['port'] = 22 }
     Write-Json $SettingsFile $Settings
     if ($SendTo) { Send-ForRebuild; exit 0 }
@@ -300,7 +298,7 @@ try {
     if ($NewServer) { Remove-Item -LiteralPath (Join-Path $Program 'known_hosts') -ErrorAction SilentlyContinue }
 
     $state = Read-Json $StateFile; $code = 0
-    if (-not $Quiet) { Write-Host "Copying the backups of $($Settings['server']) to $Folder ..." }
+    if (-not $Quiet) { Write-Host "Copying the backups of $Address to $Folder ..." }
     try {
         Copy-Patiently $(if ($Quiet) { $PATIENT } else { $IN_A_HURRY })
         $state['success'] = Get-Date -Format 'yyyy-MM-dd HH:mm'; $state['failures'] = 0; $state['why'] = ''

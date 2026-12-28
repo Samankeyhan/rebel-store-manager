@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from db.connection import PROJECT_ROOT
+from tools.server import domain
 
 SCRIPT = PROJECT_ROOT / "tools" / "pull_backups" / "pull-backups.ps1"
 windows = pytest.mark.skipif(sys.platform != "win32", reason="needs Windows PowerShell")
@@ -201,13 +202,15 @@ def test_a_run_leaves_one_line_in_the_log_and_the_log_stays_short(tmp_path):
     folder.mkdir()
     (folder / "log.txt").write_text("".join(f"2026-12-01 00:40:00 line {n}\n" for n in range(600)), encoding="utf-8-sig")
     script = tmp_path / "pull-backups.ps1"
-    script.write_text(SCRIPT.read_text(encoding="utf-8-sig").replace("$IN_A_HURRY = 10, 30", "$IN_A_HURRY = 0, 0"), encoding="utf-8-sig")
-    done = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Server", "panel.invalid", "-Folder", str(folder), "-NoTask",
+    text = domain.stamp(SCRIPT.read_text(encoding="utf-8-sig"), domain.STAMPED["tools/pull_backups/pull-backups.ps1"], "panel.invalid")  # as with another setting
+    script.write_text(text.replace("$IN_A_HURRY = 10, 30", "$IN_A_HURRY = 0, 0"), encoding="utf-8-sig")
+    done = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Folder", str(folder), "-NoTask",
                            "-SshFolder", str(tmp_path / "ssh")], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     lines = (folder / "log.txt").read_text(encoding="utf-8-sig").splitlines()
     assert done.returncode == 1 and "NOT DONE" in lines[-1] and len(lines) < 460, done.stdout + done.stderr
     assert sum("did not work" in line for line in lines) == 2 and (folder / "program" / "pull-backups.ps1").is_file()  # installed all the same
     assert (tmp_path / "ssh" / "rebel_backup.pub").is_file() and "Log " in done.stdout
+    assert "  HostName panel.invalid\n" in (folder / "program" / "ssh_config").read_text() and "asks" not in done.stdout  # nobody types the address
 
 
 def test_the_two_files_work_without_the_project():

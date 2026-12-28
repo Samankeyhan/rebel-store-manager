@@ -21,6 +21,8 @@ as `logo.png` and change the one import in `components/brand.tsx`.
 - `appName`, `appNameShort` (under the home-screen icon, at most 12 letters), `appDescription`: the app's name on the screens.
 - `appNameEnglish`: what the black command windows and the API call the app.
 - `shopName`, `address`, `phone`: printed on the invoice; `shopName` is also in the dashboard's welcome.
+- `panelDomain`: the address of the app on a server, without `https://` and `www`. After a change run `python -m tools.server.domain`, which
+  writes it into the few files that cannot look it up (docs/RUNNING-server.md, section 5).
 - `themeColor`, `backgroundColor`: the phone's title bar and the opening screen; `#RRGGBB`.
 - `invoiceLogo`, `invoiceFooter`: pictures on the invoice, from the project folder. A missing file is left out.
 

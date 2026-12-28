@@ -18,7 +18,7 @@ if defined REBEL_DB goto python
 if not exist "data\moved-to-server.json" goto python
 echo THE APP WAS NOT STARTED: the shop's data is on the server now, and what is here is old.
 echo.
-echo   Work on the server, in the browser.
+echo   Work on the server, in the browser: https://rebelify.ir
 echo   To go back to this laptop: double-click back-to-laptop.cmd
 echo.
 pause

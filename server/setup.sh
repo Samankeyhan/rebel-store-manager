@@ -1,14 +1,14 @@
 #!/bin/bash
 # Sets up a fresh Ubuntu 24.04 server for the app. Run it from an unpacked release (docs/RUNNING-server.md):
 #
-#     sudo bash setup.sh --domain panel.example.ir
+#     sudo bash setup.sh
 #
 # It can be run again at any time: it changes only what is not as it should be, and says at the end how much that was.
 # It never touches the database, and never updates an installed app (that is rebel-update, which makes a backup first).
 # When another version is installed than the one it came with, it hands over to the setup.sh of that version.
 # Everything it installs comes from Ubuntu's own packages and from the release; GitHub, PyPI and npm are not needed.
+# The address of the app comes with the release too (manifest.json, from frontend/branding/brand.json); www.<address> leads to it.
 #
-#   --domain NAME        the address of the app (remembered after the first time)
 #   --mirror URL         take Ubuntu's packages from another mirror, e.g. http://mirror.arvancloud.ir/ubuntu
 #   --no-certificate     do not ask Let's Encrypt now (the browser will warn until a later run gets the certificate)
 #   --hsts SECONDS       how long browsers insist on a valid https (default 86400, one day; remembered)
@@ -60,10 +60,9 @@ as_rebel() { runuser -u rebel -- env HOME="$HOME_DIR" "$@"; }
 # ---------------------------------------------------------------- what was asked
 
 ARGS=("$@")
-DOMAIN="" HSTS="" MIRROR="" ACME_SERVER="" CERTIFICATE=yes
+HSTS="" MIRROR="" ACME_SERVER="" CERTIFICATE=yes
 while [ $# -gt 0 ]; do
     case $1 in
-        --domain)         DOMAIN=${2:?}; shift 2 ;;
         --mirror)         MIRROR=${2:?}; shift 2 ;;
         --hsts)           HSTS=${2:?}; shift 2 ;;
         --acme-server)    ACME_SERVER=${2:?}; shift 2 ;;
@@ -76,11 +75,11 @@ done
 saved() { [ -f $CONF/setup.conf ] && sed -n "s/^$1=//p" $CONF/setup.conf || true; }
 
 [ "$(id -u)" = 0 ] || die "run it as root:  sudo bash setup.sh ..."
-DOMAIN=${DOMAIN:-$(saved DOMAIN)}
+DOMAIN=$(sed -n 's/^ *"domain": "\([^"]*\)".*/\1/p' "$HERE/manifest.json" 2>/dev/null || true)
+WWW=www.$DOMAIN
 HSTS=${HSTS:-$(saved HSTS)}
 HSTS=${HSTS:-86400}
-[ -n "$DOMAIN" ] || die "say the address of the app:  sudo bash setup.sh --domain panel.example.ir"
-[[ $DOMAIN =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || die "--domain is only the name, in small letters, without https:// (got: $DOMAIN)"
+[[ $DOMAIN != www.* && $DOMAIN =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || die "this release does not say the address of the app (manifest.json). Run setup.sh from an unpacked release (make-release.cmd makes it)."
 [[ $HSTS =~ ^[0-9]+$ ]] || die "--hsts is a number of seconds"
 [ -z "$MIRROR" ] || [[ $MIRROR =~ ^https?://[A-Za-z0-9./_-]+$ ]] || die "--mirror is an address like http://mirror.arvancloud.ir/ubuntu"
 
@@ -300,18 +299,21 @@ done
 step "nginx"
 put_dir $TLS 700 root:root
 put_dir $WEBROOT 755 root:root
-if [ ! -f $TLS/placeholder/fullchain.pem ]; then
+# covers FILE NAME...: the certificate is good for these names
+covers() { local f=$1 n; shift; [ -f "$f" ] || return 1; for n; do openssl x509 -in "$f" -noout -checkhost "$n" | grep 'does match' >/dev/null || return 1; done; }
+if ! covers $TLS/placeholder/fullchain.pem "$DOMAIN" "$WWW"; then
     install -d -m 700 $TLS/placeholder
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj "/CN=$DOMAIN" \
-        -addext "subjectAltName=DNS:$DOMAIN" -keyout $TLS/placeholder/privkey.pem -out $TLS/placeholder/fullchain.pem 2>/dev/null
+        -addext "subjectAltName=DNS:$DOMAIN,DNS:$WWW" -keyout $TLS/placeholder/privkey.pem -out $TLS/placeholder/fullchain.pem 2>/dev/null
     changed "a self-signed certificate for the first minutes"
 fi
 if [ "$(rebel-certificate --prepare)" = new ]; then
     changed "the trust file for emergencies, $CONF/emergency.crt (docs/RUNNING-server.md, section 14)"
 fi
-[ -e $TLS/current ] || { ln -sfn $TLS/placeholder $TLS/current; changed "$TLS/current"; }
-
 reload_nginx=no
+# None yet, or one for the address of before.
+covers $TLS/current/fullchain.pem "$DOMAIN" || { ln -sfn $TLS/placeholder $TLS/current; changed "$TLS/current"; reload_nginx=yes; }
+
 put_file /etc/nginx/sites-available/rebel 644 root:root \
     < <(sed "s/@DOMAIN@/$DOMAIN/g; s/@HSTS@/$HSTS/g" "$HERE/files/nginx-site.conf") && reload_nginx=yes
 if [ "$(readlink /etc/nginx/sites-enabled/rebel || true)" != /etc/nginx/sites-available/rebel ]; then
@@ -343,23 +345,28 @@ fi
 step "Certificate"
 live=/etc/letsencrypt/live/$DOMAIN
 put_file /etc/letsencrypt/renewal-hooks/deploy/rebel-nginx 755 root:root <<< $'#!/bin/sh\nsystemctl reload nginx' || true
-if [ -f "$live/fullchain.pem" ] && openssl x509 -in "$live/fullchain.pem" -noout -checkend 0 >/dev/null; then
+new_certificate=no
+if covers "$live/fullchain.pem" "$DOMAIN" "$WWW" && openssl x509 -in "$live/fullchain.pem" -noout -checkend 0 >/dev/null; then
     ok "from Let's Encrypt, until $(openssl x509 -in "$live/fullchain.pem" -noout -enddate | cut -d= -f2)"
 elif [ $CERTIFICATE = no ]; then
     warn "no certificate was asked for (--no-certificate): browsers will warn. Run setup.sh again without it."
 else
-    # Does the name lead here, from the server's own view? Asking Let's Encrypt when it does not only wastes its few tries.
+    # Do both names lead here, from the server's own view? Asking Let's Encrypt when they do not only wastes its few tries.
     token=$(openssl rand -hex 16)
     install -d -m 755 $WEBROOT/.well-known/acme-challenge
     echo "$token" > "$WEBROOT/.well-known/acme-challenge/$token"
-    seen=$(curl -s -m 15 "http://$DOMAIN/.well-known/acme-challenge/$token" || true)
+    elsewhere=()
+    for name in "$DOMAIN" "$WWW"; do
+        [ "$(curl -s -m 15 "http://$name/.well-known/acme-challenge/$token" || true)" = "$token" ] ||
+            elsewhere+=("$name (it leads to: $(getent ahostsv4 "$name" | awk 'NR==1 {print $1}'))")
+    done
     rm -f "$WEBROOT/.well-known/acme-challenge/$token"
-    if [ "$seen" != "$token" ]; then
-        warn "$DOMAIN does not lead to this server yet (it leads to: $(getent ahostsv4 "$DOMAIN" | awk 'NR==1 {print $1}')).
-            Browsers will warn until it does. When the DNS record is there, run setup.sh again."
-    elif certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --webroot -w $WEBROOT -d "$DOMAIN" \
-            --key-type ecdsa ${ACME_SERVER:+--server "$ACME_SERVER"}; then
-        changed "a certificate from Let's Encrypt"
+    if [ ${#elsewhere[@]} -gt 0 ]; then
+        warn "does not lead to this server yet: $(printf '%s ' "${elsewhere[@]}")
+            Browsers will warn until both names do. When both DNS records are there (cloud off), run setup.sh again."
+    elif certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --webroot -w $WEBROOT \
+            --cert-name "$DOMAIN" --renew-with-new-domains -d "$DOMAIN" -d "$WWW" --key-type ecdsa ${ACME_SERVER:+--server "$ACME_SERVER"}; then
+        changed "a certificate from Let's Encrypt, for $DOMAIN and $WWW"; new_certificate=yes
     else
         warn "Let's Encrypt gave no certificate (see above). Browsers will warn; run setup.sh again later. If it cannot be reached
             for long: sudo rebel-certificate --emergency"
@@ -374,7 +381,7 @@ fi
 # Only the self-signed one is replaced: an emergency certificate that was switched on by hand stays.
 if [ -f "$live/fullchain.pem" ] && [ "$(readlink $TLS/current)" = $TLS/placeholder ]; then
     ln -sfn "$live" $TLS/current; systemctl reload nginx; changed "nginx uses the certificate of Let's Encrypt"
-fi
+elif [ $new_certificate = yes ]; then systemctl reload nginx; fi
 systemctl is-enabled -q certbot.timer || { systemctl enable -q --now certbot.timer; changed "automatic renewal"; }
 
 # ---------------------------------------------------------------- the end
@@ -384,6 +391,9 @@ through_nginx() { [ "$(curl -ks -m 10 -o /dev/null -w '%{http_code}' --resolve "
 for _ in 1 2 3 4 5; do through_nginx && break; sleep 3; done
 through_nginx || die "the app runs, but nginx does not reach it."
 ok "https://$DOMAIN/ answers on this server"
+leads_to=$(curl -ks -m 10 -o /dev/null -w '%{redirect_url}' --resolve "$WWW:443:127.0.0.1" "https://$WWW/" || true)
+[ "$leads_to" = "https://$DOMAIN/" ] || die "https://$WWW/ does not lead to https://$DOMAIN/ (but to: ${leads_to:-nothing})."
+ok "https://$WWW/ leads to it"
 
 say ""
 say "DONE. Changes made: $CHANGES. Warnings: ${#WARNINGS[@]}."

@@ -24,6 +24,7 @@ from typing import Callable
 
 from db.connection import PROJECT_ROOT
 from tools.run_app import frontend
+from tools.server import domain
 from tools.update_app.errors import CannotRun, Refused
 from tools.update_app.fsutil import sha256_file
 
@@ -159,6 +160,13 @@ def make(ctx: Ctx, branch: str = "main") -> Path:
     ctx.say(f"Version  : {commit[:10]}  {ctx.git('log', '-1', '--format=%s', commit)}")
     checkout(ctx, branch, commit)
     contents = server_files(ctx)
+    try:
+        address, wrong = domain.read(ctx.work), domain.out_of_step(ctx.work)
+    except ValueError as exc:
+        raise Refused(f"{domain.SETTING}: {exc}") from None
+    if wrong:
+        raise Refused(f"{', '.join(wrong)}: another address than {address}. Run: python -m tools.server.domain, and commit.")
+    ctx.say(f"Address  : https://{address}")
     ctx.say("Packages : downloading the Linux ones (once per list) ...")
     for wheel in wheels(ctx):
         contents[f"wheels/{wheel.name}"] = wheel.read_bytes()
@@ -171,7 +179,7 @@ def make(ctx: Ctx, branch: str = "main") -> Path:
     migrations = sorted(p.name for p in (ctx.work / "migrations").glob("[0-9]*.sql"))
     made = time.strftime("%Y-%m-%d", ctx.now())
     manifest = {"format": 1, "commit": commit, "branch": branch, "made": made, "schema": int(migrations[-1][:3]), "python": "3.12",
-                "github": github_name(ctx)}
+                "github": github_name(ctx), "domain": address}
     contents["manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
     sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(contents.items()))
     contents["SHA256SUMS"] = sums.encode()

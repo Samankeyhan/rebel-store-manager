@@ -219,12 +219,15 @@ def certificate(domain: str) -> tuple[int | None, str]:
     context = ssl.create_default_context()
     if emergency():
         context.load_verify_locations(TRUST)  # as the devices do that have this file
-    with socket.create_connection(("127.0.0.1", 443), timeout=10) as raw:
-        try:
-            with context.wrap_socket(raw, server_hostname=domain) as tls:
-                return int((ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]) - time.time()) / DAY), ""
-        except ssl.SSLCertVerificationError as exc:
-            return None, exc.verify_message
+    left = []
+    for name in (domain, f"www.{domain}"):
+        with socket.create_connection(("127.0.0.1", 443), timeout=10) as raw:
+            try:
+                with context.wrap_socket(raw, server_hostname=name) as tls:
+                    left.append(int((ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]) - time.time()) / DAY))
+            except ssl.SSLCertVerificationError as exc:
+                return None, f"{name}: {exc.verify_message}"
+    return min(left), ""
 
 
 def look_at_certificate(domain: str):
