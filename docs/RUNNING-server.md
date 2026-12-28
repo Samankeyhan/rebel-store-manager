@@ -67,7 +67,10 @@ scp "$env:USERPROFILE\.ssh\rebel_server.pub" root@1.2.3.4:owner.pub
 scp dist\rebel-release-<date>-<version>.tar root@1.2.3.4:
 ssh root@1.2.3.4
 ```
-The first time it asks whether you trust the server: type `yes`.
+The first time it asks whether you trust the server: compare the fingerprint with the one in the provider's panel, if it shows one, then type `yes`.
+
+**The provider put your key on the server already** (it logs you in with the key and refuses passwords)? Then add `-i "$env:USERPROFILE\.ssh\rebel_server"` after
+`scp` and `ssh` in these lines. The rest is the same.
 
 *server*
 ```bash
@@ -91,14 +94,18 @@ Host rebel
 ssh rebel
 ```
 
-If you are in, go back to the **first** window and switch passwords off:
+If you are in, add the spare key too (below) and log in with it once:
+`ssh -o IdentitiesOnly=yes -i "$env:USERPROFILE\.ssh\rebel_server_spare" rebeladmin@1.2.3.4`. Then go back to the **first** window and switch passwords off. The first line is a
+safety net: after 15 minutes the server takes the lock back by itself, also when your internet is gone.
 
 *server, the first window*
 ```bash
+systemd-run --on-active=15min --unit=rebel-ssh-undo /bin/bash /root/release/harden-ssh.sh undo
 bash harden-ssh.sh lock
 ```
 It refuses if it has not seen your key login, so it cannot lock you out. Then test `ssh rebel` once more in a new window **before** closing the
-first one. If that fails, type `bash harden-ssh.sh undo` in the first window.
+first one, with both keys. If that fails, type `bash harden-ssh.sh undo` in the first window. If both work, switch the safety net off, or the lock is gone after 15 minutes:
+`systemctl stop rebel-ssh-undo.timer`.
 
 Add the other keys (copy each with `scp FILE.pub rebel:`): `sudo bash /root/release/harden-ssh.sh add-key FILE.pub "shop staff laptop"`, and the same for
 `"spare"`. After section 6 the same command is also called `sudo rebel-ssh`; `sudo rebel-ssh list` shows who can log in.
@@ -107,7 +114,8 @@ Add the other keys (copy each with `scp FILE.pub rebel:`): `sudo bash /root/rele
 (the names that `list` shows).
 
 **Nobody can log in:** open the web console in the provider's panel, log in as `root` with the root password, and run
-`bash /root/release/harden-ssh.sh undo`. Then SSH accepts the root password again; solve the problem and run `lock` again.
+`bash /root/release/harden-ssh.sh undo`. Then SSH works again as the provider delivered it: `root` can log in, with the password, or only with the key that the provider
+put there when its image refuses passwords. Solve the problem and run `lock` again.
 
 ## 5. The address rebelify.ir
 
@@ -168,7 +176,7 @@ sudo rebel-users create
 It asks for a username, a name and a password (nothing shows while you type). The same command with `password` or `unlock` helps somebody who
 cannot log in. Then open **https://rebelify.ir**: the browser must show no warning, and the login page appears.
 
-This user is only for trying things out. On move day the shop's data replaces everything here, **users and passwords included**; the real
+This user is only for trying things out, and there is no command that deletes one: give it a strong password, because the page is public. On move day the shop's data replaces everything here, **users and passwords included**; the real
 accounts are made then (section 15, step 5).
 
 https://rebelify.ir/api/health shows `{"status":"ok","db":"ok"}` when the app and its database work. It needs no login and says nothing else.
@@ -197,7 +205,7 @@ brings back the old version **and the database from the backup**. If the install
 on a copy of the database first, and the update goes on only if everything passes there.
 
 - **The connection may break:** once you typed `YES`, the update runs on the server by itself. `ssh -t rebel sudo rebel-update --show` shows its messages.
-- **From GitHub instead of a file**, when GitHub can be reached from the server: add the file of `make-release.cmd` to a new release on the
+- **From GitHub instead of a file** (only for updates: the first setup needs the uploaded file), when GitHub can be reached from the server: add the file of `make-release.cmd` to a new release on the
   repository's page in the browser (*Releases* → *Draft a new release*), then `ssh -t rebel sudo rebel-update --from-github`. A broken download goes on
   where it stopped when you run it again.
 - **Try it first:** `ssh -t rebel sudo rebel-update --rehearse FILE.tar` runs the database changes on a copy and compares every figure. The app keeps
@@ -339,9 +347,12 @@ The settings are in `/etc/rebel/alerts.conf`; to stop the messages, write `CHANN
 |---|---|
 | Address | `https://rebelify.ir/api/health` |
 | Method | `GET` |
-| Phrase it must find | `"status":"ok"` |
-| Every | 5 minutes, or the shortest the plan has |
+| Phrase it must find | `"status":"ok"`, if the plan has this field (the free one has not) |
+| Every | 5 minutes, or the shortest the plan has (free: 10) |
 | Tell | your email or SMS |
+
+Without the phrase it is as good: the page answers with `200` only when it says `"status":"ok"`; when the app is down it is `502`.
+**Pause the monitor** while you try the emergency certificate (section 14): it does not know that certificate and would report the panel as down.
 
 [UptimeRobot](https://uptimerobot.com) does the same from abroad, but reports the server as down whenever the international internet is cut.
 
@@ -402,7 +413,7 @@ The trust file is no secret, and it cannot be misused to read your other traffic
 
 | Device | Steps |
 |---|---|
-| **Windows** (Chrome, Edge) | Double-click the file → *Install Certificate* → *Current User* → *Place all certificates in the following store* → *Browse* → **Trusted Root Certification Authorities** → *Next*, *Finish*, and *Yes* to the warning |
+| **Windows** (Chrome, Edge) | In PowerShell: `certutil -user -addstore Root "$env:USERPROFILE\Downloads\panel-emergency.crt"`, and *Yes* to the warning that names `Emergency rebelify.ir`. Or by hand: double-click the file → *Install Certificate* → *Current User* → *Place all certificates in the following store* → *Browse* → **Trusted Root Certification Authorities** → *Next*, *Finish*, *Yes*. With *Automatically select the store* it lands in the wrong place and does not count |
 | **Android** | *Settings* → *Security & privacy* → *More security settings* → *Encryption & credentials* → *Install a certificate* → **CA certificate** → *Install anyway* → choose the file. On Samsung: *Security and privacy* → *Other security settings* → *Install from device storage* → **CA certificate**. The names differ a little; searching the settings for "certificate" finds them. The phone needs a screen lock, and later shows a note that the network "may be monitored": that is about this file |
 | **iPhone** | Open the file (in *Files* or Bale, then *Share* → *Save to Files*, and tap it there) → *Allow*. Then *Settings* → *General* → *VPN & Device Management* → *Emergency panel...* → *Install*. **And then** *Settings* → *General* → *About* → *Certificate Trust Settings* → switch it on. Without this last step it does not count |
 
@@ -415,7 +426,20 @@ The trust file is no secret, and it cannot be misused to read your other traffic
    ```powershell
    ssh -t rebel sudo rebel-certificate --normal
    ```
-   A device that shows a warning in between does not have the file yet.
+   A device that shows a warning in between does not have the file yet, or on an iPhone the last step is missing. Close the browser completely before each try, or it
+   goes on with its old connection. To be sure on a PC: the icon beside the address → *Connection is secure* → *Certificate is valid* says *Emergency rebelify.ir*.
+   Pause the uptime monitor meanwhile (section 12). A message in the Bale group that the emergency certificate is not needed is right.
+
+**One more device later, without switching the server.** All devices get the same certificate from the server, so a full try with one device alone is not possible. But what can
+go wrong is on the device, and can be seen there:
+
+| Device | It is right when |
+|---|---|
+| **Windows** | `certutil -user -store Root "Emergency rebelify.ir"` in PowerShell shows the certificate, and not *Object was not found* |
+| **iPhone** | *Settings* → *General* → *About* → *Certificate Trust Settings* shows *Emergency rebelify.ir*, **switched on** |
+| **Android** | *Encryption & credentials* → *Trusted credentials* → *User* shows it |
+
+For the full try, switch for a minute when nobody works, as in step 3. Installing the file changes nothing else on a device: on the shop laptop, the old app and its data go on as before.
 
 ### In a long cut
 
@@ -719,7 +743,7 @@ ssh -t rebel sudo rebel-backup
 <div dir="rtl">
 
 خطی که با `Backup daily-` شروع می‌شود یعنی انجام شد. بعد روی **pull-backups.cmd** دوبار کلیک کنید تا یک نسخه به لپ‌تاپ شما هم بیاید. (سرور خودش هر
-شش ساعت پشتیبان می‌گیرد و لپ‌تاپ شما هر ساعت آن را برمی‌دارد؛ این کار فقط برای خاطرجمعی است.)
+شش ساعت پشتیبان می‌گیرد و اگر روی لپ‌تاپ شما pull-backups نصب باشد، آن هم هر شش ساعت آن را برمی‌دارد؛ این کار فقط برای خاطرجمعی است.)
 
 ### ۴. هشدار گواهی، وقتی اینترنت بین‌الملل مدت زیادی قطع بوده
 
