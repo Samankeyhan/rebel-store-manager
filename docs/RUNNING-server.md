@@ -535,13 +535,15 @@ It checks the file and shows **when the backup was made, the newest invoice and 
 asks for the passphrase of your key twice; the server shows the same again beside what is there now. Right? Type `RESTORE`. Anything else cancels.
 The end must be `MOVED in ...`.
 
-**5. The three accounts.** The old data has no users, and the trial user of setup day is gone. First the two «مدیر», you and the shop staff; run this
-once for each. It asks for a username, a name and a password, which does not show while it is typed:
+**5. The three accounts.** The old data has no users, and the trial user of setup day is gone. First your own «مدیر». It asks for a username, a name and a password, which
+does not show while it is typed:
 ```powershell
 ssh -t rebel sudo rebel-users create
 ```
-Then the «بازدیدکننده»: log in at https://rebelify.ir, open the users screen («کاربران») and add them there with that role. The app shows a one-time password: give it
-to them; they choose their own at the first login. They can see everything and change nothing.
+The other two are made in the app, so that nobody knows the password of somebody else: log in at https://rebelify.ir, open the users screen («کاربران»), «کاربر جدید», and
+add the shop staff as «مدیر» and the third person as «بازدیدکننده» (they can see everything and change nothing). The app shows a one-time password for each, only once, good for
+3 days: give it to them privately; they choose their own at the first login. (`rebel-users create` cannot make a one-time password.) Everybody can change their own password later: the
+round icon of a person in the top bar → «تغییر رمز».
 
 **6. Compare.** Open https://rebelify.ir and look at the figures of step 1; open the PDF of the last invoice. The shop staff do the same on a phone.
 Then double-click `pull-backups.cmd` on both PCs: it must fetch the new backup.
