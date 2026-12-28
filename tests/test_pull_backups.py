@@ -1,5 +1,5 @@
 """tools/pull_backups/pull-backups.ps1: the functions of the real script, in the Windows PowerShell of the PCs. Only the connection is played:
-Invoke-Sftp reads a folder. Real SSH, the hourly command and the popup were tried by hand (docs/RUNNING-server.md)."""
+Invoke-Sftp reads a folder. Real SSH, the scheduled task, two PCs and the popup were tried by hand (docs/RUNNING-server.md)."""
 
 import hashlib
 import json
@@ -19,20 +19,27 @@ PLAY = r"""
 $ErrorActionPreference = 'Stop'
 . '{script}'
 $Folder = '{pc}'; $Database = "$Folder\database"; $Rebuild = "$Folder\rebuild"; $Program = "$Folder\program"; $Incoming = "$Program\incoming"
-$LogFile = "$Program\log.txt"; $StateFile = "$Program\state.json"; $Quiet = $true; $script:Fetched = 0; $script:Damaged = @()
+$LogFile = "$Folder\log.txt"; $StateFile = "$Program\state.json"; $Quiet = $true; $script:Fetched = 0; $script:Removed = 0; $script:Damaged = @()
 $env:REBEL_NO_POPUP = '1'
 $Database, $Rebuild, $Incoming | ForEach-Object {{ New-Item -ItemType Directory -Force -Path $_ | Out-Null }}
-$script:Calls = 0
-function Invoke-Sftp([string[]]$Commands) {{
+$script:Calls = 0; $script:Receipts = 0; $script:Waited = @()
+function Start-Sleep([int]$Seconds) {{ $script:Waited += $Seconds }}
+function Invoke-Sftp([string[]]$Commands, [string]$As = 'backups') {{
     $script:Calls++; $out = @()
+    if ($script:Calls -le $DownFor) {{ return @{{ Code = 255; Out = @(); Err = $Trouble }} }}
+    if ($As -eq 'receipt') {{ $script:Receipts++; return @{{ Code = 0; Out = @(); Err = '' }} }}
     foreach ($command in $Commands) {{
         if ($command -match '^ls -1 (\w+)$') {{ $where = $Matches[1]; $out += "sftp> $command"; $out += @(Get-ChildItem "{server}\$where" | ForEach-Object {{ "$where/$($_.Name)" }}) }}
-        elseif ($command -match '^get (.+)$') {{ Copy-Item "{server}\$($Matches[1])" $Incoming }}
-        if ($script:Calls -eq $CutAt) {{ return @{{ Code = 255; Out = $out; Err = 'Connection closed' }} }}
+        elseif ($command -match '^get (\S+)(?: (\S+))?$') {{
+            $to = Join-Path $Incoming $(if ($Matches[2]) {{ $Matches[2] }} else {{ Split-Path -Leaf $Matches[1] }})
+            Copy-Item "{server}\$($Matches[1])" $to
+            if ($script:Calls -eq $CutAt) {{ [IO.File]::WriteAllBytes($to, [byte[]](1, 2)) }}   # the connection breaks in the middle of the file
+        }}
+        if ($script:Calls -eq $CutAt) {{ $script:Half = @(Get-ChildItem $Incoming | ForEach-Object {{ $_.Name }}); return @{{ Code = 255; Out = $out; Err = 'Connection closed' }} }}
     }}
     return @{{ Code = 0; Out = $out; Err = '' }}
 }}
-$CutAt = 0
+$CutAt = 0; $DownFor = 0; $Trouble = 'Connection timed out'
 {body}
 """
 
@@ -100,22 +107,72 @@ def test_a_connection_that_breaks_keeps_what_arrived(pc):
 
 
 @windows
-def test_old_copies_are_thinned_out_by_their_own_age(pc):
+def test_a_half_file_never_looks_like_a_backup(pc):
+    put(pc.server / "database", "daily-2026-12-26-061900.db", b"0123456789")
+    out = pc("$CutAt = 2; try { Copy-Backups } catch { }; $script:Half")
+    assert out.split() == ["daily-2026-12-26-061900.db.part"] and not list((pc.here / "database").iterdir())
+    pc("Copy-Patiently @(1)")
+    assert names(pc.here / "database") == {"daily-2026-12-26-061900.db"} and not list((pc.here / "program" / "incoming").iterdir())
+
+
+@windows
+def test_it_only_downloads_what_it_does_not_have(pc):
+    for hour in range(4):
+        put(pc.server / "database", f"daily-2026-12-26-0{hour}1900.db", str(hour).encode())
+    pc("Copy-Backups")
+    put(pc.server / "database", "daily-2026-12-26-041900.db", b"4")
+    (pc.server / "database" / "daily-2026-12-26-001900.db").write_bytes(b"would be refused if it were fetched again")
+    assert pc("Copy-Backups; $script:Fetched").strip() == "1"
+
+
+@windows
+@pytest.mark.parametrize("down, trouble, waits, receipts, done", [
+    (0, "", [], 1, True), (2, "Connection timed out", [60, 300], 1, True), (99, "Could not resolve hostname", [60, 300, 900], 0, False),
+    (99, "Permission denied (publickey)", [], 0, False), (99, "Host key verification failed", [], 0, False)])
+def test_a_bad_connection_is_tried_again_after_a_while(pc, down, trouble, waits, receipts, done):
+    put(pc.server / "database", "daily-2026-12-26-061900.db")
+    found = json.loads(pc(f"$DownFor = {down}; $Trouble = '{trouble}'; $done = $true; try {{ Copy-Patiently $PATIENT }} catch {{ $done = $false }}; "
+                          "@{ waits = $script:Waited; receipts = $script:Receipts; done = $done } | ConvertTo-Json"))
+    assert (found["waits"], found["receipts"], found["done"]) == (waits, receipts, done)
+    assert bool(names(pc.here / "database")) == done
+    log = pc.here / "log.txt"
+    assert (log.read_text(encoding="utf-8-sig").count("Again in") if log.exists() else 0) == len(waits)
+
+
+@windows
+def test_the_server_hears_of_it_only_when_everything_is_here(pc):
+    put(pc.server / "database", "daily-2026-12-26-061900.db")
+    put(pc.server / "database", "daily-2026-12-26-121900.db", good=False)
+    out = pc("try { Copy-Patiently @(1) } catch { $_.Exception.Message }; $script:Receipts")
+    assert "do not match" in out and out.split()[-1] == "0"
+
+
+@windows
+def test_copies_older_than_four_weeks_are_deleted(pc):
     body = """
-$all = 0..400 | ForEach-Object { $day = [datetime]::new(2026, 12, 27).AddDays(-$_); 0, 6, 12, 18 | ForEach-Object { 'daily-' + $day.AddHours($_).ToString('yyyy-MM-dd-HHmmss') + '.db' } }
+$all = 0..60 | ForEach-Object { $day = [datetime]::new(2026, 12, 27).AddDays(-$_); 0, 6, 12, 18 | ForEach-Object { 'daily-' + $day.AddHours($_).ToString('yyyy-MM-dd-HHmmss') + '.db' } }
 $kept = @(Select-Kept $all ([datetime]::new(2026, 12, 27, 20, 0, 0)))
 $again = @(Select-Kept $kept ([datetime]::new(2026, 12, 27, 20, 0, 0)))
 $future = @(Select-Kept $all ([datetime]::new(2036, 1, 1)))
 $past = @(Select-Kept ($all + 'daily-2035-01-01-000000.db') ([datetime]::new(2026, 12, 27, 20, 0, 0)))
-@{ kept = $kept; again = $again.Count; future = $future.Count; past = $past.Count; none = @(Select-Kept @('notes.txt') (Get-Date)).Count } | ConvertTo-Json
+$rare = @(Select-Kept @($all | Where-Object { $_ -match '-180000' } | Select-Object -Last 20) (Get-Date))
+@{ kept = $kept; again = $again.Count; future = $future.Count; past = $past.Count; rare = $rare.Count; none = @(Select-Kept @('notes.txt') (Get-Date)).Count } | ConvertTo-Json
 """
     found = json.loads(pc(body))
     kept = found["kept"]
-    assert found["again"] == found["future"] == len(kept) and found["none"] == 0  # stable, whatever the clocks say
+    assert len(kept) == 28 * 4 + 1 and min(kept) == "daily-2026-11-29-180000.db" and found["none"] == 0
+    assert found["again"] == found["future"] == len(kept) and found["rare"] == 20  # stable, whatever the clocks say; ages count from the newest copy
     assert abs(found["past"] - len(kept)) <= 2  # one file from the future does not make all others old
-    assert len([n for n in kept if n >= "daily-2026-12-14"]) == 14 * 4
-    assert len([n for n in kept if n.startswith("daily-2026-11-1")]) == 10  # one a day
-    assert len([n for n in kept if n < "daily-2026-10-01"]) == 11 and "daily-2026-03-31-180000.db" in kept  # the last one of each month
+
+
+@windows
+def test_old_copies_go_with_their_checksums(pc):
+    pc("")
+    for day in range(1, 11):
+        put(pc.here / "database", f"daily-2026-10-{day:02}-061900.db")
+        put(pc.server / "database", f"daily-2026-12-{day:02}-061900.db")
+    assert pc("Copy-Backups; $script:Removed").strip() == "10"
+    assert len(list((pc.here / "database").iterdir())) == 20 and all("2026-12" in name for name in names(pc.here / "database"))
 
 
 @windows
@@ -123,16 +180,34 @@ $past = @(Select-Kept ($all + 'daily-2035-01-01-000000.db') ([datetime]::new(202
 def test_when_it_warns(pc, hours, failures, warned, expected):
     day = "(Get-Date -Format 'yyyy-MM-dd')" if warned else "''"
     pc(f"Show-Warning @{{ failures = {failures}; warned = {day} }} ('daily-' + (Get-Date).AddHours(-{hours}).ToString('yyyy-MM-dd-HHmmss') + '.db')")
-    log = pc.here / "program" / "log.txt"
+    log = pc.here / "log.txt"
     assert (log.exists() and "WARNING" in log.read_text(encoding="utf-8-sig")) == expected
 
 
 @windows
-def test_the_hourly_task_catches_up_and_shows_no_window(pc):
-    out = pc("$p = Get-TaskParts; $p.Action.Execute; $p.Action.Arguments; $p.Trigger.Repetition.Interval; $p.Settings.StartWhenAvailable; $p.Settings.DisallowStartIfOnBatteries")
-    execute, arguments, every, catches_up, only_on_power = out.split("\n")[:5]
-    assert execute.strip().endswith("conhost.exe") and arguments.startswith("--headless powershell.exe") and "-Quiet" in arguments
-    assert (every.strip(), catches_up.strip(), only_on_power.strip()) == ("PT1H", "True", "False")
+def test_the_scheduled_task_catches_up_and_shows_no_window(pc):
+    found = json.loads(pc("""$p = Get-TaskParts; @{ execute = $p.Action.Execute; arguments = $p.Action.Arguments; start = ([datetime]$p.Trigger[0].StartBoundary).ToString('HH:mm')
+every = $p.Trigger[0].Repetition.Interval; logon = $p.Trigger[1].CimClass.CimClassName; catches_up = $p.Settings.StartWhenAvailable; only_on_power = $p.Settings.DisallowStartIfOnBatteries
+only_online = $p.Settings.RunOnlyIfNetworkAvailable } | ConvertTo-Json"""))
+    assert found["execute"].endswith("conhost.exe") and found["arguments"].startswith("--headless powershell.exe") and found["arguments"].endswith("-Quiet")
+    assert (found["every"], found["start"], found["catches_up"], found["logon"]) == ("PT6H", "00:40", True, "MSFT_TaskLogonTrigger")
+    assert not found["only_on_power"] and not found["only_online"]  # the script itself waits for the connection
+
+
+@windows
+def test_a_run_leaves_one_line_in_the_log_and_the_log_stays_short(tmp_path):
+    """The script as a whole, on a PC that cannot reach its server (.invalid is never an address)."""
+    folder = tmp_path / "copies"
+    folder.mkdir()
+    (folder / "log.txt").write_text("".join(f"2026-12-01 00:40:00 line {n}\n" for n in range(600)), encoding="utf-8-sig")
+    script = tmp_path / "pull-backups.ps1"
+    script.write_text(SCRIPT.read_text(encoding="utf-8-sig").replace("$IN_A_HURRY = 10, 30", "$IN_A_HURRY = 0, 0"), encoding="utf-8-sig")
+    done = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Server", "panel.invalid", "-Folder", str(folder), "-NoTask",
+                           "-SshFolder", str(tmp_path / "ssh")], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    lines = (folder / "log.txt").read_text(encoding="utf-8-sig").splitlines()
+    assert done.returncode == 1 and "NOT DONE" in lines[-1] and len(lines) < 460, done.stdout + done.stderr
+    assert sum("did not work" in line for line in lines) == 2 and (folder / "program" / "pull-backups.ps1").is_file()  # installed all the same
+    assert (tmp_path / "ssh" / "rebel_backup.pub").is_file() and "Log " in done.stdout
 
 
 def test_the_two_files_work_without_the_project():

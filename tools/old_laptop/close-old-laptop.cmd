@@ -61,13 +61,25 @@ function Say([string]$Text) {
     [Windows.Forms.Application]::DoEvents()
 }
 
-function Show-Box([string]$Text, [string]$Buttons, [string]$Icon) {
-    [Windows.Forms.MessageBox]::Show($script:form, $Text, $TITLE, $Buttons, $Icon, 'Button2', 'RightAlign, RtlReading')
+# Not Windows' own message box: its buttons speak the language of Windows, and the texts here say «بله». True for the first button.
+function Show-Box([string]$Text, [string[]]$Buttons) {
+    $dialog = New-Object Windows.Forms.Form -Property @{ Text = $TITLE; StartPosition = 'CenterParent'; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false
+        RightToLeft = 'Yes'; RightToLeftLayout = $true; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'; Font = $script:box.Font }
+    $rows = New-Object Windows.Forms.FlowLayoutPanel -Property @{ FlowDirection = 'TopDown'; WrapContents = $false; AutoSize = $true; Padding = 16 }
+    $rows.Controls.Add((New-Object Windows.Forms.Label -Property @{ Text = $Text; AutoSize = $true; MaximumSize = (New-Object Drawing.Size 560, 0); Margin = 8 }))
+    $line = New-Object Windows.Forms.FlowLayoutPanel -Property @{ AutoSize = $true; Margin = 8 }
+    foreach ($name in $Buttons) {
+        $button = New-Object Windows.Forms.Button -Property @{ Text = $name; AutoSize = $true; MinimumSize = (New-Object Drawing.Size 110, 36); DialogResult = $(if ($name -eq $Buttons[0]) { 'Yes' } else { 'No' }) }
+        $line.Controls.Add($button)
+    }
+    $rows.Controls.Add($line); $dialog.Controls.Add($rows)
+    $dialog.ActiveControl = $button; $dialog.CancelButton = $button   # Enter, Escape and the cross mean the last one: «خیر»
+    return $dialog.ShowDialog($script:form) -eq 'Yes'
 }
 
 function Confirm-Step([string]$Text) {
     if ($console) { Write-Host $Text; return $option.ContainsKey('--yes') }
-    return (Show-Box $Text 'YesNo' 'Question') -eq 'Yes'
+    return Show-Box $Text 'بله', 'خیر'
 }
 
 # A refusal or failure that has its own Persian words. Anything else that is thrown is a surprise, and is told as one.
@@ -255,7 +267,7 @@ try {
     $text = if ($known) { $_.Exception.Message } else { "یک خطای پیش‌بینی‌نشده پیش آمد:`n$($_.Exception.Message)`nاز این صفحه عکس بگیرید و برای مدیر بفرستید." }
     if ($touched) { $text += "`n`nلپ‌تاپ بسته نشده و اطلاعات فروشگاه دست نخورده است. برنامه مثل قبل با start-rebel باز می‌شود." }
     Say "انجام نشد.`n$text"
-    if (-not $console) { [void](Show-Box "انجام نشد.`n`n$text" 'OK' 'Warning') }
+    if (-not $console) { [void](Show-Box "انجام نشد.`n`n$text" 'باشه') }
 } finally { $script:busy = $false }
 if (-not $console) {
     Say 'این پنجره را می‌توانید ببندید.'

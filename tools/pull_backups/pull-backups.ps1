@@ -1,25 +1,32 @@
 ﻿<#
-Keeps copies of the server's backups on this computer (docs\RUNNING-server.md). pull-backups.cmd starts it; the first run sets it up.
+Keeps copies of the server's backups on this computer (docs\RUNNING-server.md). pull-backups.cmd starts it; the first run sets it up, and from
+then on Windows runs it every 6 hours, without a window. A run that was missed (off, asleep) is made up for as soon as the computer is on.
 
-  pull-backups.cmd                    copy what is new now
-  pull-backups.cmd -Status            what is here, and how old it is
+  pull-backups.cmd                    copy what is new now (the first time: install)
+  pull-backups.cmd -Status            what is here, how old it is, and when it runs next
+  pull-backups.cmd -Uninstall         no longer copy by itself (the copies stay)
   pull-backups.cmd -SendTo root@IP    send what a rebuild needs to an empty server
   pull-backups.cmd -NewServer         the server was rebuilt: accept its new identity
-  pull-backups.cmd -Remove            stop the hourly copy (the copies stay)
 
-It logs in with a key of its own that can only read the backups. Nothing here is deleted because the server has it no longer; copies are thinned
-out by their age only: all of 14 days, one a day for 60 days, one a month for ever. It uses nothing but Windows, no Python.
-Exit codes: 0 done, 1 not done (the server was not reached, or not allowed yet), 2 it could not run.
+It logs in with a key of its own that can only read the backups. A file arrives as *.part and gets its name only when it matches its checksum.
+Copies older than 4 weeks are deleted, counted from the newest one, so nothing goes while the server makes none. When all is here it logs in once
+more, as a user that can do nothing: that is how the server knows (rebel-watch). log.txt in the folder of the copies has a line for every run.
+It uses nothing but Windows, no Python. Exit codes: 0 done, 1 not done (the server was not reached, or not allowed yet), 2 it could not run.
 #>
-param([string]$Server, [int]$Port, [string]$Folder, [string]$SendTo, [switch]$Status, [switch]$NewServer, [switch]$Remove,
+param([string]$Server, [int]$Port, [string]$Folder, [string]$SendTo, [switch]$Status, [switch]$NewServer, [Alias('Remove')][switch]$Uninstall,
       [switch]$Quiet, [switch]$NoTask, [string]$SshFolder)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
-$ALL_DAYS = 14; $DAILY_DAYS = 60       # after that one a month, for ever
+$KEEP_DAYS = 28
 $ALWAYS = 8                            # the newest ones stay whatever the clock says
 $RELEASE_COUNT = 2
-$OLD_HOURS = 26; $FAILURES = 3         # when to warn: the newest copy is this old, and this many tries in a row did not work
+$EVERY_HOURS = 6; $AT_MINUTE = 40      # the server makes its backups at 00:20, 06:20, 12:20 and 18:20
+$PATIENT = 60, 300, 900                # seconds between the tries, when nobody is waiting for it
+$IN_A_HURRY = 10, 30                   # and when somebody is
+$NO_USE = 'does not know the key|another one than before'   # trying again does not help
+$OLD_HOURS = 26; $FAILURES = 3         # when to warn: the newest copy is this old, and this many runs in a row did not work
+$LOG_LINES = 500
 $TASK_NAME = 'rebel-backups'
 $BACKUP_NAME = '^daily-(\d{4}-\d{2}-\d{2}-\d{6})\.db$'
 $RELEASE_NAME = '^rebel-release-[\w.-]+\.tar$'
@@ -35,13 +42,8 @@ function Select-Kept([string[]]$Names, [datetime]$Now) {
     if (-not $sorted) { return }
     $from = Get-Moment $sorted[0]
     if ($from -gt $Now.AddDays(1)) { $from = $Now }
-    $taken = @{}; $number = 0
-    foreach ($name in $sorted) {
-        $moment = Get-Moment $name; $age = ($from - $moment).TotalDays; $number++
-        if ($number -le $ALWAYS -or $age -le $ALL_DAYS) { $name; continue }
-        $slot = if ($age -le $DAILY_DAYS) { $moment.ToString('yyyy-MM-dd') } else { $moment.ToString('yyyy-MM') }
-        if (-not $taken.ContainsKey($slot)) { $taken[$slot] = $true; $name }
-    }
+    $number = 0
+    foreach ($name in $sorted) { $number++; if ($number -le $ALWAYS -or ($from - (Get-Moment $name)).TotalDays -le $KEEP_DAYS) { $name } }
 }
 
 function Say([string]$Text) {
@@ -63,10 +65,10 @@ function Write-Json([string]$Path, $Data) {
 }
 
 # Runs commands on the server's folder of backups. Returns its exit code and what it said.
-function Invoke-Sftp([string[]]$Commands) {
+function Invoke-Sftp([string[]]$Commands, [string]$As = 'backups') {
     $batch = Join-Path $Program 'batch.txt'; $out = Join-Path $Program 'out.txt'; $err = Join-Path $Program 'err.txt'
     [IO.File]::WriteAllText($batch, ($Commands -join "`n") + "`n", $UTF8)
-    $arguments = "-F `"$SshConfig`" -b `"$batch`" backups"
+    $arguments = "-F `"$SshConfig`" -b `"$batch`" $As"
     $run = Start-Process -FilePath $Sftp -ArgumentList $arguments -WorkingDirectory $Incoming -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
     return @{ Code = $run.ExitCode; Out = @(Get-Content -LiteralPath $out -Encoding UTF8); Err = (@(Get-Content -LiteralPath $err -Encoding UTF8) -join "`n") }
 }
@@ -79,26 +81,28 @@ function Get-Why([string]$Text) {
     return ($Text -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1)
 }
 
-function Test-Whole([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path) -or -not (Test-Path -LiteralPath "$Path.sha256")) { return $false }
-    $expected = ([string](Get-Content -LiteralPath "$Path.sha256" -TotalCount 1)).Split(' ')[0]
-    return $expected -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -eq $expected
+function Test-Whole([string]$Path, [string]$Suffix = '') {
+    if (-not (Test-Path -LiteralPath "$Path$Suffix") -or -not (Test-Path -LiteralPath "$Path.sha256$Suffix")) { return $false }
+    $expected = ([string](Get-Content -LiteralPath "$Path.sha256$Suffix" -TotalCount 1)).Split(' ')[0]
+    return $expected -and (Get-FileHash -LiteralPath "$Path$Suffix" -Algorithm SHA256).Hash -eq $expected
 }
+
+function Clear-Incoming { Get-ChildItem -LiteralPath $Incoming | Remove-Item -Force }
 
 # Fetches files in small groups, so that a connection that breaks costs little. A file counts only when it matches its checksum.
 function Receive-Files([string]$From, [string[]]$Names, [string]$To) {
     for ($first = 0; $first -lt $Names.Count; $first += 5) {
         $group = @($Names[$first..([Math]::Min($first + 4, $Names.Count - 1))])
-        Get-ChildItem -LiteralPath $Incoming | Remove-Item -Force
-        $result = Invoke-Sftp @($group | ForEach-Object { "get $From/$_"; "get $From/$_.sha256" })
+        Clear-Incoming
+        $result = Invoke-Sftp @($group | ForEach-Object { "get $From/$_ $_.part"; "get $From/$_.sha256 $_.sha256.part" })
         foreach ($name in $group) {
             $file = Join-Path $Incoming $name
-            if (Test-Whole $file) {
-                Move-Item -LiteralPath $file -Destination (Join-Path $To $name) -Force
-                Move-Item -LiteralPath "$file.sha256" -Destination (Join-Path $To "$name.sha256") -Force
+            if (Test-Whole $file '.part') {
+                Move-Item -LiteralPath "$file.part" -Destination (Join-Path $To $name) -Force
+                Move-Item -LiteralPath "$file.sha256.part" -Destination (Join-Path $To "$name.sha256") -Force
                 $script:Fetched++
-                Say "  $name"
-            } elseif ($result.Code -eq 0) { $script:Damaged += $name; Say "  DAMAGED, not kept: $name" }
+                if (-not $Quiet) { Write-Host "  $name" }
+            } elseif ($result.Code -eq 0) { $script:Damaged += $name; Say "damaged, not kept: $name" }
         }
         if ($result.Code -ne 0) { throw (Get-Why $result.Err) }
     }
@@ -119,13 +123,13 @@ function Copy-Backups {
     $kept = @(Select-Kept (@($here) + @($offered) | Select-Object -Unique) (Get-Date))
     Receive-Files 'database' @($kept | Where-Object { $here -notcontains $_ }) $Database   # the newest first
     foreach ($name in $here) {
-        if ($kept -notcontains $name) { Remove-Item -LiteralPath (Join-Path $Database $name), (Join-Path $Database "$name.sha256") -Force; Say "  too old, removed: $name" }
+        if ($kept -notcontains $name) { Remove-Item -LiteralPath (Join-Path $Database $name), (Join-Path $Database "$name.sha256") -Force; $script:Removed++ }
     }
 
     $releases = @($there.rebuild | Where-Object { $_ -match $RELEASE_NAME -and $there.rebuild -contains "$_.sha256" -and -not (Test-Path -LiteralPath (Join-Path $Rebuild "$_.sha256")) })
     Receive-Files 'rebuild' $releases $Rebuild
     if ($there.rebuild -contains 'certificate.tar.sha256') {
-        Get-ChildItem -LiteralPath $Incoming | Remove-Item -Force
+        Clear-Incoming
         $got = Invoke-Sftp @('get rebuild/certificate.tar.sha256')
         if ($got.Code -ne 0) { throw (Get-Why $got.Err) }
         $mine = Join-Path $Rebuild 'certificate.tar.sha256'
@@ -136,6 +140,25 @@ function Copy-Backups {
     Get-ChildItem -LiteralPath $Rebuild -File | Where-Object { $_.Name -match $RELEASE_NAME } | Sort-Object LastWriteTime -Descending | Select-Object -Skip $RELEASE_COUNT |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName, "$($_.FullName).sha256" -Force -ErrorAction SilentlyContinue }
     if ($script:Damaged) { throw "these files on the server do not match their checksums: $($script:Damaged -join ', ')" }   # all others are here
+}
+
+# The server cannot see whether a copy arrived whole. This login, which can do nothing else, tells it that all is here.
+function Confirm-Copies {
+    $told = Invoke-Sftp @('pwd') 'receipt'
+    if ($told.Code -ne 0) { throw "all backups are here, but the server could not be told: $(Get-Why $told.Err)" }
+}
+
+function Copy-Patiently([int[]]$Gaps) {
+    for ($try = 1; ; $try++) {
+        $script:Damaged = @()
+        try { Copy-Backups; Confirm-Copies; return }
+        catch {
+            $why = "$($_.Exception.Message)"
+            if ($try -gt $Gaps.Count -or $why -match $NO_USE) { throw }
+            Say "try $try did not work: $why. Again in $($Gaps[$try - 1]) seconds."
+            Start-Sleep -Seconds $Gaps[$try - 1]
+        } finally { Clear-Incoming }
+    }
 }
 
 # Tells the person at this computer, at most once a day.
@@ -159,15 +182,25 @@ function Get-TaskParts {
     $line = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Program 'pull-backups.ps1')`" -Folder `"$Folder`" -Quiet"
     return @{
         Action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\conhost.exe') -Argument $line
-        Trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(60) -RepetitionInterval (New-TimeSpan -Hours 1)
-        # after the computer was off or asleep, the missed copy is made as soon as it is on
-        Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RunOnlyIfNetworkAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+        # at fixed times, and when this person logs in: Windows cannot make up for a missed run while nobody is logged in
+        Trigger = @((New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddMinutes($AT_MINUTE) -RepetitionInterval (New-TimeSpan -Hours $EVERY_HOURS)),
+                    (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"))
+        Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4)
     }
+}
+
+function Install-Task {
+    $copy = Join-Path $Program 'pull-backups.ps1'
+    if ($PSCommandPath -ne $copy) { Copy-Item -LiteralPath $PSCommandPath -Destination $copy -Force }
+    if ($NoTask) { return }
+    $parts = Get-TaskParts
+    Register-ScheduledTask -TaskName $TASK_NAME -Description 'Copies the backups of the panel to this computer' -Action $parts.Action -Trigger $parts.Trigger -Settings $parts.Settings -Force | Out-Null
 }
 
 function Write-SshConfig {
     $key = $KeyFile.Replace('\', '/'); $known = (Join-Path $Program 'known_hosts').Replace('\', '/')
-    $text = @("Host backups", "  HostName $($Settings['server'])", "  Port $($Settings['port'])", "  User rebel-pull", "  IdentityFile `"$key`"", "  IdentitiesOnly yes",
+    $text = @("Host backups", "  User rebel-pull", "Host receipt", "  User rebel-pulled",
+              "Host *", "  HostName $($Settings['server'])", "  Port $($Settings['port'])", "  IdentityFile `"$key`"", "  IdentitiesOnly yes",
               "  UserKnownHostsFile `"$known`"", "  StrictHostKeyChecking accept-new", "  BatchMode yes", "  ConnectTimeout 20", "  ServerAliveInterval 15", "  ServerAliveCountMax 4") -join "`n"
     [IO.File]::WriteAllText($SshConfig, $text + "`n", $UTF8)
 }
@@ -187,7 +220,7 @@ function Show-HowToAllow {
     Write-Host "Somebody who can log in to the server allows it, with a name for this computer (no spaces). On this computer, or after sending them the file:"
     Write-Host "  scp `"$KeyFile.pub`" rebel:backup.pub"
     Write-Host "  ssh -t rebel sudo rebel-ssh add-backup-key backup.pub owner-pc"
-    Write-Host "Then run pull-backups.cmd again."
+    Write-Host "Then run pull-backups.cmd again, or wait: it tries again by itself."
 }
 
 function Send-ForRebuild {
@@ -217,7 +250,9 @@ function Show-Status {
     Write-Host "Last copy  : $(if ($state['success']) { $state['success'] } else { 'never' })$(if ([int]$state['failures'] -gt 0) { ', since then ' + $state['failures'] + ' tries failed: ' + $state['why'] })"
     Write-Host "For rebuild: $(@(Get-ChildItem -LiteralPath $Rebuild -File | Where-Object { $_.Name -notlike '*.sha256' } | ForEach-Object { $_.Name }) -join ', ')"
     $task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
-    Write-Host "Every hour : $(if ($task) { 'yes' } else { 'NO - run pull-backups.cmd once more' })"
+    $next = if ($task) { ($task | Get-ScheduledTaskInfo).NextRunTime }
+    Write-Host "By itself  : $(if ($task) { "every $EVERY_HOURS hours$(if ($next) { ', next ' + $next.ToString('yyyy-MM-dd HH:mm') })" } else { 'NO - run pull-backups.cmd once more' })"
+    Write-Host "Log        : $LogFile"
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }   # the tests load the functions
@@ -227,8 +262,8 @@ if ($MyInvocation.InvocationName -eq '.') { return }   # the tests load the func
 if (-not $Folder) { $Folder = Join-Path $env:USERPROFILE 'rebel-backups' }
 $Folder = [IO.Path]::GetFullPath($Folder)
 $Database = Join-Path $Folder 'database'; $Rebuild = Join-Path $Folder 'rebuild'; $Program = Join-Path $Folder 'program'; $Incoming = Join-Path $Program 'incoming'
-$SettingsFile = Join-Path $Program 'settings.json'; $StateFile = Join-Path $Program 'state.json'; $LogFile = Join-Path $Program 'log.txt'; $SshConfig = Join-Path $Program 'ssh_config'
-$script:Fetched = 0; $script:Damaged = @(); $lock = $null
+$SettingsFile = Join-Path $Program 'settings.json'; $StateFile = Join-Path $Program 'state.json'; $LogFile = Join-Path $Folder 'log.txt'; $SshConfig = Join-Path $Program 'ssh_config'
+$script:Fetched = 0; $script:Removed = 0; $script:Damaged = @(); $lock = $null
 try {
     if (-not $SshFolder) { $SshFolder = Join-Path $env:USERPROFILE '.ssh' }
     $KeyFile = Join-Path $SshFolder 'rebel_backup'
@@ -236,9 +271,10 @@ try {
     if (-not (Test-Path (Join-Path $OpenSsh 'sftp.exe'))) { throw 'Windows has no OpenSSH here: Settings, Apps, Optional features, add "OpenSSH Client".' }
     $Sftp = Join-Path $OpenSsh 'sftp.exe'; $Scp = Join-Path $OpenSsh 'scp.exe'; $Keygen = Join-Path $OpenSsh 'ssh-keygen.exe'
 
-    if ($Remove) {
-        Unregister-ScheduledTask -TaskName $TASK_NAME -Confirm:$false -ErrorAction SilentlyContinue
-        Write-Host "The hourly copy is off. The copies stay in $Folder."; exit 0
+    if ($Uninstall) {
+        if (Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $TASK_NAME -Confirm:$false }
+        Write-Host "It no longer runs by itself. The copies stay in $Folder."
+        Write-Host "So that this computer may no longer read the backups either: ssh -t rebel sudo rebel-ssh remove-backup-key NAME"; exit 0
     }
     foreach ($path in $Database, $Rebuild, $Program, $Incoming) { if (-not (Test-Path -LiteralPath $path)) { New-Item -ItemType Directory -Path $path | Out-Null } }
     $Settings = Read-Json $SettingsFile
@@ -258,7 +294,7 @@ try {
 
     try { $lock = [IO.File]::Open((Join-Path $Program 'running.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
     catch { if (-not $Quiet) { Write-Host 'It is already running. Try again in a minute.' }; exit 1 }
-    if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 500KB) { Set-Content -LiteralPath $LogFile -Value (Get-Content -LiteralPath $LogFile -Tail 500 -Encoding UTF8) -Encoding UTF8 }
+    if (Test-Path -LiteralPath $LogFile) { $lines = @(Get-Content -LiteralPath $LogFile -Encoding UTF8); if ($lines.Count -gt $LOG_LINES) { Set-Content -LiteralPath $LogFile -Value $lines[(-$LOG_LINES + 50)..-1] -Encoding UTF8 } }
     Initialize-Key
     Write-SshConfig
     if ($NewServer) { Remove-Item -LiteralPath (Join-Path $Program 'known_hosts') -ErrorAction SilentlyContinue }
@@ -266,23 +302,19 @@ try {
     $state = Read-Json $StateFile; $code = 0
     if (-not $Quiet) { Write-Host "Copying the backups of $($Settings['server']) to $Folder ..." }
     try {
-        Copy-Backups
+        Copy-Patiently $(if ($Quiet) { $PATIENT } else { $IN_A_HURRY })
         $state['success'] = Get-Date -Format 'yyyy-MM-dd HH:mm'; $state['failures'] = 0; $state['why'] = ''
-        if ($script:Fetched) { Say "$($script:Fetched) new files." } elseif (-not $Quiet) { Write-Host 'Nothing new.' }
+        $all = @(Get-Here $Database $BACKUP_NAME | Sort-Object)
+        Say "OK: $(if ($script:Fetched) { "$($script:Fetched) new" } else { 'nothing new' }), $($all.Count) backups here, newest $(if ($all) { $all[-1] } else { 'none' })$(if ($script:Removed) { ", $($script:Removed) older than $KEEP_DAYS days deleted" })"
     } catch {
         $code = 1; $state['failures'] = [int]$state['failures'] + 1; $state['why'] = "$($_.Exception.Message)"
         Say "NOT DONE: $($state['why'])"
-        if (-not $Quiet -and $state['why'] -match 'does not know the key') { Show-HowToAllow }
     }
     Write-Json $StateFile $state
-    if ($code -eq 0 -and -not $Quiet) {
-        $copy = Join-Path $Program 'pull-backups.ps1'
-        if ($PSCommandPath -ne $copy) { Copy-Item -LiteralPath $PSCommandPath -Destination $copy -Force }
-        if (-not $NoTask) {
-            $parts = Get-TaskParts
-            Register-ScheduledTask -TaskName $TASK_NAME -Description 'Copies the backups of the panel to this computer' -Action $parts.Action -Trigger $parts.Trigger -Settings $parts.Settings -Force | Out-Null
-        }
+    if (-not $Quiet) {   # also when the server does not know this computer yet: once it does, all goes on by itself
+        Install-Task
         Write-Host ''; Show-Status
+        if ("$($state['why'])" -match '^the server does not know the key') { Show-HowToAllow }
     }
     $lock.Close(); $lock = $null
     if ($Quiet) { Show-Warning $state ([string](@(Get-Here $Database $BACKUP_NAME | Sort-Object)[-1])) }

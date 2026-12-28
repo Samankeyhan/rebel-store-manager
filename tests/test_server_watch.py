@@ -193,9 +193,16 @@ def test_no_answer_says_nothing_about_the_certificate(watch, monkeypatch):
 KEYS = "256 SHA256:aaa owner laptop (ED25519)\n256 SHA256:bbb shop staff laptop (ED25519)\n"
 
 
-def play_logins(watch, monkeypatch, *logins):
-    log = "".join(f"{when:.6f} host sshd[1]: Accepted publickey for rebel-pull from 203.0.113.9 port 5 ssh2: ED25519 {key}\n" for when, key in logins)
-    monkeypatch.setattr(watch, "run", lambda *args: KEYS if args[0] == "ssh-keygen" else log)
+def play_logins(watch, monkeypatch, *logins, user="rebel-pulled"):
+    log = "".join(f"{when:.6f} host sshd[1]: Accepted publickey for {user} from 203.0.113.9 port 5 ssh2: ED25519 {key}\n" for when, key in logins)
+
+    def run(*args):
+        if args[0] == "ssh-keygen":
+            return KEYS
+        pattern = args[-1].removeprefix("--grep=^")
+        return "".join(line + "\n" for line in log.splitlines() if pattern in line)
+
+    monkeypatch.setattr(watch, "run", run)
 
 
 def test_the_pcs_that_fetch_the_backups(watch, monkeypatch):
@@ -207,8 +214,15 @@ def test_the_pcs_that_fetch_the_backups(watch, monkeypatch):
     assert watch.look_at_pulls(state) is None
     assert watch.pull_names() == {"SHA256:aaa": "owner laptop", "SHA256:bbb": "shop staff laptop"}
     play_logins(watch, monkeypatch)
-    watch.clock[0] += 4 * 86400
-    assert "4 روز" in watch.look_at_pulls(state)[0]
+    watch.clock[0] += 23 * 3600
+    assert watch.look_at_pulls(state) is None
+    watch.clock[0] += 3600
+    # a PC that logged in but did not get everything has no copy; only the receipt counts
+    play_logins(watch, monkeypatch, (watch.clock[0] - 60, "SHA256:aaa"), user="rebel-pull")
+    text, again = watch.look_at_pulls(state)
+    assert "24 ساعت" in text and again == 86400
+    play_logins(watch, monkeypatch, (watch.clock[0] - 60, "SHA256:removed"))
+    assert watch.look_at_pulls(state)  # a key that was taken away counts for nothing
     play_logins(watch, monkeypatch, (watch.clock[0] - 60, "SHA256:bbb"))
     assert watch.look_at_pulls(state) is None  # one of the two is enough
 

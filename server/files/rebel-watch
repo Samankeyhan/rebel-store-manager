@@ -36,7 +36,7 @@ HOUR, DAY = 3600, 86400
 
 TRIES, BETWEEN = 3, 30  # a restart takes seconds and is no news
 BACKUP_HOURS = 13  # two missed ones
-PULL_DAYS = 3
+PULL_HOURS = 24  # they fetch every 6
 DISK_PERCENT, DISK_GB = 10, 3
 CERTIFICATE_DAYS = 30  # it renews at 40, so renewing has failed for 10 days then
 
@@ -169,10 +169,11 @@ def pull_names() -> dict[str, str]:
 
 
 def remember_pulls(state: dict) -> dict[str, float]:
-    """When each PC fetched backups last. sshd writes the logins down; the log is short-lived, so it is kept here."""
+    """When each PC last had all backups, whole and checked: then, and only then, it logs in as rebel-pulled. sshd writes the logins down; the
+    log is short-lived, so it is kept here."""
     since, now = state.get("pulls_seen", time.time() - 7 * DAY), time.time()
     seen = state.setdefault("pulls", {})
-    log = run("journalctl", "-q", "_COMM=sshd", "-o", "short-unix", "--no-pager", f"--since=@{int(since)}", "--grep=^Accepted publickey for rebel-pull ")
+    log = run("journalctl", "-q", "_COMM=sshd", "-o", "short-unix", "--no-pager", f"--since=@{int(since)}", "--grep=^Accepted publickey for rebel-pulled ")
     for line in log.splitlines():
         match = re.match(r"(\d+)\.\d+ .*(SHA256:\S+)", line)
         if match:
@@ -187,9 +188,9 @@ def look_at_pulls(state: dict):
         return None  # no PC was set up yet; rebel-status says so
     first = state.setdefault("pulls_since", time.time())
     last = max([first, *(when for key, when in seen.items() if key in names)])
-    days = int((time.time() - last) / DAY)
-    if days >= PULL_DAYS:
-        return f"{days} روز است که هیچ کامپیوتری پشتیبان‌ها را از سرور نگرفته است. کامپیوترها را روشن و به اینترنت وصل کنید.", DAY
+    hours = int((time.time() - last) / HOUR)
+    if hours >= PULL_HOURS:
+        return f"{hours} ساعت است که هیچ کامپیوتری پشتیبان‌ها را از سرور نگرفته است. کامپیوترها را روشن و به اینترنت وصل کنید.", DAY
     return None
 
 
@@ -437,7 +438,7 @@ def status() -> int:
     line("backup", look_at_backup() is None, f"{newest[0] if newest else 'none'}, last try: {size}, integrity check: {'OK' if last.get('check') == 0 else last.get('check', '-')}")
     seen = remember_pulls(state)
     for key, name in names.items():
-        line("copy on a PC", now - seen.get(key, 0) < PULL_DAYS * DAY, f"{name}: fetched last {when(seen.get(key))}")
+        line("copy on a PC", now - seen.get(key, 0) < PULL_HOURS * HOUR, f"{name}: had everything last {when(seen.get(key))}")
     if not names:
         line("copy on a PC", False, "no PC fetches the backups yet: sudo rebel-ssh add-backup-key FILE.pub NAME")
     disk = shutil.disk_usage("/")

@@ -88,7 +88,7 @@ def check(ctx: ServerCtx, source, expected_sha: str | None, accept_problems: boo
     new = facts(incoming)
     for name, value in new.items():
         ctx.out(f"{name:<16}{value!s:<24}{now.get(name, 'cannot be read')}")
-    if now.get("Last change", "-") > new["Last change"]:  # "-", nothing ever changed, sorts before every date
+    if now.get("Orders") and now["Last change"] > new["Last change"]:  # without orders it was only tried out, before move day
         ctx.out("LOOK: the data in use was changed AFTER this backup. What was entered since then is not in it.")
     received.unlink()
     (folder / READY).write_text(json.dumps({"sha256": sha256_file(incoming), "was_healthy": bool(now)}), encoding="utf-8")

@@ -216,32 +216,54 @@ nothing by hand and send the text to the planning chat.
 ## 10. Backups
 
 Every 6 hours (00:20, 06:20, 12:20, 18:20) the server makes a checked backup in `/srv/rebel-backups/database` and keeps the last 120 (30 days). The app's own
-daily backups go on as before. **What counts is the copy outside the server:** both PCs fetch these files every hour while they are on.
+daily backups go on as before. **What counts is the copy outside the server.** There is no backup from the provider, so the copies on your PCs are the only
+thing left when the server is gone. Install them on **two PCs** at least, in two places if you can.
 
-**On each PC, once.** On the laptop with the project, double-click **`pull-backups.cmd`**. On another PC, copy these two files into one folder first and
-double-click the first one: `pull-backups.cmd` and `tools\pull_backups\pull-backups.ps1`. It needs nothing else, no Python and no project.
+### On setup day, on each PC
 
-1. It asks for the address: `panel.rebelshop.ir`. Then it makes a key of its own, without a passphrase, because it works while nobody is there. That key
+Do this once on your PC and once on the second one. It needs Windows 10 or 11 and nothing else: no Python, no project, no administrator.
+
+1. **The files.** On the PC with the project they are there. For another PC, put these two into one folder there (a USB stick, or a zip over Bale):
+   `pull-backups.cmd` and `tools\pull_backups\pull-backups.ps1`. Keep that folder; you need it for the commands below.
+2. **Install.** Double-click `pull-backups.cmd` and type the address `panel.rebelshop.ir`. (The same as one command: `.\pull-backups.cmd -Server panel.rebelshop.ir`.)
+   It makes a key of its own for this PC and sets up the copy that runs by itself. The key has no passphrase, because it works while nobody is there, and it
    can **only read the backups**: no commands, no writing, nothing else on the server.
-2. It says that the server does not know this computer yet and shows the file `rebel_backup.pub`. From the shop staff's laptop that file is sent to you, for
-   example over Bale. Allow it (each PC has its own name, without spaces: `owner-pc`, `shop-staff-pc`):
+3. **Allow this PC, once.** It says `THE SERVER DOES NOT KNOW THIS COMPUTER YET`. The key of the second PC, the file `.ssh\rebel_backup.pub` in the user folder there, is
+   sent to you, for example over Bale; it is not a secret. Give each PC its own name, without spaces: `owner-pc`, `shop-staff-pc`.
 
-   *Windows, on your laptop*
+   *Windows, on your PC* (for the second PC: the path of the file that was sent, and its name)
    ```powershell
    scp "$env:USERPROFILE\.ssh\rebel_backup.pub" rebel:backup.pub
    ```
    ```powershell
    ssh -t rebel sudo rebel-ssh add-backup-key backup.pub owner-pc
    ```
-3. Double-click `pull-backups.cmd` again. It copies everything and sets up the hourly copy: `Every hour : yes`.
+4. **The first copy.** Double-click `pull-backups.cmd` again. It must end with `By itself  : every 6 hours, next ...`.
+5. **Check, after both PCs.** `ssh -t rebel sudo rebel-status` shows one line `copy on a PC` for each, both `ok`.
+
+### How it goes on
+
+- **Every 6 hours** (00:40, 06:40, 12:40, 18:40, 20 minutes after the server's own backup), and when you log in to Windows. No window opens. A PC that was off or asleep
+  makes up for the missed run as soon as it is on and somebody is logged in.
+- **A bad connection:** it tries four times, after 1, 5 and 15 minutes. What arrived stays, and only what is missing is fetched. A file arrives as `*.part` and gets its name
+  only when it matches its checksum, so a half file never looks like a backup.
+- **4 weeks** of copies are kept, about 110 files, and older ones are deleted. The age counts from the newest copy: when the server makes no backups any more,
+  nothing is deleted. Nothing goes because the server lost it.
+- **`log.txt`** in the folder of the copies has a line for every run: `OK: 1 new, 113 backups here, newest daily-...`, or `NOT DONE` and why.
+- **Who tells you when it stops:** Windows shows a warning on that PC when its newest copy is older than 26 hours, at most once a day. The server writes to the Bale
+  group when **no PC at all** had everything for 24 hours (section 12). A PC reports to the server only after it has checked all files. When only one of the two
+  stops, the server does not write; look at `rebel-status` now and then.
 
 The copies are in `rebel-backups` in your user folder (`C:\Users\<you>\rebel-backups`). They are **not encrypted**, and the folder also holds the https
 certificate with its private key: do not share it, and do not put it in a cloud folder.
 
-- A PC that was off copies what it missed as soon as it is on. A file counts only when it matches its checksum.
-- Nothing is deleted here because the server lost it. Copies are thinned out by age: all of 14 days, one a day for 60 days, one a month for ever.
-- When the newest copy is **older than 26 hours**, Windows shows a warning, at most once a day.
-- `.\pull-backups.cmd -Status` (in PowerShell, in the folder of that file) shows what is here. `-Remove` instead stops the hourly copy.
+| In PowerShell, in the folder of that file | |
+|---|---|
+| `.\pull-backups.cmd` | Copy now |
+| `.\pull-backups.cmd -Status` | What is here, how old it is, and when it runs next |
+| `.\pull-backups.cmd -Uninstall` | It no longer runs by itself. The copies stay |
+
+A PC that is given away: `-Uninstall` there, delete the folder `rebel-backups`, and on the server `sudo rebel-ssh remove-backup-key shop-staff-pc`.
 
 **A backup now**, for example before something big: `ssh -t rebel sudo rebel-backup`.
 
@@ -273,8 +295,8 @@ If the integrity check finds problems in the backup, take an older one. Only whe
 
 ## 12. Alerts
 
-The server looks at itself every 5 minutes and writes to a **Bale group** when the app is down or back, a backup failed or is too old (also: no PC fetched one
-for 3 days), the disk is almost full, the certificate was not renewed or browsers do not accept it, or an update failed or was rolled back. It never sends
+The server looks at itself every 5 minutes and writes to a **Bale group** when the app is down or back, a backup failed or is too old, no PC fetched the backups
+for 24 hours, the disk is almost full, the certificate was not renewed or browsers do not accept it, or an update failed or was rolled back. It never sends
 anything else, and nothing from the data. A problem is one message, repeated once a day at most (the app being down: every 6 hours), and one more when it is over.
 
 **Set it up, once:**
@@ -505,7 +527,7 @@ It must end with `OK`. If it refuses, nothing was changed: start the app and sen
 - **`THE DATA WAS NOT MOVED`:** the reason is above it. The same applies.
 - **The connection broke in the middle:** do what the window says: look at the panel. If the data is there, all is done. If not, run it again.
 - **`THIS BACKUP IS NOT FROM JUST NOW`:** it is more than an hour old. Only go on if really nothing was entered since.
-- **`the data in use was changed AFTER this backup`:** somebody has worked on the server already, or it is an old file. Right only if that was a trial.
+- **`the data in use was changed AFTER this backup`:** somebody has worked on the server already, or it is an old file. Find out which before you type `RESTORE`.
 
 ## 16. Back to the laptop
 

@@ -265,6 +265,10 @@ if ! id rebel-pull >/dev/null 2>&1; then
     useradd --system --gid rebel-pull --groups rebel-ssh --home-dir / --no-create-home --shell /usr/sbin/nologin rebel-pull
     changed "user rebel-pull (can only read the backups)"
 fi
+if ! id rebel-pulled >/dev/null 2>&1; then
+    useradd --system --user-group --groups rebel-ssh --home-dir / --no-create-home --shell /usr/sbin/nologin rebel-pulled
+    changed "user rebel-pulled (can do nothing: its logins say that a PC has all backups)"
+fi
 # sshd locks rebel-pull into the first of these, so it must belong to root all the way up. Only the app's user writes the backups.
 put_dir /srv/rebel-backups 755 root:root
 put_dir /srv/rebel-backups/database 2750 rebel:rebel-pull
@@ -275,8 +279,10 @@ if put_file $PULL_CONF 644 root:root < "$HERE/files/sshd-rebel-pull.conf"; then
     if ! sshd -t; then rm -f $PULL_CONF; die "sshd does not accept its settings (see above). They were taken back."; fi
     systemctl try-reload-or-restart ssh
 fi
-sshd -T -C user=rebel-pull,host=x,addr=203.0.113.1 | grep -x 'forcecommand internal-sftp -R' >/dev/null ||
-    { rm -f $PULL_CONF; systemctl try-reload-or-restart ssh; die "another file in /etc/ssh overrules what rebel-pull may do. The login for the backups was taken back."; }
+for user in rebel-pull rebel-pulled; do
+    sshd -T -C user=$user,host=x,addr=203.0.113.1 | grep -x 'forcecommand internal-sftp -R' >/dev/null ||
+        { rm -f $PULL_CONF; systemctl try-reload-or-restart ssh; die "another file in /etc/ssh overrules what $user may do. The login for the backups was taken back."; }
+done
 units=no
 for f in rebel-backup.service rebel-backup.timer rebel-watch.service rebel-watch.timer; do
     if put_file /etc/systemd/system/$f 644 root:root < "$HERE/files/$f"; then units=yes; fi

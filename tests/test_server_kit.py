@@ -90,7 +90,7 @@ def test_every_file_of_the_kit_is_installed_by_setup():
 
 def test_the_key_of_the_backups_can_only_read_them():
     lines = [line.strip() for line in _text("files/sshd-rebel-pull.conf").splitlines() if not line.startswith("#")]
-    assert lines[0] == "Match User rebel-pull"
+    assert lines[0] == "Match User rebel-pull,rebel-pulled"
     assert {"ChrootDirectory /srv/rebel-backups", "ForceCommand internal-sftp -R", "DisableForwarding yes", "PermitTTY no", "PasswordAuthentication no"} <= set(lines)
     setup = _text("setup.sh")
     assert "put_dir /srv/rebel-backups 755 root:root" in setup  # sshd refuses a folder that anybody else can change
