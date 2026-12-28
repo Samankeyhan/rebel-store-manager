@@ -241,7 +241,7 @@ INV-000144 was recorded as an ordinary order (OTHER channel, PENDING) but the go
 It cannot run on a database that is not at the newest schema, so update first. On the shop laptop, in PowerShell, in this order:
 
 ```powershell
-cd C:\Users\Mohanna\rebel-store-manager
+cd "$env:USERPROFILE\rebel-store-manager"
 
 # 1. bring this version onto the laptop (after it is merged into main). It migrates the database itself and starts the app.
 .\update-rebel.cmd
@@ -272,7 +272,7 @@ Before the presets existed the reason of a line discount was typed by hand, in m
 Update first (the database must be at the newest schema). Keep the three names «خرید اول»، «بلک فرایدی» and «اعتبار» in Settings until this has run: the tool finds the presets by name and refuses if one was renamed. On the shop laptop, in PowerShell, in this order:
 
 ```powershell
-cd C:\Users\Mohanna\rebel-store-manager
+cd "$env:USERPROFILE\rebel-store-manager"
 
 # 1. Stop the app (the tool refuses to write while it runs).
 .\stop-rebel.cmd

@@ -72,7 +72,7 @@ add_key() {
 
 add_backup_key() {
     id rebel-pull >/dev/null 2>&1 || die "first run setup.sh"
-    [ $# = 2 ] || die "give the PC a name without spaces:  add-backup-key FILE.pub mohanna-pc"   # PowerShell loses the quotes around one
+    [ $# = 2 ] || die "give the PC a name without spaces:  add-backup-key FILE.pub shop-staff-pc"   # PowerShell loses the quotes around one
     read_key "$@"
     ! key_lines | cut -d' ' -f2 | grep -xF "$(cut -d' ' -f2 <<< "$KEY")" >/dev/null ||
         die "this is the key of a person who can do everything here. The backups need a key of their own (pull-backups.cmd makes it)."

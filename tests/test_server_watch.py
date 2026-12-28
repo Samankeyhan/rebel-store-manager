@@ -190,7 +190,7 @@ def test_no_answer_says_nothing_about_the_certificate(watch, monkeypatch):
     assert "over" not in problems["certificate"] and "app" in problems
 
 
-KEYS = "256 SHA256:aaa owner laptop (ED25519)\n256 SHA256:bbb mohanna laptop (ED25519)\n"
+KEYS = "256 SHA256:aaa owner laptop (ED25519)\n256 SHA256:bbb shop staff laptop (ED25519)\n"
 
 
 def play_logins(watch, monkeypatch, *logins):
@@ -205,7 +205,7 @@ def test_the_pcs_that_fetch_the_backups(watch, monkeypatch):
     watch.PULL_KEYS.write_text("x")
     play_logins(watch, monkeypatch, (now - 3600, "SHA256:aaa"))
     assert watch.look_at_pulls(state) is None
-    assert watch.pull_names() == {"SHA256:aaa": "owner laptop", "SHA256:bbb": "mohanna laptop"}
+    assert watch.pull_names() == {"SHA256:aaa": "owner laptop", "SHA256:bbb": "shop staff laptop"}
     play_logins(watch, monkeypatch)
     watch.clock[0] += 4 * 86400
     assert "4 روز" in watch.look_at_pulls(state)[0]

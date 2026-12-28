@@ -52,7 +52,7 @@ ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\rebel_server" -C "owner laptop"
 
 - **Make a spare key** the same way with the name `rebel_server_spare` and `-C "spare"`. Move both of its files to a USB stick that is not kept
   with the laptop. If the laptop is lost, this is how you get in.
-- **Mohanna's laptop** gets its own key **with a passphrase**, made on that laptop with `-C "mohanna laptop"`. Only the file
+- **The laptop of the shop staff** gets its own key **with a passphrase**, made on that laptop with `-C "shop staff laptop"`. Only the file
   `rebel_server.pub` is sent to you, for example over Bale. Nobody ever sends the file without `.pub`.
 - If Windows says that the file exists, answer **n**: overwriting it destroys the old key.
 
@@ -99,7 +99,7 @@ bash harden-ssh.sh lock
 It refuses if it has not seen your key login, so it cannot lock you out. Then test `ssh rebel` once more in a new window **before** closing the
 first one. If that fails, type `bash harden-ssh.sh undo` in the first window.
 
-Add the other keys (copy each with `scp FILE.pub rebel:`): `sudo bash /root/release/harden-ssh.sh add-key FILE.pub "mohanna laptop"`, and the same for
+Add the other keys (copy each with `scp FILE.pub rebel:`): `sudo bash /root/release/harden-ssh.sh add-key FILE.pub "shop staff laptop"`, and the same for
 `"spare"`. After section 6 the same command is also called `sudo rebel-ssh`; `sudo rebel-ssh list` shows who can log in.
 
 **A laptop is lost or stolen:** log in from another one and run `sudo rebel-ssh remove-key "owner laptop"` and `sudo rebel-ssh remove-backup-key owner-pc`
@@ -222,8 +222,8 @@ double-click the first one: `pull-backups.cmd` and `tools\pull_backups\pull-back
 
 1. It asks for the address: `panel.rebelshop.ir`. Then it makes a key of its own, without a passphrase, because it works while nobody is there. That key
    can **only read the backups**: no commands, no writing, nothing else on the server.
-2. It says that the server does not know this computer yet and shows the file `rebel_backup.pub`. From Mohanna's laptop that file is sent to you, for
-   example over Bale. Allow it (each PC has its own name, without spaces: `owner-pc`, `mohanna-pc`):
+2. It says that the server does not know this computer yet and shows the file `rebel_backup.pub`. From the shop staff's laptop that file is sent to you, for
+   example over Bale. Allow it (each PC has its own name, without spaces: `owner-pc`, `shop-staff-pc`):
 
    *Windows, on your laptop*
    ```powershell
@@ -430,7 +430,7 @@ data, a test server in the same room) the move took **10 seconds** and the way b
 | 7 | The scripts | It closes the laptop's app, makes and checks the last backup, sends it, tries it out on the server and puts it in place. The end must be `MOVED in ...` |
 | 8 | You | Only if it says that there is no user yet: `ssh -t rebel sudo rebel-users create` |
 | 10 | You | Open https://panel.rebelshop.ir and log in **with the username and password of the laptop's app**. Compare the figures; open the PDF of the last invoice |
-| 15 | Mohanna, a phone | The same: log in, find the last order |
+| 15 | Shop staff, on a phone | The same: log in, find the last order |
 | 20 | Both | On each PC double-click `pull-backups.cmd`: it must fetch the new backup. `ssh -t rebel sudo rebel-status`: every line `ok` |
 | 25 | Both | **Go or no-go** |
 | 30 | Everybody | Enter what is on paper |
@@ -521,7 +521,7 @@ the exit code of a connection or a service that was cut off.
 
 <div dir="rtl">
 
-این صفحه برای وقتی است که پنل باز نمی‌شود یا نگران داده‌ها هستید. **با هیچ‌کدام از این کارها داده‌ای پاک نمی‌شود.**
+این صفحه برای **همکار فروشگاه** است، برای وقتی که پنل باز نمی‌شود یا نگران داده‌ها هستید. **با هیچ‌کدام از این کارها داده‌ای پاک نمی‌شود.**
 
 دستورها را روی لپ‌تاپ خودتان در **PowerShell** بزنید: دکمهٔ Start، بنویسید `powershell`، کلید Enter. دستور را کپی کنید، در پنجره راست‌کلیک کنید و
 Enter بزنید. هر بار رمز کلید شما (passphrase) را می‌پرسد؛ موقع نوشتن چیزی دیده نمی‌شود و این طبیعی است.
