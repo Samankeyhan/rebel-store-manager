@@ -24,6 +24,7 @@ def watch(tmp_path, monkeypatch):
     module.__spec__.loader.exec_module(module)
     module.HOME, module.BACKUPS = tmp_path / "state", tmp_path / "backups"
     module.CONF, module.SETUP, module.PULL_KEYS = tmp_path / "alerts.conf", tmp_path / "setup.conf", tmp_path / "pull_keys"
+    module.TLS, module.TRUST = tmp_path / "tls", tmp_path / "emergency.crt"  # never those of the computer the tests run on
     module.SETUP.write_text("DOMAIN=panel.example.test\n")
     module.BACKUPS.mkdir()
     module.clock = [1_800_000_000.0]
