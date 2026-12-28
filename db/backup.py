@@ -23,7 +23,7 @@ DEFAULT_KEEP = 60
 STATUS_FILE = "backup-status.json"
 LOCK_RETRIES = 3
 LOCK_WAIT_SECONDS = 0.5
-BUSY_TIMEOUT_SECONDS = 5
+BUSY_TIMEOUT_SECONDS = 15
 
 _NAME = re.compile(r"^daily-(\d{4}-\d{2}-\d{2})-(\d{6})(?:-(\d+))?\.db$")
 
@@ -130,6 +130,7 @@ def _copy(source: Path, target: Path) -> None:
     for attempt in range(LOCK_RETRIES):
         src = sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=BUSY_TIMEOUT_SECONDS)
         dst = sqlite3.connect(target)
+        dst.execute("PRAGMA synchronous = OFF")  # saves wait while the copy is made, so not for the disk too: fsync comes afterwards
         started = time.monotonic()
 
         def give_up_when_locked(status, remaining, total):
@@ -139,7 +140,7 @@ def _copy(source: Path, target: Path) -> None:
 
         try:
             src.backup(dst, pages=-1, progress=give_up_when_locked, sleep=0.05)  # one step: one consistent snapshot even while the app writes
-            return
+            break
         except sqlite3.OperationalError as exc:
             last = exc
             if _reason(exc) != "locked":
@@ -148,7 +149,10 @@ def _copy(source: Path, target: Path) -> None:
         finally:
             dst.close()
             src.close()
-    raise last  # type: ignore[misc]
+    else:
+        raise last  # type: ignore[misc]
+    with open(target, "r+b") as handle:
+        os.fsync(handle.fileno())
 
 
 def snapshot_database(source: str | os.PathLike, target: str | os.PathLike) -> None:

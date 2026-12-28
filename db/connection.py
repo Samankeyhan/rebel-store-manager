@@ -1,6 +1,8 @@
 """SQLite connection, migrations (`init_db`) and `transaction()`.
 Applied migrations are tracked in `schema_migrations` with a content hash; `init_db` refuses to run if an applied migration file was edited.
-`transaction(conn)` nests via savepoints: an inner failure undoes only its own work."""
+`transaction(conn)` nests via savepoints: an inner failure undoes only its own work.
+Several people and the backup use the file at once: whoever comes second waits (BUSY_TIMEOUT_SECONDS), nobody gets "database is locked"
+(tests/test_save_during_backup.py). That works only when a transaction asks for the write lock at its start, so writes go through `transaction`."""
 
 import contextlib
 import hashlib
@@ -12,6 +14,7 @@ from db.errors import NotFoundError
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MIGRATIONS_DIR = PROJECT_ROOT / "migrations"
+BUSY_TIMEOUT_SECONDS = 30  # a backup or another save takes far less than a second; this is for a disk that hangs
 
 SCHEMA_MIGRATIONS_TABLE = """
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -40,7 +43,7 @@ def get_connection(db_path: str = "data/shop.db") -> sqlite3.Connection:
     # check_same_thread=False: the API's get_db dependency may open and close
     # a connection on different threadpool threads within one request. Safe
     # because a connection is never shared across requests or used concurrently.
-    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False, timeout=BUSY_TIMEOUT_SECONDS)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -58,6 +61,9 @@ def transaction(conn: sqlite3.Connection):
     nested inside an outer `transaction(conn)`), it uses a SAVEPOINT instead,
     so a failure here only undoes this call's own work — even if the caller
     catches the exception and the outer transaction goes on to commit.
+
+    IMMEDIATE takes the write lock before the first read. A plain BEGIN reads first and asks later, and SQLite then refuses at once,
+    without waiting, when another connection is already saving: both would wait for each other.
     """
     if conn.in_transaction:
         savepoint = f"sp_{next(_savepoint_counter)}"
@@ -71,7 +77,7 @@ def transaction(conn: sqlite3.Connection):
             raise
         return
 
-    conn.execute("BEGIN")
+    conn.execute("BEGIN IMMEDIATE")
     try:
         yield
         conn.commit()
