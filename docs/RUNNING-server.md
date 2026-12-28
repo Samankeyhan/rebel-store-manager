@@ -3,8 +3,17 @@
 Plain steps for putting the app on a rented server at **https://panel.rebelshop.ir**. Commands in a box marked *Windows* go into
 **PowerShell** in the project folder; commands marked *server* go into the window that is logged in to the server.
 
-> **Being written in four parts.** These are parts 1 to 3: the release file, the first setup, safe logins, updating, backups, restoring and alerts.
-> Move day and Mohanna's emergency page come with part 4. **Do not put real data on a server before they are here.**
+**Something is wrong right now?** Section 17. In Persian, on one page: [صفحهٔ اضطراری](#19-صفحهٔ-اضطراری).
+
+| When | What | Sections |
+|---|---|---|
+| Before you pay | Ask the provider, make the keys | 2, 3 |
+| Setup day (an hour or two, no real data yet) | Log in, address, setup, first user, backups on both PCs, alerts, emergency certificate | 4 to 7, 10, 12, 14 |
+| The day before the move | The same version on the laptop and the server, and a rehearsal | 15 |
+| Move day (half an hour) | The shop's data moves | 15 |
+| Every new version | `make-release.cmd`, `server-update.cmd` | 8 |
+| Never, hopefully | Interrupted update, restore, rebuild, going back to the laptop | 9, 11, 13, 16 |
+| About 7 weeks after setup day | Check that the certificate renewed itself | 14 |
 
 ## 1. How it fits together
 
@@ -16,7 +25,7 @@ Plain steps for putting the app on a rented server at **https://panel.rebelshop.
 | On the server | Where |
 |---|---|
 | The app, and in it `data/shop.db` | `/srv/rebel/app` |
-| Settings (address, database) | `/etc/rebel` |
+| Settings (address, database, certificates) | `/etc/rebel` |
 | The last 3 releases, for going back | `/srv/rebel/releases` |
 | The backups for the PCs, and what a rebuild needs | `/srv/rebel-backups` |
 | What the updates did | `/srv/rebel/app/data/logs/update-<moment>.log` |
@@ -139,6 +148,8 @@ sudo rebel-users create
 It asks for a username, a name and a password (nothing shows while you type). The same command with `password` or `unlock` helps somebody who
 cannot log in. Then open **https://panel.rebelshop.ir**: the browser must show no warning, and the login page appears.
 
+This user is only for trying things out. On move day the laptop's data replaces everything here, **users and passwords included**.
+
 https://panel.rebelshop.ir/api/health shows `{"status":"ok","db":"ok"}` when the app and its database work. It needs no login and says nothing else.
 
 ## 8. Update the app
@@ -254,7 +265,8 @@ you type `RESTORE`. The app closes for some seconds.
 | `RESTORED` | Done. The database from before is kept in `data/backups/before-restore` |
 | `Nothing was changed` | Refused, with the reason above it. The app kept running |
 | `NOT RESTORED` | The app did not start with it. It runs again with the database from before |
-| `THE APP DOES NOT RUN` | Section 14, then the planning chat |
+| `THE APP DOES NOT RUN` | Section 17, then the planning chat |
+| `IT IS NOT KNOWN HOW THE RESTORE ENDED` | The server went down meanwhile. `sudo rebel-status`; if the app or its data is not right, restore again |
 
 If the integrity check finds problems in the backup, take an older one. Only when there is no better one: `--accept-problems`.
 
@@ -327,21 +339,151 @@ For a server that is lost, broken beyond repair, or at a provider that stopped. 
 So the goal of **one hour** holds when the IP address stays. With a new address, the DNS change at Sazito comes on top (up to 3 hours after they did it); the
 line in `hosts` in step 4 bridges it for your own PCs.
 
-## 14. When something is wrong
+## 14. The certificate, and the one for emergencies
+
+Browsers open the panel without a warning because **Let's Encrypt**, a service abroad, vouches for it. The server renews that certificate by itself 40
+days before it ends. When Iran is cut off from the international internet for longer than that, it cannot, and one day every browser refuses the panel.
+For that day the server can make **its own certificate**. A device accepts it only if you have put the server's **trust file** on it, which takes two
+minutes per device, **once, in good times**.
+
+The trust file is no secret, and it cannot be misused to read your other traffic: it vouches for `panel.rebelshop.ir` and for nothing else.
+
+### Once, on every PC and phone that uses the panel
+
+1. *Windows, on your laptop*: fetch the file (`setup.sh` made it):
+   ```powershell
+   scp rebel:/etc/rebel/emergency.crt "$env:USERPROFILE\Downloads\panel-emergency.crt"
+   ```
+   Send it to the others, for example over Bale. It is valid for 10 years.
+2. Install it:
+
+| Device | Steps |
+|---|---|
+| **Windows** (Chrome, Edge) | Double-click the file → *Install Certificate* → *Current User* → *Place all certificates in the following store* → *Browse* → **Trusted Root Certification Authorities** → *Next*, *Finish*, and *Yes* to the warning |
+| **Android** | *Settings* → *Security & privacy* → *More security settings* → *Encryption & credentials* → *Install a certificate* → **CA certificate** → *Install anyway* → choose the file. On Samsung: *Security and privacy* → *Other security settings* → *Install from device storage* → **CA certificate**. The names differ a little; searching the settings for "certificate" finds them. The phone needs a screen lock, and later shows a note that the network "may be monitored": that is about this file |
+| **iPhone** | Open the file (in *Files* or Bale, then *Share* → *Save to Files*, and tap it there) → *Allow*. Then *Settings* → *General* → *VPN & Device Management* → *Emergency panel...* → *Install*. **And then** *Settings* → *General* → *About* → *Certificate Trust Settings* → switch it on. Without this last step it does not count |
+
+3. **Try it once, on setup day.** Switch to the emergency certificate, open the panel on every device, and switch back:
+
+   *Windows*
+   ```powershell
+   ssh -t rebel sudo rebel-certificate --emergency
+   ```
+   ```powershell
+   ssh -t rebel sudo rebel-certificate --normal
+   ```
+   A device that shows a warning in between does not have the file yet.
+
+### In a long cut
+
+`rebel-watch` writes to the group when fewer than 30 days are left and the renewal still does not work. Wait until **about 7 days** are left
+(`ssh -t rebel sudo rebel-certificate` shows the date), because the internet may come back. Then:
+
+```powershell
+ssh -t rebel sudo rebel-certificate --emergency
+```
+
+- It takes a second, and nobody has to log in again. The certificate is made new each time and is good for 390 days. For more time, run the same again.
+- A device without the trust file cannot open the panel now. Install the file on it; it works at that moment too.
+- A server that was rebuilt (section 13) goes on with the same trust file, because the PCs keep it with the backups.
+- The server goes on trying Let's Encrypt. When that has worked, the group gets a message; then run `sudo rebel-certificate --normal`.
+
+### About 7 weeks after setup day
+
+`ssh -t rebel sudo rebel-status` shows the days left of the certificate. They go down from 90 to 40 and must then **jump back to about 90**: the first
+renewal has worked. Only then let browsers insist on https for half a year instead of one day:
+
+```powershell
+ssh -t rebel sudo bash /root/release/setup.sh --hsts 15552000
+```
+
+## 15. Move day
+
+The data moves from the **laptop where the shop uses the app now**. All commands of this section run there. That laptop needs an admin key and the name
+`rebel` (sections 3 and 4); `ssh rebel` must work from it.
+
+**It cannot get lost on the way.** Nothing on the laptop is changed or deleted; the backup is checked on both sides; and until the server has said
+`RESTORED`, the laptop simply goes on.
+
+### The day before
+
+1. Setup day is finished: `ssh -t rebel sudo rebel-status` shows `ok` in every line.
+2. **The same version on both.** On the laptop double-click `update-rebel.cmd`. For the server, `make-release.cmd` and `server-update.cmd` (section 8).
+   A server that is older than the laptop refuses the data.
+3. **Rehearse.** The app stays open and nothing changes, here or on the server; the copy that was sent is deleted again:
+   ```powershell
+   .\move-to-server.cmd --rehearse
+   ```
+   It must end with `REHEARSED in ...`. That is also how long the real thing will take. If it stops, solve it today.
+4. Every device has the address `https://panel.rebelshop.ir` as a bookmark, and the trust file (section 14).
+
+### The day
+
+Choose a quiet hour. The computers need less than a minute; the times below are mostly for people, and generous. In the dry run (a copy of the shop's
+data, a test server in the same room) the move took **10 seconds** and the way back **8 seconds**; over the internet add the upload of about 10 MB, twice.
+
+| Minute | Who | What |
+|---|---|---|
+| 0 | Everybody | Stop entering, close the app's tabs. Anything new goes on paper |
+| 0 | You | On the laptop write down: the newest invoice number, the bank balance and the partners' balances (Reports), and the stock of three products |
+| 5 | You | Double-click **`move-to-server.cmd`** (or `.\move-to-server.cmd`). Type `MOVE`; the passphrase of your key twice; compare the two columns it shows and type `RESTORE` |
+| 7 | The scripts | It closes the laptop's app, makes and checks the last backup, sends it, tries it out on the server and puts it in place. The end must be `MOVED in ...` |
+| 8 | You | Only if it says that there is no user yet: `ssh -t rebel sudo rebel-users create` |
+| 10 | You | Open https://panel.rebelshop.ir and log in **with the username and password of the laptop's app**. Compare the figures; open the PDF of the last invoice |
+| 15 | Mohanna, a phone | The same: log in, find the last order |
+| 20 | Both | On each PC double-click `pull-backups.cmd`: it must fetch the new backup. `ssh -t rebel sudo rebel-status`: every line `ok` |
+| 25 | Both | **Go or no-go** |
+| 30 | Everybody | Enter what is on paper |
+
+### Go or no-go
+
+**Go** when the figures are the same on both, the invoice opens, everybody can log in, and both PCs have fetched the first backup. Then delete the
+laptop's desktop shortcut. **No-go**, for whatever reason: section 16; it takes two minutes, and what was already entered on the server comes along.
+
+- `start-rebel.cmd` on the laptop now says that the data is on the server, and does not open the app. So nobody enters an order in the old place by mistake.
+- **`THE DATA WAS NOT MOVED`** or `FAILED`: the reason is above it. The laptop's app is closed but unchanged: `start-rebel.cmd` opens it again, or solve
+  the reason and run `move-to-server.cmd` once more.
+- **The connection broke in the middle:** do what the window says: look at the panel. If your data is there, all is done. If not, run it again.
+- Keep the laptop and its data as they are for a month.
+
+## 16. Back to the laptop
+
+If the server is not what you hoped for, on move day or a month later. On the same laptop:
+
+| Situation | Double-click or run |
+|---|---|
+| **Normal.** The server can be reached. It closes the app there, takes its last backup, and puts it on the laptop with everything that was entered | `back-to-laptop.cmd` |
+| The server cannot be reached, and **nothing was entered** on it yet | `.\back-to-laptop.cmd --as-it-was` |
+| The server is gone, and things were entered on it: the newest copy of `pull-backups.cmd` | `.\back-to-laptop.cmd --file "$env:USERPROFILE\rebel-backups\database\daily-....db"` |
+
+1. Tell everybody to stop, and run it. It asks once: type `BACK`.
+2. It tries the backup out on a copy, shows its figures beside those of the laptop, and puts it in place. The laptop's old database is kept in
+   `data\backups\before-restore`.
+3. The app opens on the laptop: `BACK ON THIS LAPTOP`. Compare the last invoice.
+
+- **"Update the laptop first":** the server has a newer version. Double-click `update-rebel.cmd`, then again. Nothing was closed.
+- **It failed after the server was closed:** run it again, or open the app on the server again: `ssh -t rebel sudo rebel-close --open`.
+- The app on the server stays closed (phones see *502 Bad Gateway*), also after a restart, and sends no alerts. Do not run `setup.sh` there now: it would open it.
+- **To the server again, another day:** `ssh -t rebel sudo rebel-close --open`, update it if there is a newer version, then section 15 from the start.
+  The laptop's data replaces what is there.
+
+## 17. When something is wrong
 
 | What you see | What to do |
 |---|---|
 | `setup.sh` says STOPPED | Read the lines above it, fix that, run it again. What was done stays |
-| The browser warns about the certificate | Run `setup.sh` again and read its warnings; usually the DNS record |
-| *502 Bad Gateway* | The app is not running: `sudo systemctl status rebel`, then `sudo systemctl restart rebel` |
+| The browser warns about the certificate | `sudo rebel-certificate` shows which one is in use. In the first days: run `setup.sh` again and read its warnings; usually the DNS record. In a long internet cut: section 14 |
+| *502 Bad Gateway* after going back to the laptop | Right so: the app on the server is closed (section 16) |
+| *502 Bad Gateway* | The app is not running: `sudo systemctl status rebel`, then `sudo systemctl restart rebel`. It comes back by itself after a crash and after a restart of the server |
 | `systemctl status rebel` says *failed* | It gave up after 5 tries. `sudo journalctl -u rebel -n 50` shows why; send it to the planning chat |
 | `Permission denied (publickey)` | The wrong key, or this key was never added: section 4 |
+| `start-rebel.cmd`: *the shop's data is on the server now* | Right so, since move day. Back to the laptop: section 16 |
 | *An update did not finish* | `sudo rebel-update --recover` (section 9) |
 | A message in the Bale group | `sudo rebel-status` shows all at once. App down: the two lines about it above. Backup failed: `sudo rebel-backup` shows why. Disk: `df -h /` |
 | `pull-backups.cmd`: *the server is another one* | Only after a rebuild: `pull-backups.cmd -NewServer`. If nobody rebuilt it, stop and ask the planning chat |
 | `pull-backups.cmd`: *does not know the key* | The key was never added, or was removed: section 10 |
 
-## 15. For whoever changes the code
+## 18. For whoever changes the code
 
 `server/requirements.lock` is what the server installs: the versions of the laptop, resolved **on Linux** (Windows would add and leave out the
 wrong packages). `tests/test_server_kit.py` fails when `requirements.txt` gets a package that is not in it. To make it again, on Ubuntu 24.04 with
@@ -364,3 +506,100 @@ To try a branch without releasing it: `python -m tools.server.make_release --bra
 - `server/files/rebel-watch` is one file that needs nothing but Python, because it runs as root. A new channel is one more function in `CHANNELS`.
 - `tools/pull_backups/pull-backups.ps1` must work on a PC without the project: Windows PowerShell 5.1 only, and it is copied into `rebel-backups\program`,
   so a fix to it needs one more double-click on `pull-backups.cmd` on each PC.
+
+**The move.** `tools/server/move.py` is both ways. Back uses the same `restore.py` as the server. `data/moved-to-server.json` is what keeps the laptop's app
+closed: `start-rebel.cmd` looks for it, and an update there starts the app only to check it. Only the last words of a restore count (`RESTORED`...), never
+the exit code of a connection or a service that was cut off.
+
+**The emergency certificate** is `server/files/rebel-certificate`: an authority of the server's own, limited to the one address (`nameConstraints`), in
+`/etc/rebel/emergency`. `setup.sh` makes it once; it must never be made again while the address is the same, or every device needs a new trust file.
+
+---
+
+## 19. صفحهٔ اضطراری
+
+<div dir="rtl">
+
+این صفحه برای وقتی است که پنل باز نمی‌شود یا نگران داده‌ها هستید. **با هیچ‌کدام از این کارها داده‌ای پاک نمی‌شود.**
+
+دستورها را روی لپ‌تاپ خودتان در **PowerShell** بزنید: دکمهٔ Start، بنویسید `powershell`، کلید Enter. دستور را کپی کنید، در پنجره راست‌کلیک کنید و
+Enter بزنید. هر بار رمز کلید شما (passphrase) را می‌پرسد؛ موقع نوشتن چیزی دیده نمی‌شود و این طبیعی است.
+
+### ۱. پنل کار می‌کند؟
+
+این نشانی را باز کنید: https://panel.rebelshop.ir/api/health — اگر `"status":"ok"` دیدید، پنل سالم است و مشکل از مرورگر یا اینترنت شماست: صفحه را تازه
+کنید یا با گوشی و اینترنت همراه امتحان کنید. اگر باز نشد:
+
+</div>
+
+```powershell
+ssh -t rebel sudo rebel-status
+```
+
+<div dir="rtl">
+
+جلوی هر خط `ok` یا `BAD` نوشته است. از خط‌هایی که `BAD` دارند عکس بگیرید و در گروه بفرستید.
+
+| چه می‌بینید | چه کار کنید |
+|---|---|
+| خط `app` نوشته `BAD` | شمارهٔ ۲: راه‌اندازی دوباره |
+| `Connection timed out` | اینترنت خودتان را ببینید. اگر سایت‌های دیگر باز می‌شوند، سرور خاموش است: از پنل شرکت سرور روشن یا Restart شود |
+| `Permission denied` | رمز کلید اشتباه است یا این لپ‌تاپ کلید ندارد. دوباره امتحان کنید، بعد در گروه بگویید |
+| مرورگر دربارهٔ گواهی یا «امن نبودن» هشدار می‌دهد | شمارهٔ ۴ |
+
+### ۲. راه‌اندازی دوبارهٔ پنل
+
+حدود ده ثانیه طول می‌کشد. چیزی که ذخیره شده می‌ماند؛ فقط فرم نیمه‌کاره‌ای که کسی همان لحظه پر می‌کند ممکن است لازم باشد دوباره وارد شود.
+
+</div>
+
+```powershell
+ssh -t rebel "sudo systemctl reset-failed rebel; sudo systemctl restart rebel"
+```
+
+<div dir="rtl">
+
+ده ثانیه صبر کنید و پنل را باز کنید. اگر باز نشد، کل سرور را یک بار راه‌اندازی کنید و سه دقیقه صبر کنید:
+
+</div>
+
+```powershell
+ssh -t rebel sudo reboot
+```
+
+<div dir="rtl">
+
+اگر باز هم نشد، دیگر چیزی را امتحان نکنید و در گروه خبر بدهید. سفارش‌ها را تا آن وقت روی کاغذ بنویسید.
+
+### ۳. گرفتن پشتیبان، همین حالا
+
+</div>
+
+```powershell
+ssh -t rebel sudo rebel-backup
+```
+
+<div dir="rtl">
+
+خطی که با `Backup daily-` شروع می‌شود یعنی انجام شد. بعد روی **pull-backups.cmd** دوبار کلیک کنید تا یک نسخه به لپ‌تاپ شما هم بیاید. (سرور خودش هر
+شش ساعت پشتیبان می‌گیرد و لپ‌تاپ شما هر ساعت آن را برمی‌دارد؛ این کار فقط برای خاطرجمعی است.)
+
+### ۴. هشدار گواهی، وقتی اینترنت بین‌الملل مدت زیادی قطع بوده
+
+</div>
+
+```powershell
+ssh -t rebel sudo rebel-certificate --emergency
+```
+
+<div dir="rtl">
+
+بعد از آن، دستگاه‌هایی که فایل `panel-emergency.crt` روی آن‌ها نصب شده پنل را بدون هشدار باز می‌کنند.
+
+### این کارها را نکنید
+
+- برنامهٔ قدیمی روی لپ‌تاپ را راه نیندازید و چیزی در آن وارد نکنید؛ داده‌های اصلی روی سرور است.
+- دستورهای `rebel-restore`، `rebel-close` و `rebel-update` را بدون هماهنگی نزنید.
+- هیچ رمز، کلید یا فایل پشتیبانی را برای کسی نفرستید.
+
+</div>

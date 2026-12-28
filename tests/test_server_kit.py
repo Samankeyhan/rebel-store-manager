@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tarfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -140,6 +141,10 @@ def test_the_trust_file_vouches_for_one_address_and_stays_the_same(tmp_path):
         openssl verify -CAfile $TRUST $TLS/o >/dev/null 2>&1 && echo "$n"; done; true"""
     assert run(sign) == "panel.example.test\n"
     text = subprocess.run(["openssl", "x509", "-in", str(made), "-noout", "-text"], capture_output=True, text=True, check=True).stdout
+    for crt in (made, tmp_path / "emergency.crt"):  # a device whose clock is behind the server's must accept both
+        start = subprocess.run(["openssl", "x509", "-in", str(crt), "-noout", "-startdate"], capture_output=True, text=True, check=True).stdout
+        begins = datetime.strptime(start.strip(), "notBefore=%b %d %H:%M:%S %Y GMT")
+        assert datetime.now(timezone.utc).replace(tzinfo=None) - begins > timedelta(hours=23)
     assert "DNS:panel.example.test" in text and "TLS Web Server Authentication" in text and "CA:FALSE" in text
     assert {oct(p.stat().st_mode)[-3:] for p in (tmp_path / "emergency").iterdir()} == {"600"}
     (tmp_path / "setup.conf").write_text("DOMAIN=other.example.test\n")

@@ -28,14 +28,27 @@ until_day() { date -d "$(openssl x509 -in "$1" -noout -enddate | cut -d= -f2)" +
 good() { [ -f "$1" ] && openssl x509 -in "$1" -noout -checkend 3600 >/dev/null; }
 for_domain() { [ -f $CA/ca.crt ] && [ -f $CA/ca.key ] && openssl x509 -in $CA/ca.crt -noout -ext nameConstraints | sed 's/^ *//' | grep -xF "DNS:$DOMAIN" >/dev/null; }
 
+# sign FOLDER REQUEST OUT DAYS WHO... < extensions. Valid from yesterday: the clock of a phone or a PC may be behind the server's.
+sign() {
+    local dir=$1 request=$2 out=$3 days=$4; shift 4
+    cat > "$dir/ext"
+    : > "$dir/index"
+    printf '%s\n' "[ca]" "default_ca=one" "[one]" "database=$dir/index" "new_certs_dir=$dir" "rand_serial=yes" "default_md=sha256" "policy=any" \
+        "unique_subject=no" "[any]" "commonName=supplied" > "$dir/conf"
+    openssl ca -batch -notext -config "$dir/conf" -in "$request" -out "$out" -extfile "$dir/ext" \
+        -startdate "$(date -u -d "1 day ago" +%Y%m%d%H%M%SZ)" -enddate "$(date -u -d "$days days" +%Y%m%d%H%M%SZ)" "$@" 2>"$dir/log" || { cat "$dir/log" >&2; return 1; }
+}
+
 prepare() {   # says "new" when it made one
     if ! for_domain; then
         rm -rf $CA.new; install -d -m 700 $CA.new
-        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -days 3650 -subj "/CN=Emergency $DOMAIN" \
-            -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" \
-            -addext "nameConstraints=critical,permitted;DNS:$DOMAIN,excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:::/::" \
-            -keyout $CA.new/ca.key -out $CA.new/ca.crt 2>/dev/null
-        rm -rf $CA; mv $CA.new $CA
+        install -d -m 700 $CA.new/work
+        openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -subj "/CN=Emergency $DOMAIN" \
+            -keyout $CA.new/ca.key -out $CA.new/work/csr.pem 2>/dev/null
+        printf '%s\n' "basicConstraints=critical,CA:TRUE,pathlen:0" "keyUsage=critical,keyCertSign,cRLSign" "subjectKeyIdentifier=hash" \
+            "nameConstraints=critical,permitted;DNS:$DOMAIN,excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:::/::" |
+            sign $CA.new/work $CA.new/work/csr.pem $CA.new/ca.crt 3650 -selfsign -keyfile $CA.new/ca.key
+        rm -rf $CA.new/work $CA; mv $CA.new $CA
         echo new
     fi
     cmp -s $CA/ca.crt $TRUST || install -m 644 $CA/ca.crt $TRUST
@@ -43,11 +56,12 @@ prepare() {   # says "new" when it made one
 
 make_certificate() {
     local new=$TLS/emergency.new
-    rm -rf $new; install -d -m 700 $new
-    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -subj "/CN=$DOMAIN" -keyout $new/privkey.pem -out $new/csr.pem 2>/dev/null
-    openssl x509 -req -in $new/csr.pem -CA $CA/ca.crt -CAkey $CA/ca.key -set_serial "0x00$(openssl rand -hex 16)" -sha256 -days $DAYS -out $new/one.pem \
-        -extfile <(printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" "extendedKeyUsage=serverAuth" "subjectAltName=DNS:$DOMAIN" \
-            "subjectKeyIdentifier=hash" "authorityKeyIdentifier=keyid") 2>/dev/null
+    rm -rf $new; install -d -m 700 $new $new/work
+    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -subj "/CN=$DOMAIN" -keyout $new/privkey.pem -out $new/work/csr.pem 2>/dev/null
+    printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" "extendedKeyUsage=serverAuth" "subjectAltName=DNS:$DOMAIN" \
+        "subjectKeyIdentifier=hash" "authorityKeyIdentifier=keyid" |
+        sign $new/work $new/work/csr.pem $new/one.pem $DAYS -cert $CA/ca.crt -keyfile $CA/ca.key
+    rm -rf $new/work
     openssl verify -CAfile $CA/ca.crt -verify_hostname "$DOMAIN" $new/one.pem >/dev/null || die "The emergency certificate could not be made. Nothing was changed."
     cat $new/one.pem $CA/ca.crt > $new/fullchain.pem
 }

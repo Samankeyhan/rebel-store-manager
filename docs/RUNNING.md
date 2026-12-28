@@ -300,6 +300,7 @@ Developers can still run the old two-server way (`npm run dev` in `frontend\` pl
 | The window says | Do this |
 |---|---|
 | "THE APP WAS NOT STARTED: an update did not finish" | Double-click `recover-rebel.cmd` (section 6b). If an update runs in another window, wait for it. |
+| "THE APP WAS NOT STARTED: the shop's data is on the server now" | Right so since move day: work in the browser at the server's address. Back to this laptop: `back-to-laptop.cmd` (`docs/RUNNING-server.md`, section 16). |
 | "The Python environment was not found" | In PowerShell: `python -m venv .venv` then `.venv\Scripts\pip install -r requirements.txt`; double-click start again. |
 | "Python packages are missing" | `.venv\Scripts\pip install -r requirements.txt` |
 | "Node.js is needed once to build the screens" | Install the **LTS** version from <https://nodejs.org> (accept the defaults), close the window, double-click start again. Node is only needed to build the screens, not to run the app. |
