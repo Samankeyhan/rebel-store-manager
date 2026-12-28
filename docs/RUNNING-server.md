@@ -267,8 +267,8 @@ Do this once on your PC and once on the second one. It needs Windows 10 or 11 an
   makes up for the missed run as soon as it is on and somebody is logged in.
 - **A bad connection:** it tries four times, after 1, 5 and 15 minutes. What arrived stays, and only what is missing is fetched. A file arrives as `*.part` and gets its name
   only when it matches its checksum, so a half file never looks like a backup.
-- **4 weeks** of copies are kept, about 110 files, and older ones are deleted. The age counts from the newest copy: when the server makes no backups any more,
-  nothing is deleted. Nothing goes because the server lost it.
+- **What stays:** everything of the last **4 weeks**, about 110 files, and the newest backup of **each Jalali month for ever** (one file a month, by the shop's time). The rest
+  is deleted. The age counts from the newest copy: when the server makes no backups any more, nothing is deleted. Nothing goes because the server lost it.
 - **`log.txt`** in the folder of the copies has a line for every run: `OK: 1 new, 113 backups here, newest daily-...`, or `NOT DONE` and why.
 - **Who tells you when it stops:** Windows shows a warning on that PC when its newest copy is older than 26 hours, at most once a day. The server writes to the Bale
   group when **no PC at all** had everything for 24 hours (section 12). A PC reports to the server only after it has checked all files. When only one of the two

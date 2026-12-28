@@ -6,11 +6,13 @@ import json
 import shutil
 import subprocess
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
 from db.connection import PROJECT_ROOT
+from db.jalali import to_jalali
 from tools.server import domain
 
 SCRIPT = PROJECT_ROOT / "tools" / "pull_backups" / "pull-backups.ps1"
@@ -149,7 +151,7 @@ def test_the_server_hears_of_it_only_when_everything_is_here(pc):
 
 
 @windows
-def test_copies_older_than_four_weeks_are_deleted(pc):
+def test_four_weeks_stay_and_the_newest_of_each_month(pc):
     body = """
 $all = 0..60 | ForEach-Object { $day = [datetime]::new(2026, 12, 27).AddDays(-$_); 0, 6, 12, 18 | ForEach-Object { 'daily-' + $day.AddHours($_).ToString('yyyy-MM-dd-HHmmss') + '.db' } }
 $kept = @(Select-Kept $all ([datetime]::new(2026, 12, 27, 20, 0, 0)))
@@ -161,7 +163,9 @@ $rare = @(Select-Kept @($all | Where-Object { $_ -match '-180000' } | Select-Obj
 """
     found = json.loads(pc(body))
     kept = found["kept"]
-    assert len(kept) == 28 * 4 + 1 and min(kept) == "daily-2026-11-29-180000.db" and found["none"] == 0
+    weeks = [name for name in kept if name >= "daily-2026-11-29-180000.db"]
+    # Aban 1405 ended on 21 November 2026: its last backup stays for ever. The newest ones of Azar and Dey are within the 4 weeks
+    assert len(weeks) == 28 * 4 + 1 and sorted(set(kept) - set(weeks)) == ["daily-2026-11-21-180000.db"] and found["none"] == 0
     assert found["again"] == found["future"] == len(kept) and found["rare"] == 20  # stable, whatever the clocks say; ages count from the newest copy
     assert abs(found["past"] - len(kept)) <= 2  # one file from the future does not make all others old
 
@@ -172,8 +176,33 @@ def test_old_copies_go_with_their_checksums(pc):
     for day in range(1, 11):
         put(pc.here / "database", f"daily-2026-10-{day:02}-061900.db")
         put(pc.server / "database", f"daily-2026-12-{day:02}-061900.db")
-    assert pc("Copy-Backups; $script:Removed").strip() == "10"
-    assert len(list((pc.here / "database").iterdir())) == 20 and all("2026-12" in name for name in names(pc.here / "database"))
+    assert pc("Copy-Backups; $script:Removed").strip() == "9"
+    assert len(list((pc.here / "database").iterdir())) == 22  # each with its checksum
+    assert {name for name in names(pc.here / "database") if "2026-12" not in name} == {"daily-2026-10-10-061900.db"}  # the newest one of Mehr
+
+
+@windows
+def test_after_a_year_and_a_half_there_is_one_of_each_past_jalali_month(pc):
+    """Day by day, as the PC does it: what is here and one new backup. Then compared with the app's own calendar."""
+    first = date(2026, 12, 27)
+    found = json.loads(pc("""$kept = @()
+0..540 | ForEach-Object { $at = [datetime]::new(2026, 12, 27, 18, 19, 0).AddDays($_); $kept = @(Select-Kept ($kept + ('daily-' + $at.ToString('yyyy-MM-dd-HHmmss') + '.db')) $at) }
+ConvertTo-Json $kept"""))
+    days = [first + timedelta(days=n) for n in range(541)]
+    newest = {to_jalali(day)[:2]: day for day in days}  # the last one wins
+    expected = {day for day in days if (days[-1] - day).days <= 28} | set(newest.values())
+    assert {date.fromisoformat(name[6:16]) for name in found} == expected and len(newest) == 18
+
+
+@windows
+def test_windows_has_the_same_jalali_months_as_the_app(pc):
+    found = json.loads(pc("""$day = [datetime]::new(2026, 3, 1, 23, 59, 59); $before = ''; $starts = @()
+while ($day.Year -lt 2060) { $month = Get-JalaliMonth $day; if ($month -ne $before) { $starts += "$month $($day.ToString('yyyy-MM-dd'))"; $before = $month }; $day = $day.AddDays(1) }
+ConvertTo-Json $starts"""))[1:]
+    assert len(found) > 400
+    for line in found:
+        month, start = line.split()
+        assert to_jalali(date.fromisoformat(start)) == (int(month[:4]), int(month[5:]), 1), line
 
 
 @windows

@@ -9,7 +9,8 @@ then on Windows runs it every 6 hours, without a window. A run that was missed (
   pull-backups.cmd -NewServer         the server was rebuilt: accept its new identity
 
 It logs in with a key of its own that can only read the backups. A file arrives as *.part and gets its name only when it matches its checksum.
-Copies older than 4 weeks are deleted, counted from the newest one, so nothing goes while the server makes none. When all is here it logs in once
+Copies of the last 4 weeks all stay, and of every Jalali month the newest one stays for ever; the others are deleted. Ages count from
+the newest copy, so nothing goes while the server makes none. When all is here it logs in once
 more, as a user that can do nothing: that is how the server knows (rebel-watch). log.txt in the folder of the copies has a line for every run.
 It uses nothing but Windows, no Python. Exit codes: 0 done, 1 not done (the server was not reached, or not allowed yet), 2 it could not run.
 #>
@@ -20,6 +21,7 @@ Set-StrictMode -Version 2
 
 $DOMAIN = 'rebelify.ir'                # written here by tools/server/domain.py; the setting is in frontend/branding/brand.json
 $KEEP_DAYS = 28
+$JALALI = New-Object System.Globalization.PersianCalendar
 $ALWAYS = 8                            # the newest ones stay whatever the clock says
 $RELEASE_COUNT = 2
 $EVERY_HOURS = 6; $AT_MINUTE = 40      # the server makes its backups at 00:20, 06:20, 12:20 and 18:20
@@ -37,14 +39,21 @@ function Get-Moment([string]$Name) {
     if ($Name -match $BACKUP_NAME) { return [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd-HHmmss', [cultureinfo]::InvariantCulture) }
 }
 
-# Which of these backups are worth keeping. Ages count from the newest backup, so a wrong clock of this computer deletes nothing.
+# '1405-10' of a backup. The names have the shop's time (Tehran), whatever the clock and the time zone of this computer.
+function Get-JalaliMonth([datetime]$Moment) { return '{0:0000}-{1:00}' -f $JALALI.GetYear($Moment), $JALALI.GetMonth($Moment) }
+
+# Which of these backups are worth keeping: the last 4 weeks, and the newest one of each Jalali month. Ages count from the newest backup, so a wrong clock of this computer deletes nothing.
 function Select-Kept([string[]]$Names, [datetime]$Now) {
     $sorted = @($Names | Where-Object { $_ -match $BACKUP_NAME } | Sort-Object -Descending)
     if (-not $sorted) { return }
     $from = Get-Moment $sorted[0]
     if ($from -gt $Now.AddDays(1)) { $from = $Now }
-    $number = 0
-    foreach ($name in $sorted) { $number++; if ($number -le $ALWAYS -or ($from - (Get-Moment $name)).TotalDays -le $KEEP_DAYS) { $name } }
+    $number = 0; $months = @{}
+    foreach ($name in $sorted) {   # the newest first, so the first one of a month is its newest
+        $number++; $moment = Get-Moment $name; $month = Get-JalaliMonth $moment
+        if ($number -le $ALWAYS -or -not $months[$month] -or ($from - $moment).TotalDays -le $KEEP_DAYS) { $name }
+        $months[$month] = $true
+    }
 }
 
 function Say([string]$Text) {
@@ -303,7 +312,7 @@ try {
         Copy-Patiently $(if ($Quiet) { $PATIENT } else { $IN_A_HURRY })
         $state['success'] = Get-Date -Format 'yyyy-MM-dd HH:mm'; $state['failures'] = 0; $state['why'] = ''
         $all = @(Get-Here $Database $BACKUP_NAME | Sort-Object)
-        Say "OK: $(if ($script:Fetched) { "$($script:Fetched) new" } else { 'nothing new' }), $($all.Count) backups here, newest $(if ($all) { $all[-1] } else { 'none' })$(if ($script:Removed) { ", $($script:Removed) older than $KEEP_DAYS days deleted" })"
+        Say "OK: $(if ($script:Fetched) { "$($script:Fetched) new" } else { 'nothing new' }), $($all.Count) backups here, newest $(if ($all) { $all[-1] } else { 'none' })$(if ($script:Removed) { ", $($script:Removed) older ones deleted" })"
     } catch {
         $code = 1; $state['failures'] = [int]$state['failures'] + 1; $state['why'] = "$($_.Exception.Message)"
         Say "NOT DONE: $($state['why'])"
