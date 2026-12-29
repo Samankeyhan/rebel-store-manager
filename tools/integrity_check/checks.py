@@ -32,6 +32,7 @@ from db.orders import REVENUE_ELIGIBLE_STATUSES, get_order, list_orders
 from db.payment_methods import compute_expected_settlement_date, compute_fee, get_payment_method
 from db.purchases import list_purchases
 from db.reports import get_profit_and_loss, get_purchases_summary
+from db.sazito_snapshot import dump, fingerprint
 from db.settlements import get_settlement
 from db.stock_value import stock_value_as_of
 from db.supplier_payments import get_payables, payables_as_of, payables_outstanding
@@ -1429,6 +1430,40 @@ def check_order_discounts(conn: sqlite3.Connection, schema: int) -> CheckResult:
     return result
 
 
+# ------------------------------------------------------------------ t. orders of the web shop
+
+
+def check_sazito_orders(conn: sqlite3.Connection, schema: int) -> CheckResult:
+    """Section 29: a confirmed row and its order name each other, one order per number, and the stored fingerprints are those of the
+    stored versions. Amounts are not compared: an order may be edited after the confirmation."""
+    result = CheckResult("t", "Sazito orders")
+    orders = {row["id"]: row for row in conn.execute("SELECT id, channel, status, sazito_order_number FROM orders")}
+    rows = conn.execute("SELECT * FROM sazito_orders ORDER BY sazito_id").fetchall()
+    confirmed = {row["order_id"]: row for row in rows if row["state"] == "CONFIRMED"}
+    for row in rows:
+        for version, stored in ((row["snapshot"], row["fingerprint"]), (row["decided_snapshot"], row["decided_fingerprint"])):
+            if version is None:
+                continue
+            snapshot = json.loads(version)
+            if fingerprint(snapshot) != stored or dump(snapshot) != version:
+                result.fails.append(Row("sazito_orders", row["sazito_id"], "fingerprint", stored, fingerprint(snapshot)))
+        if row["state"] == "CONFIRMED":
+            number = orders[row["order_id"]]["sazito_order_number"] if row["order_id"] in orders else None
+            if number != row["order_number"]:
+                result.fails.append(Row("sazito_orders", row["sazito_id"], "order_number", row["order_number"], number,
+                                        note=f"the number on order {row['order_id']}"))
+    for order in orders.values():
+        if order["sazito_order_number"] is None:
+            continue
+        if order["channel"] != "WEBSITE":
+            result.fails.append(Row("orders", order["id"], "channel", order["channel"], "WEBSITE", note="it has a Sazito number"))
+        if order["status"] != "VOIDED" and order["id"] not in confirmed:
+            result.fails.append(Row("orders", order["id"], "sazito_order_number", order["sazito_order_number"], "a confirmed Sazito order"))
+    waiting = sum(row["state"] == "NEW" for row in rows)
+    result.summary = f"{len(rows)} Sazito orders, {len(confirmed)} with an order, {waiting} waiting for a decision"
+    return result
+
+
 @dataclass(frozen=True)
 class Check:
     key: str
@@ -1460,6 +1495,7 @@ CHECKS = [
     Check("q", "Money position", 20, check_money_position, "has and owes include loans from migration 020"),
     Check("r", "Loans", 20, check_loans, "loans exist from migration 020"),
     Check("s", "Order discounts", 21, check_order_discounts, "order discounts exist from migration 021"),
+    Check("t", "Sazito orders", 24, check_sazito_orders, "Sazito orders exist from migration 024"),
 ]
 
 

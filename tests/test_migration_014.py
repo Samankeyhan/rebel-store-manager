@@ -159,6 +159,7 @@ def test_new_columns_come_last_and_old_ones_keep_their_order(test_db):
     assert tuple(columns) == OLD_COLUMNS + NEW_COLUMNS + (
         "consignee_id", "ordered_at",  # 017, 018
         "order_discount_amount", "order_discount_bps", "order_discount_reason_id", "order_discount_reason",  # 021
+        "customer_phone", "customer_city", "customer_province", "sazito_order_number",  # 024
     )
 
 

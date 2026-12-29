@@ -195,6 +195,7 @@ export const D = {
     q: "وضعیت نقدینگی", // NEW
     r: "وام‌ها", // NEW
     s: "تخفیف‌ها", // NEW
+    t: "سفارش‌های سازیتو", // NEW
   } as Record<string, string>,
 
   // ── shared states ──

@@ -57,6 +57,11 @@ class OrderListItemOut(BaseModel):
     sale_moment: str
     # a paid / pending order that waits for materials: nothing taken from stock yet, in no report (section 25)
     awaiting_materials: int
+    # Migration 024: where the customer is reached, and the number of the Sazito order it came from (section 29)
+    customer_phone: str | None
+    customer_city: str | None
+    customer_province: str | None
+    sazito_order_number: str | None
     # Migration 021: the discount on the whole sale; None = none
     order_discount: "OrderDiscountOut | None"
     customer_total: Rial
@@ -128,6 +133,11 @@ class OrderOut(BaseModel):
     sale_moment: str
     # a paid / pending order that waits for materials: nothing taken from stock yet, in no report (section 25)
     awaiting_materials: int
+    # Migration 024: where the customer is reached, and the number of the Sazito order it came from (section 29)
+    customer_phone: str | None
+    customer_city: str | None
+    customer_province: str | None
+    sazito_order_number: str | None
     # Migration 021: the discount on the whole sale; None = none
     order_discount: OrderDiscountOut | None
     # Both sides of a correction: the invoice number of the order this one replaces,
@@ -417,6 +427,9 @@ class OrderEdit(BaseModel):
     shipping_charge: Money | None = None
     postage_cost: Money | None = None
     customer_name: str | None = None
+    customer_phone: str | None = None
+    customer_city: str | None = None
+    customer_province: str | None = None
     notes: str | None = None
     order_discount: OrderDiscountIn | None = None
     # Save the edited order as waiting for materials (section 25): a committed PENDING / PAID order hands its stock back.

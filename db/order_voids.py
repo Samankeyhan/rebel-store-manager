@@ -384,6 +384,15 @@ def correct_order(conn: sqlite3.Connection, order_id: int, reason: str, channel:
     with transaction(conn):
         void_order(conn, order_id, reason)
         new_id = record_order(conn, channel, items, **order)
+        # a sale of the web shop (section 29): its number and its row in the inbox go with it
+        conn.execute(
+            "UPDATE orders SET sazito_order_number = (SELECT sazito_order_number FROM orders WHERE id = ?) WHERE id = ? AND channel = 'WEBSITE'",
+            (order_id, new_id),
+        )
+        conn.execute(
+            "UPDATE sazito_orders SET order_id = ? WHERE order_id = ? AND EXISTS "
+            "(SELECT 1 FROM orders WHERE id = ? AND sazito_order_number IS NOT NULL)", (new_id, order_id, new_id),
+        )
         new_day = conn.execute("SELECT order_date FROM orders WHERE id = ?", (new_id,)).fetchone()["order_date"]
         refuse_closed_day(conn, local_day(new_day, conn))
         conn.execute("UPDATE orders SET replaces_order_id = ? WHERE id = ?", (order_id, new_id))

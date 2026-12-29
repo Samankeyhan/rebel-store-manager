@@ -167,6 +167,11 @@ class ErrorCode(StrEnum):
                                      orders (oldest first, each order after the stock the older ones take)
     FULFIL_DATE_BEFORE_ORDER         order_id, order_day (local day) (field fulfil_date): the booking day is before the
                                      day the order was made
+    SAZITO_ORDER_CHANGED             sazito_id: the order changed on Sazito since the screen read it; read it again
+    SAZITO_ORDER_WRONG_STATE         sazito_id, state (NEW | CONFIRMED | IGNORED), order_id (None without one): it was already
+                                     confirmed or ignored (a double click, someone else), or it is not in the state this needs
+    SAZITO_ORDER_BLOCKED             sazito_id, issues: the codes of `sazito_orders.ISSUES` that still stop the confirmation
+    SAZITO_LINK_REFUSED              order_id, reason (channel | status | has_number): not an order this one can be linked to
     AUTH_REQUIRED                    no_users (true: nobody can log in yet, the first «مدیر» is made on the machine with
                                      tools/users): no session, or it ended (401)
     LOGIN_FAILED                     - : wrong username or password, or a deactivated user; never says which (401)
@@ -267,6 +272,12 @@ class ErrorCode(StrEnum):
     # Packaging kits
     PACKAGING_KIT_NOT_FOUND = "PACKAGING_KIT_NOT_FOUND"
     PACKAGING_KIT_INACTIVE = "PACKAGING_KIT_INACTIVE"
+
+    # Orders of the web shop
+    SAZITO_ORDER_CHANGED = "SAZITO_ORDER_CHANGED"
+    SAZITO_ORDER_WRONG_STATE = "SAZITO_ORDER_WRONG_STATE"
+    SAZITO_ORDER_BLOCKED = "SAZITO_ORDER_BLOCKED"
+    SAZITO_LINK_REFUSED = "SAZITO_LINK_REFUSED"
 
     # Stocktake
     STOCKTAKE_STALE = "STOCKTAKE_STALE"

@@ -1,4 +1,4 @@
-"""Display currency (TOMAN/RIAL). Money is stored, computed and sent as integer Rial; this is the backend's only conversion point, display only (the frontend's twin is frontend/lib/money.ts).
+"""Display currency (TOMAN/RIAL). Money is stored, computed and sent as integer Rial; this is the backend's only conversion point (the frontend's twin is frontend/lib/money.ts): for display, and `toman_to_rial` for the amounts Sazito sends in Toman (accounting-rules section 29).
 RIAL shows the stored integer; TOMAN shows Rial ÷ 10 by integer `divmod`, with one decimal digit only when the Rial amount is not a multiple of 10. Never changes a stored or reported figure.
 `DISPLAY_CURRENCIES`, `get_display_currency`, `to_display_parts`, `format_display_number`, `currency_label`. Money stays integer Rial everywhere else."""
 
@@ -26,6 +26,13 @@ def _check_rial(rial: int) -> None:
     # bool is an int subclass; a float would mean a money slip upstream.
     if not isinstance(rial, int) or isinstance(rial, bool):
         raise TypeError(f"Money must be an int count of Rial, got {rial!r}")
+
+
+def toman_to_rial(toman: int) -> int:
+    """A whole Toman amount from outside (Sazito's API) as the Rial that is stored."""
+    if not isinstance(toman, int) or isinstance(toman, bool):
+        raise TypeError(f"A Toman amount from outside must be a whole number, got {type(toman).__name__}")
+    return toman * RIAL_PER_TOMAN
 
 
 def get_display_currency(conn: sqlite3.Connection) -> str:

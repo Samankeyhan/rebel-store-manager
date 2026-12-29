@@ -379,6 +379,10 @@ def record_order(
     paid_date: str | None = None,
     awaiting_materials: bool = False,
     order_discount: dict | None = None,
+    customer_phone: str | None = None,
+    customer_city: str | None = None,
+    customer_province: str | None = None,
+    sazito_order_number: str | None = None,
 ) -> int:
     """A payment method is required (explicit, or the channel default): no method is
     PAYMENT_METHOD_REQUIRED, for every status. transaction_fee None means computed from
@@ -392,7 +396,8 @@ def record_order(
     a normal sale that would leave them shorter is refused (409 STOCK_WANTED_BY_WAITING). A waiting order takes no stock, freezes no cost and is
     in no report until `awaiting.fulfil_orders` books it.
     order_discount: {amount | percent_bps, reason_id | reason}, one discount on the whole sale (`db/order_discount.py`),
-    taken after the line discounts; an item takes discount_reason_id (a preset) or discount_reason (typed)."""
+    taken after the line discounts; an item takes discount_reason_id (a preset) or discount_reason (typed).
+    sazito_order_number: only `sazito_orders.confirm_sazito_order` gives it (section 29)."""
     _validate_channel(channel)
     _validate_creation_status(status)
     if awaiting_materials:
@@ -562,12 +567,14 @@ def record_order(
             "postage_cost", "transaction_fee", "notes", "invoice_number",
             "packaging_kit_id", "packaging_cost", "stock_committed",
             "payment_method_id", "payment_reference",
+            "customer_phone", "customer_city", "customer_province", "sazito_order_number",
         ]
         insert_values = [
             status, channel, customer_name, shipping_charge,
             0, transaction_fee, notes, f"INV-{next_counter(conn, 'INV'):06d}",
             resolved_kit_id, 0, 0,
             method["id"] if method else None, payment_reference,
+            customer_phone, customer_city, customer_province, sazito_order_number,
         ]
         insert_columns.extend(paid_fields)
         insert_values.extend(paid_fields.values())

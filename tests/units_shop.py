@@ -140,10 +140,17 @@ def before_023(path) -> str:
     try:
         for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'").fetchall():
             conn.execute(f"DROP TRIGGER {name}")
+        conn.execute("DROP INDEX ux_orders_sazito_order_number")  # 024 came after it
+        for column in ("customer_phone", "customer_city", "customer_province", "sazito_order_number"):
+            conn.execute(f"ALTER TABLE orders DROP COLUMN {column}")
+            conn.execute(f"UPDATE audit_log SET before_json = json_remove(before_json, '$.{column}'), "
+                         f"after_json = json_remove(after_json, '$.{column}') WHERE entity_type = 'orders'")
+        for table in ("sazito_orders", "sazito_variants", "sazito_discount_codes", "sazito_payment_types", "sazito_link"):
+            conn.execute(f"DROP TABLE {table}")
         conn.execute("ALTER TABLE materials DROP COLUMN cost_per")
         conn.execute("UPDATE audit_log SET before_json = json_remove(before_json, '$.cost_per'), after_json = json_remove(after_json, '$.cost_per') "
                      "WHERE entity_type = 'materials'")
-        conn.execute("DELETE FROM schema_migrations WHERE filename = '023_material_units.sql'")
+        conn.execute("DELETE FROM schema_migrations WHERE filename >= '023'")
         for sql in triggers:
             conn.execute(sql)
     finally:

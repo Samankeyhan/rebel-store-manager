@@ -10,6 +10,7 @@ from db.users import any_users
 from tools.update_app.invariants import collect, compare
 
 NEW_TABLES = {"users", "sessions", "login_failures"}
+SAZITO_TABLES = {"sazito_orders", "sazito_variants", "sazito_discount_codes", "sazito_payment_types", "sazito_link"}  # 024
 
 
 @pytest.fixture
@@ -39,13 +40,13 @@ def _everything(path):
 def test_the_upgrade_adds_three_empty_tables_and_changes_nothing_else(db_at_021):
     before, figures = _everything(db_at_021), collect(db_at_021)
     init_db(db_at_021)
-    after = _everything(db_at_021)
+    after = {t: rows for t, rows in _everything(db_at_021).items() if t not in SAZITO_TABLES}
     assert set(after) - set(before) == NEW_TABLES
     # 023 adds `cost_per` (1) to every material, the last column
     before["materials"] = [(*row, 1) for row in before["materials"]]
     assert {t: rows for t, rows in after.items() if t not in NEW_TABLES} == before
     assert all(after[t] == [] for t in NEW_TABLES)
-    failures, _ = compare(figures, collect(db_at_021), ["022_users.sql", "023_material_units.sql"])
+    failures, _ = compare(figures, collect(db_at_021), ["022_users.sql", "023_material_units.sql", "024_sazito_orders.sql"])
     assert failures == []
 
 

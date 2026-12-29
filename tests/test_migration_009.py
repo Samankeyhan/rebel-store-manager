@@ -337,6 +337,8 @@ def test_every_numeric_column_is_classified(tmp_path):
         "user_id", "must_change_password",
         # 023 (units): how many units a cost is the price of
         "cost_per",
+        # 024 (Sazito): Sazito's own ids, links and a flag
+        "sazito_id", "is_linked", "variant_id", "sazito_product_id", "reason_id", "credit_reason_id", "sale_reason_id",
     }
     db_path = tmp_path / "shop.db"
     init_db(str(db_path))

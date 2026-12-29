@@ -18,6 +18,9 @@ from db.go_live import (
 )
 from db.orders import record_order
 from db.purchases import record_material_purchase
+from db.sazito_mapping import set_link_settings
+from db.sazito_orders import receive_orders
+from tests.sazito_shop import raw_order
 from tests.go_live_fixture import add_consignment_data, build_shop, db_file, dump
 from tools.go_live_reset.__main__ import integrity_verifier
 from tools.integrity_check.checks import run_checks
@@ -27,6 +30,8 @@ from tools.integrity_check.readonly import schema_version
 @pytest.fixture
 def shop(test_db):
     ids = add_consignment_data(test_db, build_shop(test_db))
+    set_link_settings(test_db, import_from="2026-01-01")
+    receive_orders(test_db, [raw_order()])
     return test_db, ids
 
 

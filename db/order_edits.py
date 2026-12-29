@@ -23,7 +23,7 @@ Fields (`EDITABLE_FIELDS`):
   transaction_fee is given; a method or paid_date change on a paid order recomputes expected_settlement_date and
   the paid Jalali month (`orders._paid_fields`). A paid order with no paid_date (a legacy order) that gets a
   method takes the local day of its order_date, as `record_order` does.
-- text: payment_reference, customer_name, notes (stripped; blank = None).
+- text: payment_reference, customer_name, customer_phone, customer_city, customer_province, notes (stripped; blank = None).
 
 Refused (conflicts, in this order; `plan_order_edit` lists them all as `blockers`):
 - ORDER_ALREADY_VOIDED: any field of a VOIDED order.
@@ -80,14 +80,15 @@ from db.payment_methods import PAID_STATUSES, compute_fee, get_payment_method
 from db.period_lock import refuse_closed_day
 from db.timeutil import day_sale_moment, local_day, parse_calendar_date, refuse_future_day
 
-TEXT_FIELDS = ("payment_reference", "customer_name", "notes")
+TEXT_FIELDS = ("payment_reference", "customer_name", "customer_phone", "customer_city", "customer_province", "notes")
 MONEY_DATE_FIELDS = (
     "order_date", "payment_method_id", "transaction_fee", "paid_date", "shipping_charge", "postage_cost",
     "items", "packaging_kit_id", "order_discount",
 )
 EDITABLE_FIELDS = (
     "order_date", "payment_method_id", "transaction_fee", "payment_reference", "paid_date",
-    "shipping_charge", "postage_cost", "customer_name", "notes", "items", "packaging_kit_id",
+    "shipping_charge", "postage_cost", "customer_name", "customer_phone", "customer_city", "customer_province", "notes",
+    "items", "packaging_kit_id",
     "order_discount",
 )
 # The fields whose change recomputes the fee (and so may come with a hand transaction_fee).

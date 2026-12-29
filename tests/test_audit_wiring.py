@@ -23,6 +23,7 @@ NOT_AUDITED_OPERATIONS = {
     "reset_audit_log",  # the log's own deliberate reset
     "audit_operation",  # the helper itself
     "init_db",          # migrations
+    "remember",         # sazito_mapping: part of receive_orders, which is one
     "transaction",
     "audit_trigger_sql",  # builds migration SQL text; writes nothing
     "stocktake_after",  # read-only; its SQL only names the audit action 'INSERT'
@@ -40,7 +41,7 @@ def _public_writers():
             "order_voids", "orders", "packaging", "partner_balances", "partner_money", "partner_shares", "partners",
             "payment_methods", "postage", "production",
             "products", "purchase_cancel", "purchases", "recipes", "returns", "settings", "settlements", "stocktake", "suppliers",
-            "supplier_payments", "users", "audit",
+            "supplier_payments", "users", "audit", "sazito_mapping", "sazito_orders",
         )
     ):
         module = getattr(__import__(f"db.{module_name}", fromlist=["x"]), "__dict__")

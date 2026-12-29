@@ -133,7 +133,7 @@ def test_a_consistent_shop_passes_every_check(shop, test_db, capsys):
     assert statuses == {"a": "PASS", "b": "PASS", "c": "PASS", "d1": "PASS", "d2": "PASS", "d3": "SKIPPED",
                         "d4": "PASS", "e": "PASS", "f": "PASS", "g": "PASS", "h": "PASS", "i": "PASS",
                         "j": "PASS", "k": "PASS", "l": "PASS", "m": "PASS", "n": "PASS", "o": "PASS", "p": "PASS", "q": "PASS", "r": "PASS",
-                        "s": "PASS"}, text
+                        "s": "PASS", "t": "PASS"}, text
     assert results["b"].summary == "2 settlements checked"
     # The audit log knows what the two materials were created with, so there is nothing to guess.
     assert results["d1"].infos == []
@@ -144,7 +144,7 @@ def test_the_header_has_a_fixed_length_and_the_report_ends_with_one_final_line(s
     lines = text.splitlines()
     assert lines[cli.HEADER_LINES - 1] == "-" * 60
     assert lines[0].startswith("Rebel Store Manager - integrity check")
-    assert any(line.startswith("Schema   : 023_material_units.sql (version 23)") for line in lines[:cli.HEADER_LINES])
+    assert any(line.startswith("Schema   : 024_sazito_orders.sql (version 24)") for line in lines[:cli.HEADER_LINES])
     assert sum(line in ("OK",) or line.startswith(("FAILED:", "INCOMPLETE:")) for line in lines) == 1
 
 

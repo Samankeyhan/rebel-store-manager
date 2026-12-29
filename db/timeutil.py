@@ -71,6 +71,20 @@ def normalize_record_date(value: str, conn: sqlite3.Connection | None = None) ->
     )
 
 
+def moment_from_iso(value: str) -> str:
+    """An ISO 8601 moment with its offset ("2026-12-27T13:44:13.75Z") as the stored UTC text."""
+    moment = datetime.fromisoformat(value)
+    if moment.tzinfo is None:
+        raise ValueError("a moment needs its offset")
+    return moment.astimezone(UTC).strftime(_STORED_FORMAT)
+
+
+def local_minute(moment_utc: str, conn: sqlite3.Connection | None = None) -> str:
+    """A stored UTC moment as the local "YYYY-MM-DD HH:MM" that `normalize_sale_date` takes."""
+    moment = datetime.strptime(moment_utc, _STORED_FORMAT).replace(tzinfo=UTC)
+    return moment.astimezone(_get_timezone(conn)).strftime(_DATETIME_FORMAT)
+
+
 def day_sale_moment(day: date, conn: sqlite3.Connection | None = None) -> str:
     """The stored UTC moment of a sale on local calendar `day` that has no time of its own: the current moment when
     `day` is the current local day, else 23:59:59 local of `day`, so a backdated sale sorts after the sales already

@@ -46,6 +46,9 @@ def _fictional_orders(db_path):
         conn.close()
 
 
+LATER = ("order_discount_", "customer_phone", "customer_city", "customer_province", "sazito_")  # 021, 024
+
+
 def test_the_upgrade_keeps_every_order_leaves_ordered_at_null_and_logs_nothing(db_at_017):
     before = _fictional_orders(db_at_017)
     conn = get_connection(db_at_017)
@@ -58,12 +61,12 @@ def test_the_upgrade_keeps_every_order_leaves_ordered_at_null_and_logs_nothing(d
     conn = get_connection(db_at_017)
     try:
         after = [dict(r) for r in conn.execute("SELECT * FROM orders ORDER BY id")]
-        assert [{k: v for k, v in row.items() if k != "ordered_at" and not k.startswith("order_discount_")} for row in after] == before
+        assert [{k: v for k, v in row.items() if k != "ordered_at" and not k.startswith(LATER)} for row in after] == before
         assert all(row["ordered_at"] is None for row in after)
-        assert [k for k in after[0] if not k.startswith("order_discount_")][-1] == "ordered_at"  # it came last (021 adds more)
+        assert [k for k in after[0] if not k.startswith(LATER)][-1] == "ordered_at"  # it came last (021 and 024 add more)
         assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == audit_before
         assert conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'orders'").fetchone()[0] == seq_before
-        assert conn.execute("SELECT filename FROM schema_migrations ORDER BY id DESC LIMIT 1").fetchone()[0].startswith("023_")
+        assert conn.execute("SELECT filename FROM schema_migrations ORDER BY id DESC LIMIT 1").fetchone()[0].startswith("024_")
         assert stale_audit_tables(conn) == []
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:

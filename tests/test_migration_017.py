@@ -82,6 +82,10 @@ def _snapshot(db_path: str) -> dict:
 DISCOUNT_COLUMNS = ("order_discount_amount", "order_discount_bps", "order_discount_reason_id", "order_discount_reason")
 
 
+# 024 (its own test covers them)
+SAZITO_COLUMNS = ("customer_phone", "customer_city", "customer_province", "sazito_order_number")
+
+
 def _without(rows: list[dict], *columns) -> list[dict]:
     return [{k: v for k, v in row.items() if k not in columns} for row in rows]
 
@@ -94,7 +98,7 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
     init_db(db_at_016)  # applies 017
     after = _snapshot(db_at_016)
 
-    assert _without(after["orders"], "consignee_id", "ordered_at", *DISCOUNT_COLUMNS) == before["orders"]
+    assert _without(after["orders"], "consignee_id", "ordered_at", *DISCOUNT_COLUMNS, *SAZITO_COLUMNS) == before["orders"]
     assert all(row["consignee_id"] is None for row in after["orders"])
     assert _without(after["order_items"], "consignment_line_id", "order_discount_share", "discount_reason_id") == before["order_items"]
     assert _without(after["stock_movements"], "reference_consignment_id") == before["stock_movements"]
@@ -109,7 +113,7 @@ def test_the_upgrade_keeps_every_row_and_id_and_logs_nothing(db_at_016):
 
     conn = get_connection(db_at_016)
     try:
-        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "023_material_units.sql"
+        assert conn.execute("SELECT MAX(filename) FROM schema_migrations").fetchone()[0] == "024_sazito_orders.sql"
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert stale_audit_tables(conn) == []
@@ -142,7 +146,7 @@ def test_indexes_and_triggers_of_orders_come_back_as_they_were(db_at_016):
     conn = sqlite3.connect(db_at_016)
     new = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE tbl_name = 'orders'")}
     conn.close()
-    assert new == old | {"idx_orders_consignee"}
+    assert new == old | {"idx_orders_consignee", "ux_orders_sazito_order_number"}  # 017, 024
     assert {"trg_audit_orders_ins", "trg_audit_orders_upd", "trg_audit_orders_del", "ux_orders_replaces_order_id"} <= new
 
 

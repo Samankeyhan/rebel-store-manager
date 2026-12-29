@@ -31,7 +31,13 @@ UNAUDITED_TABLES = frozenset({
 # set (for example with "name_key") before adding such a column; the coverage test reads it.
 # name_key: derived from name (db/names.py). password_hash: a secret (password_changed_at is logged instead).
 # last_seen_at: a visit, not a change.
-UNAUDITED_COLUMNS = frozenset({"updated_at", "name_key", "password_hash", "last_seen_at"})
+# snapshot, decided_snapshot: a customer's name, phone and city as Sazito sent them (the row's fingerprint is logged instead).
+# last_webhook_at .. last_error: how the connection is doing, not a change of anything. announced_at, refreshed_at: the same per order.
+UNAUDITED_COLUMNS = frozenset({
+    "updated_at", "name_key", "password_hash", "last_seen_at",
+    "snapshot", "decided_snapshot", "announced_at", "refreshed_at",
+    "last_webhook_at", "last_read_at", "last_error_at", "last_error",
+})
 
 _ACTIONS = ("INSERT", "UPDATE", "DELETE")
 

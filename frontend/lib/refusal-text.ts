@@ -149,6 +149,11 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   DISCOUNT_REASON_NOT_FOUND: "این دلیل تخفیف پیدا نشد؛ دلیل دیگری انتخاب کنید.", // NEW
   DISCOUNT_REASON_INACTIVE: (d) => `دلیل تخفیف${named(d, "discount_reason_name")} غیرفعال است؛ دلیل دیگری انتخاب کنید.`, // NEW
 
+  SAZITO_ORDER_CHANGED: "این سفارش در سازیتو تغییر کرده است؛ صفحه را تازه کنید و دوباره بررسی کنید.", // NEW
+  SAZITO_ORDER_WRONG_STATE: "وضعیت این سفارش سازیتو تغییر کرده است؛ شاید قبلاً تأیید یا کنار گذاشته شده باشد. صفحه را تازه کنید.", // NEW
+  SAZITO_ORDER_BLOCKED: "این سفارش سازیتو هنوز قابل تأیید نیست؛ موردهای مانده را روشن کنید.", // NEW
+  SAZITO_LINK_REFUSED: "این سفارش را نمی‌شود به سفارش سازیتو وصل کرد.", // NEW
+
   BACKUP_FAILED: "پشتیبان‌گیری انجام نشد.", // NEW
 
   AUTH_REQUIRED: "نشست شما تمام شده است؛ دوباره وارد شوید.", // NEW

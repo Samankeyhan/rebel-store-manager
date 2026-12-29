@@ -580,6 +580,26 @@ class PasswordWeakDetails(_Details):
     reason: Literal["short", "long", "common"]
 
 
+class SazitoOrderRefDetails(_Details):
+    sazito_id: int
+
+
+class SazitoOrderWrongStateDetails(_Details):
+    sazito_id: int
+    state: Literal["NEW", "CONFIRMED", "IGNORED"]
+    order_id: int | None
+
+
+class SazitoOrderBlockedDetails(_Details):
+    sazito_id: int
+    issues: list[str]
+
+
+class SazitoLinkRefusedDetails(_Details):
+    order_id: int
+    reason: Literal["channel", "status", "has_number"]
+
+
 ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     **{code: NoDetails for code in (
         C.APP_ERROR, C.NOT_FOUND, C.CONFLICT,
@@ -684,6 +704,10 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.ORDER_DISCOUNT_TOO_LARGE: OrderDiscountTooLargeDetails,
     C.DISCOUNT_REASON_NOT_FOUND: DiscountReasonNotFoundDetails,
     C.DISCOUNT_REASON_INACTIVE: DiscountReasonInactiveDetails,
+    C.SAZITO_ORDER_CHANGED: SazitoOrderRefDetails,
+    C.SAZITO_ORDER_WRONG_STATE: SazitoOrderWrongStateDetails,
+    C.SAZITO_ORDER_BLOCKED: SazitoOrderBlockedDetails,
+    C.SAZITO_LINK_REFUSED: SazitoLinkRefusedDetails,
     C.AUTH_REQUIRED: AuthRequiredDetails,
     C.LOGIN_FAILED: NoDetails,
     C.LOGIN_LOCKED: LoginLockedDetails,

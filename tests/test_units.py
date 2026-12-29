@@ -92,7 +92,7 @@ def test_migration_023_changes_units_and_no_money_and_logs_nothing(old_shop):
 
     figures, before, stored = collect(old_shop), reports(old_shop), raw()
     init_db(old_shop)
-    failures, info = compare(figures, collect(old_shop), ["023_material_units.sql"])
+    failures, info = compare(figures, collect(old_shop), ["023_material_units.sql", "024_sazito_orders.sql"])
     assert failures == []
     assert any("material 23 is now counted in میلی‌لیتر (was لیتر)" in line for line in info)
     assert reports(old_shop) == before and raw() == stored
@@ -128,7 +128,7 @@ def test_the_rehearsal_still_notices_anything_else(old_shop, change, named):
     conn = get_connection(old_shop)
     conn.execute(change)
     conn.close()
-    failures, _ = compare(figures, collect(old_shop), ["023_material_units.sql"])
+    failures, _ = compare(figures, collect(old_shop), ["023_material_units.sql", "024_sazito_orders.sql"])
     assert any(line.startswith(named) for line in failures), failures
 
 
@@ -151,7 +151,7 @@ def test_a_material_that_is_not_as_expected_is_left_alone(tmp_path):
     conn.close()
     figures = collect(path)
     init_db(path)
-    assert compare(figures, collect(path), ["023_material_units.sql"])[0] == []
+    assert compare(figures, collect(path), ["023_material_units.sql", "024_sazito_orders.sql"])[0] == []
     conn = get_connection(path)
     try:
         assert [tuple(r) for r in conn.execute("SELECT id, unit, current_stock, cost_per FROM materials ORDER BY id")] == [

@@ -32,7 +32,7 @@ CLEAR_ORDER = (
     "supplier_payment_allocations", "supplier_payments",
     "consignee_payment_allocations", "consignee_payments", "consignment_returns",
     "material_purchases", "product_purchases", "purchase_invoices",
-    "stock_movements", "order_items", "orders", "settlements",
+    "stock_movements", "order_items", "sazito_orders", "orders", "settlements",
     "consignment_lines", "consignments",
     "production_batch_materials", "production_batches",
     "loan_payments", "loans", "expenses", "postage_batches",
@@ -45,6 +45,7 @@ TABLE_CLASS = {
     **{table: KEEP for table in (
         "categories", "suppliers", "partners", "partner_share_sets", "partner_share_lines", "packaging_kits", "packaging_kit_items", "product_recipe",
         "expense_categories", "settings", "channel_settings", "consignees", "discount_reasons",
+        "sazito_variants", "sazito_discount_codes", "sazito_payment_types", "sazito_link",
         "users", "sessions", "login_failures",  # the reset clears the shop's test data, not who may log in
     )},
     **{table: VALUE for table in ("products", "materials", "counters", "payment_methods", "audit_log")},

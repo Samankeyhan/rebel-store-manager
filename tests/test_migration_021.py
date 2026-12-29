@@ -46,6 +46,9 @@ def db_at_020(tmp_path):
     return path
 
 
+SAZITO_COLUMNS = ("customer_phone", "customer_city", "customer_province", "sazito_order_number")  # 024
+
+
 def _rows(path, table, without=()):
     conn = get_connection(path)
     try:
@@ -58,12 +61,12 @@ def test_the_upgrade_keeps_every_row_and_figure_and_logs_nothing(db_at_020):
     before = collect(db_at_020)  # the new code reads the old schema
     orders, items, log = _rows(db_at_020, "orders"), _rows(db_at_020, "order_items"), _rows(db_at_020, "audit_log")
     init_db(db_at_020)
-    assert _rows(db_at_020, "orders", NEW_ORDER) == orders
+    assert _rows(db_at_020, "orders", (*NEW_ORDER, *SAZITO_COLUMNS)) == orders
     assert _rows(db_at_020, "order_items", NEW_LINE) == items  # the typed text stays too
     assert _rows(db_at_020, "audit_log") == log
     assert all(r["order_discount_amount"] == 0 and r["order_discount_bps"] is None for r in _rows(db_at_020, "orders"))
     assert all(r["order_discount_share"] == 0 for r in _rows(db_at_020, "order_items"))
-    failures, info = compare(before, collect(db_at_020), ["021_order_discount.sql", "022_users.sql", "023_material_units.sql"])
+    failures, info = compare(before, collect(db_at_020), ["021_order_discount.sql", "022_users.sql", "023_material_units.sql", "024_sazito_orders.sql"])
     assert failures == [] and any("discount_reasons" in line for line in info)
 
 
