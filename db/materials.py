@@ -27,6 +27,7 @@ from db.names import name_key, stored_form
 
 VALID_TYPES = ("STOCK", "SERVICE")
 UPDATABLE_FIELDS = ("min_stock", "name")
+COST_PER_CHOICES = (1, 1000)
 
 # The low-stock rule; the is_low_stock column and get_low_stock_materials both use it.
 _LOW_STOCK = """
@@ -116,6 +117,13 @@ def _validate_min_stock(min_stock, material_type: str) -> None:
         )
 
 
+def _validate_cost_per(cost_per, material_type: str) -> None:
+    if isinstance(cost_per, bool) or cost_per not in COST_PER_CHOICES:
+        raise ValidationError(f"cost_per must be 1 or 1000, got {cost_per!r}", field="cost_per")
+    if cost_per != 1 and material_type != "STOCK":
+        raise ValidationError("only a STOCK material can have its cost per 1000 units", field="cost_per")
+
+
 @audited()
 def add_material(
     conn: sqlite3.Connection,
@@ -126,12 +134,16 @@ def add_material(
     initial_stock: float | None = None,
     category_id: int | None = None,
     min_stock: float | None = None,
+    cost_per: int = 1,
 ) -> int:
+    """`unit_cost` is the price of `cost_per` units: 1, or 1000 for a STOCK material counted in ml or grams, whose price
+    per unit is no whole Rial (accounting rules section 28). It never changes afterwards."""
     name = _validate_name(name)
     _validate_type(type)
     _validate_initial_stock(initial_stock)
     _validate_unit_cost(unit_cost)
     _validate_min_stock(min_stock, type)
+    _validate_cost_per(cost_per, type)
     if category_id is not None:
         validate_assignable(conn, category_id, "MATERIAL")
 
@@ -149,10 +161,10 @@ def add_material(
             cursor = conn.execute(
                 """
                 INSERT INTO materials
-                    (name, name_key, type, unit, current_stock, unit_cost, category_id, min_stock)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    (name, name_key, type, unit, current_stock, unit_cost, category_id, min_stock, cost_per)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (name, name_key(name), type, unit, current_stock, unit_cost, category_id, min_stock),
+                (name, name_key(name), type, unit, current_stock, unit_cost, category_id, min_stock, cost_per),
             )
     return cursor.lastrowid
 
@@ -221,7 +233,8 @@ def cost_changed(item_type: str, item: dict) -> ConflictError:
     return ConflictError(
         "The unit cost is not the one that was shown; nothing was changed",
         code=ErrorCode.COST_CHANGED,
-        details={"item_type": item_type, "item_id": item["id"], "item_name": item["name"], "unit_cost": item["unit_cost"]},
+        details={"item_type": item_type, "item_id": item["id"], "item_name": item["name"], "unit_cost": item["unit_cost"],
+                 "cost_per": item.get("cost_per", 1)},
     )
 
 
@@ -270,6 +283,7 @@ def set_material_cost(conn: sqlite3.Connection, material_id: int, unit_cost: int
                     "item_id": material_id,
                     "item_name": material["name"],
                     "unit_cost": material["unit_cost"],
+                    "cost_per": material["cost_per"],
                 },
             )
 

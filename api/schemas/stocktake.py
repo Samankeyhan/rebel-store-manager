@@ -16,7 +16,7 @@ class StocktakeItem(BaseModel):
     # The system stock the screen showed when the count was made; a different live stock is 409 STOCKTAKE_STALE.
     system_quantity: Quantity
     # Only for a gain (counted above the system quantity): the cost of the units found, blended per
-    # accounting rules section 2. Required when the item has no unit cost yet (422 PRODUCT_NO_UNIT_COST).
+    # accounting rules section 2 (a material's: the price of its `cost_per` units). Required when the item has no unit cost yet (422 PRODUCT_NO_UNIT_COST).
     unit_cost: Money | None = None
 
 
@@ -41,6 +41,8 @@ class StocktakeCorrection(BaseModel):
     difference: float
     # The cost the difference is valued at (null if unknown) and the value, integer Rial (negative for a loss).
     unit_cost: Rial | None
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
     value: Rial | None
     # null in a preview.
     movement_id: int | None

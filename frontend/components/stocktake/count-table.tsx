@@ -94,12 +94,14 @@ export function CountTable(props: Props) {
     return (
       <MoneyInput
         value={value}
+        costPer={row.costPer}
+        perUnit={row.costPer === 1 ? undefined : row.unit}
         allowEmpty
         tone={value === null || (missing && attempted) ? "error" : missing ? "warn" : null}
         placeholder={missing ? S.costPlaceholderRequired : S.costPlaceholderOptional}
         aria-label={`${S.colCost} ${row.name}`}
         onValue={(rial) => onCost(row.key, rial)}
-        wrapperClassName="w-40"
+        wrapperClassName={row.costPer === 1 ? "w-40" : "w-56"}
       />
     )
   }

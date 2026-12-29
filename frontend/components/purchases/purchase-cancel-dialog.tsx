@@ -9,7 +9,7 @@ import { unitLabel } from "@/components/products/figures"
 import { Help, InlineMessage, Label } from "@/components/record-sale/primitives"
 import { ApiError, cancelPurchase, getCancelPreview, type PurchaseCancelPreview, type PurchaseDetail } from "@/lib/api"
 import { formatJalaliDateTime } from "@/lib/jalali"
-import { formatMoney } from "@/lib/money"
+import { formatMoney, formatUnitCost } from "@/lib/money"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { blockerRefusal, cancelGate, cancelRefusal } from "@/lib/purchase-correction"
 import { C, METHOD_LABELS, refusalText } from "./copy"
@@ -28,7 +28,7 @@ export function blockerTexts(preview: PurchaseCancelPreview, timeZone: string, k
 
 /** One line of the preview: the stock and the unit cost the cancel gives back (all from the server). */
 function lineText(line: PurchaseCancelPreview["lines"][number]): string {
-  const cost = (v: number | null) => (v == null ? C.noCost : formatMoney(v))
+  const cost = (v: number | null) => (v == null ? C.noCost : formatUnitCost(v, line.cost_per, line.unit ? unitLabel(line.unit) : undefined))
   if (line.item_type === "SERVICE") return C.serviceBack(line.item_name, cost(line.cost_before), cost(line.cost_after))
   return C.lineBack(
     line.item_name,

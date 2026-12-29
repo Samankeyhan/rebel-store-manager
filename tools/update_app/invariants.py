@@ -14,14 +14,27 @@ payables per supplier and the all-time purchases summary are the same; INFO line
 purchases a later cancel cannot use (no movement link, no cost snapshot).
 Partner money (migration 019): what each partner has taken, net, is the same before and after (the old payout shares
 become withdrawals).
+Units (migration 023): a material whose cost became the price of 1000 units (`cost_per`) must have every quantity exactly
+times 1000 and the smaller unit; every other material must have every quantity as it was. No money figure may differ: besides
+the ones above, from the money position on (migration 020 or later) every order line, the P&L and the stock value of each
+Jalali month, recipe and kit costs, what is left for the partners, the money position and the reconciliation.
 Before 016 the payables and the summary are read here from the tables as they were (the code in `db/` reads invoices)."""
 
-from db.materials import list_materials
+from db import jalali
+from db.cash_profit import first_activity_day, load_ledger, reconcile
+from db.costing import exact_quantity
+from db.distributions import get_distributable_by_month
+from db.materials import get_low_stock_materials, list_materials
+from db.money_position import get_money_position
 from db.orders import list_orders
+from db.packaging import calculate_kit_cost, list_kits
 from db.products import list_products
+from db.recipes import recipe_costs
 from db.reports import get_profit_and_loss, get_purchases_summary
 from db.settlements import list_settlements
+from db.stock_value import stock_value_as_of
 from db.supplier_payments import get_payables, payables_outstanding
+from db.timeutil import today_local
 from tools.integrity_check.readonly import open_readonly
 
 EXCLUDED_TABLES = {"schema_migrations", "sqlite_sequence"}
@@ -29,6 +42,14 @@ IGNORED_KEYS = {"created_at", "updated_at"}
 # kind, line table, item column
 PURCHASE_TABLES = (("MATERIAL", "material_purchases", "material_id"), ("PRODUCT", "product_purchases", "product_id"))
 NO_SUPPLIER = "none"
+# table -> (material column, quantity column): where a quantity of a material is stored, besides materials and purchases
+QUANTITY_TABLES = {
+    "product_recipe": ("material_id", "quantity_needed"),
+    "packaging_kit_items": ("material_id", "quantity"),
+    "stock_movements": ("CASE WHEN item_type = 'MATERIAL' THEN item_id END", "quantity_change"),
+    "production_batch_materials": ("material_id", "quantity_used"),
+}
+SMALLER_UNIT = {"لیتر": "میلی‌لیتر", "کیلوگرم": "گرم"}
 # the purchase columns migration 016 moved to the invoice, read back for the line (replaces_purchase_id is mapped)
 INVOICE_COLUMNS = ("supplier_id", "invoice_number", "purchase_date", "notes", "status", "cancel_reason", "cancelled_at")
 
@@ -166,6 +187,40 @@ def _partner_taken(conn, tables) -> dict | None:
     return {str(row["partner_id"]): row["net"] for row in conn.execute(query)}
 
 
+def _quantities(conn) -> dict:
+    """{"table:row id": {material_id (None = a product's movement), quantity}}."""
+    return {
+        f"{table}:{row['id']}": {"material_id": row["material_id"], "quantity": row["quantity"]}
+        for table, (material, quantity) in QUANTITY_TABLES.items()
+        for row in conn.execute(f"SELECT id, {material} AS material_id, {quantity} AS quantity FROM {table} ORDER BY id")
+    }
+
+
+def _money(conn) -> dict:
+    """Every other money total, all from `db/`."""
+    today = today_local(conn)
+    months, first = {}, first_activity_day(conn, load_ledger(conn))
+    month = jalali.to_jalali(first)[:2] if first is not None else None
+    while month is not None and month <= jalali.to_jalali(today)[:2]:
+        start, end = jalali.month_range(*month)
+        months[f"{month[0]}-{month[1]:02d}"] = {
+            "profit_and_loss": get_profit_and_loss(conn, start.isoformat(), end.isoformat()),
+            "stock_value": stock_value_as_of(conn, min(end, today)),
+        }
+        month = jalali.next_month(*month)
+    return {
+        "order_lines": {row["id"]: dict(row) for row in conn.execute("SELECT * FROM order_items ORDER BY id")},
+        "months": months,
+        "stock_value": stock_value_as_of(conn, today),
+        "recipe_costs": recipe_costs(conn),
+        "kit_costs": {kit["id"]: calculate_kit_cost(conn, kit["id"]) for kit in list_kits(conn, active_only=False)},
+        "low_stock": sorted(row["id"] for row in get_low_stock_materials(conn)),
+        "distributable": get_distributable_by_month(conn),
+        "money_position": get_money_position(conn),
+        "reconciliation": reconcile(conn),
+    }
+
+
 def collect(path) -> dict:
     conn = open_readonly(path)
     try:
@@ -208,6 +263,8 @@ def collect(path) -> dict:
             },
             "payables": _payables(conn, tables),
             "partner_taken": _partner_taken(conn, tables),
+            "quantities": _quantities(conn) if "production_batch_materials" in tables else None,
+            "money": _money(conn) if "bank_balances" in tables and "loans" in tables else None,
         }
     finally:
         conn.close()
@@ -269,10 +326,53 @@ def _loan_migration_rows(before: dict, after: dict, failures: list[str], info: l
         after[table] = before.get(table, 0)
 
 
+def _in_smaller_units(before: dict, after: dict, info: list[str]) -> dict:
+    """`before` as it must read after migration 023: the quantities of each material whose `cost_per` became 1000, times 1000,
+    and its smaller unit. A stored quantity is a float, so one within 1e-9 of the exact product counts as that product."""
+    old, new = before.get("materials") or {}, after.get("materials") or {}
+    changed = {i for i in old.keys() & new.keys() if new[i].get("cost_per") == 1000 and old[i].get("cost_per", 1) != 1000}
+    if not changed:
+        return before
+
+    def times_1000(row: dict, other: dict | None, *columns: str) -> dict:
+        row = dict(row)
+        for column in columns:
+            if row.get(column) is None:
+                continue
+            exact, now = exact_quantity(row[column]) * 1000, (other or {}).get(column)
+            close = now is not None and abs(exact_quantity(now) - exact) <= exact_quantity(1e-9)
+            row[column] = now if close else float(exact)
+        return row
+
+    expected = dict(before)
+    expected["materials"] = {
+        i: {**times_1000(row, new.get(i), "current_stock", "min_stock"), "unit": SMALLER_UNIT.get(row["unit"], row["unit"]), "cost_per": 1000}
+        if i in changed else row
+        for i, row in old.items()
+    }
+    expected["purchases"] = {
+        key: times_1000(row, (after.get("purchases") or {}).get(key), "quantity_bought")
+        if key.startswith("MATERIAL:") and row["material_id"] in changed else row
+        for key, row in (before.get("purchases") or {}).items()
+    }
+    if before.get("quantities") is not None:
+        rows = after.get("quantities") or {}
+        expected["quantities"] = {
+            key: times_1000(row, rows.get(key), "quantity") if row["material_id"] in changed else row
+            for key, row in before["quantities"].items()
+        }
+        info.append(f"{sum(row['material_id'] in changed for row in before['quantities'].values())} rows of these materials in recipes, "
+                    "kits, movements and production: every quantity times 1000, no money figure changed")
+    for i in sorted(changed):
+        info.append(f"material {i} is now counted in {new[i]['unit']} (was {old[i]['unit']}): stock {old[i]['current_stock']} -> {new[i]['current_stock']}")
+    return expected
+
+
 def compare(before: dict, after: dict, new_files: list[str]) -> tuple[list[str], list[str]]:
     """(failures, info lines). `new_files` = migration files that were not applied before and exist now."""
     failures: list[str] = []
     info: list[str] = []
+    before = _in_smaller_units(before, after, info)
     applied_new = sorted(set(after["migrations"]) - set(before["migrations"]))
     if len(applied_new) != len(new_files):
         failures.append(f"schema_migrations grew by {len(applied_new)} rows but {len(new_files)} new migration files exist")
@@ -291,9 +391,9 @@ def compare(before: dict, after: dict, new_files: list[str]) -> tuple[list[str],
     _differences("settlements", before["settlements"], after["settlements"], failures)
     if before.get("purchases_summary") is not None and after.get("purchases_summary") is not None:
         _differences("purchases summary", before["purchases_summary"], after["purchases_summary"], failures)
-    for kind in ("materials", "products", "orders", "purchases", "payments", "allocations"):
-        if kind in ("payments", "allocations") and before.get(kind) is None:
-            continue  # the payment tables are new (migration 015): the backfill checks cover them
+    for kind in ("materials", "products", "orders", "purchases", "payments", "allocations", "quantities"):
+        if kind in ("payments", "allocations", "quantities") and before.get(kind) is None:
+            continue  # the tables are new (payments, migration 015: the backfill checks cover them)
         rows_before, rows_after = before.get(kind) or {}, after.get(kind) or {}
         for item_id in sorted(set(rows_before) - set(rows_after), key=str):
             failures.append(f"{kind} id {item_id} disappeared")
@@ -305,6 +405,10 @@ def compare(before: dict, after: dict, new_files: list[str]) -> tuple[list[str],
                 for column in sorted(set(rows_before[item_id]) - set(rows_after[item_id])):
                     failures.append(f"purchases.{item_id}.{column}: the column is gone")
         _differences(kind, rows_before, rows_after, failures)
+    if before.get("money") is not None:
+        _differences("money", before["money"], after.get("money") or {}, failures)
+        if after.get("money") is None:
+            failures.append("money: the figures after could not be read")
     if before.get("partner_taken") is not None and before["partner_taken"] != after.get("partner_taken"):
         failures.append(f"money taken per partner: {before['partner_taken']} -> {after.get('partner_taken')}")
     _payables_checks(before, after, failures, info)

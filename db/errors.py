@@ -56,8 +56,8 @@ class ErrorCode(StrEnum):
     PRODUCT_NO_RECIPE                product_id, product_name
     PRODUCT_NO_UNIT_COST             product_id, product_name
     MATERIAL_NO_UNIT_COST            material_id, material_name: a service waste needs the material's unit cost first («ثبت بها»)
-    COST_ALREADY_SET                 item_type (MATERIAL | PRODUCT), item_id, item_name, unit_cost (the cost it has)
-    COST_CHANGED                     item_type, item_id, item_name, unit_cost (the cost it has now, null if none):
+    COST_ALREADY_SET                 item_type (MATERIAL | PRODUCT), item_id, item_name, unit_cost (the cost it has), cost_per
+    COST_CHANGED                     item_type, item_id, item_name, unit_cost (the cost it has now, null if none), cost_per:
                                      «اصلاح بها» was made against a cost that is no longer the current one
     SUPPLIER_NOT_FOUND               supplier_id
     AMOUNT_TOO_LARGE                max (MAX_MONEY, db/constants.py); the amount's size is over it,
@@ -176,6 +176,8 @@ class ErrorCode(StrEnum):
     PASSWORD_CHANGE_REQUIRED         - : a one-time password opens nothing but the change of password (403)
     ROLE_NOT_ALLOWED                 role: the user's role may not do this (403)
     CSRF_FAILED                      - : a write that did not come from this app's own screens (403)
+    SCREENS_OUTDATED                 - : a write from a tab opened before the update that changed the units of materials;
+                                     its numbers may be in the old unit, so it has to be reloaded (409)
     HOST_NOT_ALLOWED                 - : the app was reached at an address it does not serve ($REBEL_PUBLIC_URL) (403)
     USERNAME_TAKEN                   - (field username)
     USERNAME_INVALID                 - (field username): 3 to 32 Latin letters, digits, dot, dash or underscore
@@ -348,6 +350,7 @@ class ErrorCode(StrEnum):
     PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED"
     ROLE_NOT_ALLOWED = "ROLE_NOT_ALLOWED"
     CSRF_FAILED = "CSRF_FAILED"
+    SCREENS_OUTDATED = "SCREENS_OUTDATED"
     HOST_NOT_ALLOWED = "HOST_NOT_ALLOWED"
     USERNAME_TAKEN = "USERNAME_TAKEN"
     USERNAME_INVALID = "USERNAME_INVALID"

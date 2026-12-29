@@ -3,7 +3,7 @@
  * «ماده» standardized on «متریال»). Strings the design doesn't have are // NEW.
  */
 
-import { currencyLabel, formatMoney } from "@/lib/money"
+import { currencyLabel, formatMoney, formatUnitCost } from "@/lib/money"
 import { formatNumber, formatQuantity } from "@/lib/persian-numbers"
 
 export const K = {
@@ -35,7 +35,7 @@ export const K = {
   colUnitCost: "بهای واحد فعلی",
   colLineCost: "هزینه در کیت",
   stockCaption: (q: number, unit: string) => `موجودی ${formatQuantity(q)} ${unit}`,
-  unitCost: (cost: number, unit: string) => `${formatMoney(cost)} / ${unit}`,
+  unitCost: (cost: number, costPer: number, unit: string) => (costPer === 1 ? `${formatMoney(cost)} / ${unit}` : formatUnitCost(cost, costPer, unit)),
   delete: "حذف",
   addMaterial: "افزودن متریال",
   searchMaterial: "جستجوی متریال", // NEW

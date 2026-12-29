@@ -4,7 +4,7 @@
  */
 
 import { formatNumber, formatQuantity, toPersianDigits } from "@/lib/persian-numbers"
-import { currencyLabel, formatMoney, formatMoneyNumber } from "@/lib/money"
+import { currencyLabel, formatMoney, formatMoneyNumber, formatUnitCost } from "@/lib/money"
 import { formatJalali, formatJalaliDateTime } from "@/lib/jalali"
 import type { CancelRefusal, LaterEvent } from "@/lib/purchase-correction"
 
@@ -138,8 +138,8 @@ export const U = {
   pickToPreview: "کالا، مقدار و مبلغ را وارد کنید تا بهای جدید را ببینید.", // NEW
 
   // after save
-  toastSaved: (name: string, avg: number | null) =>
-    avg == null ? `خرید «${name}» ثبت شد` : `خرید ثبت شد · میانگین جدید «${name}»: ${formatMoney(avg)}`, // NEW
+  toastSaved: (name: string, avg: number | null, costPer = 1, unit?: string) =>
+    avg == null ? `خرید «${name}» ثبت شد` : `خرید ثبت شد · میانگین جدید «${name}»: ${formatUnitCost(avg, costPer, unit)}`, // NEW
   toastSavedLines: (invoice: string | null, n: number) =>
     invoice ? `خرید ${invoice} ثبت شد (${formatNumber(n)} قلم)` : `خرید ثبت شد (${formatNumber(n)} قلم)`, // NEW
 

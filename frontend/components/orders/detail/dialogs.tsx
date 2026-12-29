@@ -399,7 +399,8 @@ export type PreviewLoad = { status: "loading" } | { status: "error"; error: unkn
 /** The effect rows of a void, all from the void-preview (what the server will do), nothing computed here. */
 export function VoidEffects({ preview }: { preview: VoidPreview }) {
   const month = formatJalali(preview.order_day, "MMMM yyyy")
-  const costChanges = [...preview.products, ...preview.materials].filter(
+  // A product's cost is always of one unit; a material's says of how many (`cost_per`).
+  const costChanges = [...preview.products.map((p) => ({ ...p, cost_per: 1 })), ...preview.materials].filter(
     (i) => i.unit_cost_before != null && i.unit_cost_after != null && i.unit_cost_after !== i.unit_cost_before
   )
   const legacy = [...preview.products, ...preview.materials].filter((i) => i.frozen_cost_known === 0)
@@ -409,7 +410,7 @@ export function VoidEffects({ preview }: { preview: VoidPreview }) {
       {costChanges.length > 0 && (
         <Effect tone="flat" icon={History} lead={D.voidCostLead}>
           <span className="tabular-nums">
-            {joinLines(costChanges.map((i) => D.voidCost(i.name, i.unit_cost_before as number, i.unit_cost_after as number)))}.
+            {joinLines(costChanges.map((i) => D.voidCost(i.name, i.unit_cost_before as number, i.unit_cost_after as number, i.cost_per)))}.
           </span>
         </Effect>
       )}

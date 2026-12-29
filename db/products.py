@@ -188,6 +188,7 @@ def set_product_cost(conn: sqlite3.Connection, product_id: int, unit_cost: int) 
                     "item_id": product_id,
                     "item_name": product["name"],
                     "unit_cost": product["unit_cost"],
+                    "cost_per": 1,
                 },
             )
 

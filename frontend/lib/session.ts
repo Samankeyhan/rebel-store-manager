@@ -21,6 +21,10 @@ export type SessionState =
 /** The header every write repeats the token in (api/auth.py). */
 export const CSRF_HEADER = "X-CSRF-Token"
 
+/** Which screens a write comes from (api/auth.py SCREENS_VERSION): the server refuses a tab left open over the update that changed units. */
+export const SCREENS_HEADER = "X-Screens-Version"
+export const SCREENS_VERSION = "2"
+
 const CHECKING: SessionState = { status: "checking" }
 let state: SessionState = CHECKING
 const listeners = new Set<() => void>()
@@ -52,7 +56,7 @@ export function writeIsForbidden(path: string): boolean {
 
 export function csrfHeaders(): Record<string, string> {
   const me = currentUser()
-  return me ? { [CSRF_HEADER]: me.csrf_token } : {}
+  return { [SCREENS_HEADER]: SCREENS_VERSION, ...(me ? { [CSRF_HEADER]: me.csrf_token } : {}) }
 }
 
 // --- a session that ended while the app is open ---

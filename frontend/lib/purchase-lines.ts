@@ -6,6 +6,7 @@
  * here only mirror the backend's refusals so the form can say what is wrong before sending; the backend decides.
  * Amounts are integer Rial. The invoice total shown while typing is the exact sum of the line totals.
  */
+import { blendUnitCost, purchaseUnitCost } from "./costing.ts"
 
 export type ItemKind = "MATERIAL" | "PRODUCT"
 /** What a line's item is: a stock material, a service (no stock), a finished product. */
@@ -93,4 +94,25 @@ export function itemsSummary(names: readonly string[], more: (others: number) =>
 /** The distinct item types of a purchase's lines, in the order they first appear. */
 export function lineTypes(lines: readonly { item_type: ItemType }[]): ItemType[] {
   return [...new Set(lines.map((l) => l.item_type))]
+}
+
+/** What a line's preview needs of its item: a service has no stock (`stock` null). */
+export type PreviewItem = {
+  name: string
+  kind: "material" | "product" | "service"
+  stock: number | null
+  cost: number | null
+  unit: string
+  /** How many units `cost` is the price of (a material's `cost_per`; 1 for a product). */
+  costPer: number
+}
+
+/**
+ * The two costs a purchase line's preview shows, as stored (the price of `costPer` units; formatUnitCost writes the price of
+ * one): this line's own, and the item's weighted average after it. A service has no stock: its last price is its price.
+ */
+export function purchaseLinePreview(item: Omit<PreviewItem, "name" | "unit">, qty: number, total: number): { unit: number; after: number } {
+  const unit = purchaseUnitCost(total, qty, item.costPer)
+  if (item.kind === "service") return { unit, after: unit }
+  return { unit, after: blendUnitCost(item.stock, item.cost, qty, total, item.kind === "material", item.costPer) }
 }

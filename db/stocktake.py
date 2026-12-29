@@ -10,7 +10,7 @@ from db.adjustments import VALID_ITEM_TYPES, record_stock_adjustment
 from db.audit import audited
 from db.connection import transaction
 from db.constants import MAX_QUANTITY
-from db.costing import check_money, exact_quantity, round_half_even
+from db.costing import check_money, exact_quantity, per_unit, round_half_even
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.materials import get_material
 from db.products import get_product
@@ -187,7 +187,8 @@ def _plan(conn, items, stocktake_date, note):
             "new_quantity": counted,
             "difference": quantity_change,
             "unit_cost": cost_used,
-            "value": round_half_even(exact_quantity(quantity_change) * cost_used) if cost_used is not None else None,
+            "cost_per": item["cost_per"] if item_type == "MATERIAL" else 1,
+            "value": round_half_even(exact_quantity(quantity_change) * per_unit(cost_used, item.get("cost_per", 1))) if cost_used is not None else None,
             "movement_id": None,
         })
         cost_args.append(unit_cost if change > 0 else None)

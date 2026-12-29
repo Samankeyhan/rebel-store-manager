@@ -16,7 +16,7 @@ from typing import Callable
 
 from db import cash_profit, jalali
 from db.consignments import get_consignment_summary
-from db.costing import exact_quantity, per_unit_cost, recipe_batch_total, round_half_even
+from db.costing import cost_per_sql, exact_quantity, per_unit, per_unit_cost, recipe_batch_total, round_half_even
 from db.distributions import compute_share_amounts, get_distributable_by_month, get_profit_distribution
 from db import loans as loans_db
 from db.discount_reasons import reason_names
@@ -213,7 +213,8 @@ def _stock_items(conn) -> list[_Item]:
 
 
 def _audit_opening(conn, table: str, item_id: int, schema: int):
-    """The stock an item was created with, from its audit INSERT row (schema >= 012), else None."""
+    """The stock an item was created with, from its audit INSERT row (schema >= 012), else None. A material created before
+    migration 023 (no cost_per in the row) was logged in its old unit: 1 of it is `cost_per` of today's (section 28)."""
     if schema < 12:
         return None
     row = conn.execute(
@@ -223,7 +224,12 @@ def _audit_opening(conn, table: str, item_id: int, schema: int):
     ).fetchone()
     if row is None or row["after_json"] is None:
         return None
-    return json.loads(row["after_json"]).get("current_stock")
+    logged = json.loads(row["after_json"])
+    opening = logged.get("current_stock")
+    if opening is None or table != "materials" or "cost_per" in logged:
+        return opening
+    cost_per = conn.execute(f"SELECT {cost_per_sql(conn)} FROM materials WHERE id = ?", (item_id,)).fetchone()[0]
+    return opening if cost_per == 1 else float(_exact(opening) * cost_per)
 
 
 def check_stock_replay(conn: sqlite3.Connection, schema: int) -> CheckResult:
@@ -383,9 +389,10 @@ def check_costs(conn: sqlite3.Connection, schema: int) -> CheckResult:
     result = CheckResult("e", "Unit costs vs purchases and production batches")
     count = 0
     for table in ("material_purchases", "product_purchases"):
-        for row in conn.execute(f"SELECT id, total_paid, quantity_bought, unit_cost FROM {table} ORDER BY id"):
+        cost_per = "1" if table == "product_purchases" else f"(SELECT {cost_per_sql(conn)} FROM materials WHERE materials.id = material_id)"
+        for row in conn.execute(f"SELECT id, total_paid, quantity_bought, unit_cost, {cost_per} AS cost_per FROM {table} ORDER BY id"):
             count += 1
-            expected = per_unit_cost(row["total_paid"], row["quantity_bought"])
+            expected = per_unit_cost(row["total_paid"], row["quantity_bought"], row["cost_per"])
             if row["unit_cost"] != expected:
                 result.fails.append(_money_row(table, row["id"], "unit_cost", row["unit_cost"], expected,
                                                "total_paid / quantity_bought"))
@@ -402,8 +409,9 @@ def check_costs(conn: sqlite3.Connection, schema: int) -> CheckResult:
         if batch["unit_cost"] != expected_unit:
             result.fails.append(_money_row("production_batches", batch["id"], "unit_cost", batch["unit_cost"],
                                            expected_unit, "total_cost / quantity_produced"))
-        lines = [(r["quantity_used"], "PER_BATCH", r["unit_cost_at_time"]) for r in conn.execute(
-            "SELECT quantity_used, unit_cost_at_time FROM production_batch_materials WHERE production_batch_id = ?",
+        lines = [(r["quantity_used"], "PER_BATCH", per_unit(r["unit_cost_at_time"], r["cost_per"])) for r in conn.execute(
+            f"SELECT quantity_used, unit_cost_at_time, {cost_per_sql(conn)} AS cost_per FROM production_batch_materials "
+            "JOIN materials ON materials.id = material_id WHERE production_batch_id = ?",
             (batch["id"],))]
         expected_total = recipe_batch_total(lines, 1)
         if total != expected_total:
@@ -881,6 +889,7 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
         by_order[row["reference_order_id"]].append(row)
     orders = {row["id"]: row for row in conn.execute(
         "SELECT id, status, stock_committed, packaging_kit_id, packaging_cost FROM orders")}
+    cost_pers = {r["id"]: r["cost_per"] for r in conn.execute(f"SELECT id, {cost_per_sql(conn)} AS cost_per FROM materials")}
     line_quantity: dict[int, dict[int, int]] = defaultdict(dict)
     for row in conn.execute("SELECT order_id, product_id, SUM(quantity) AS quantity FROM order_items GROUP BY order_id, product_id"):
         line_quantity[row["order_id"]][row["product_id"]] = row["quantity"]
@@ -910,7 +919,8 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
         if consumed and not made_any:
             result.fails.append(Row("orders", order_id, "PRODUCTION_CONSUMPTION", len(consumed), 0,
                                     note="open materials of made units on an order with no made units"))
-        packaging = [lot for (_, _, reason), bucket in lots.items() if reason == "PACKAGING" for lot in bucket]
+        packaging = [{**lot, "cost_per": cost_pers.get(item_id, 1)} for (_, item_id, reason), bucket in lots.items()
+                     if reason == "PACKAGING" for lot in bucket]
         if order["packaging_kit_id"] is None:
             if packaging:
                 result.fails.append(Row("orders", order_id, "packaging_kit_id", None, "a kit",
@@ -918,7 +928,7 @@ def check_order_lots(conn: sqlite3.Connection, schema: int) -> CheckResult:
             continue
         if packaging and all(lot["cost"] is not None for lot in packaging):
             compared += 1
-            expected = round_half_even(sum((lot["quantity"] * lot["cost"] for lot in packaging), Fraction(0)))
+            expected = round_half_even(sum((lot["quantity"] * per_unit(lot["cost"], lot["cost_per"]) for lot in packaging), Fraction(0)))
             if order["packaging_cost"] != expected:
                 result.fails.append(_money_row("orders", order_id, "packaging_cost", order["packaging_cost"], expected,
                                                "Σ quantity × frozen cost of the open PACKAGING lots"))
@@ -1276,8 +1286,8 @@ def check_money_position(conn: sqlite3.Connection, schema: int) -> CheckResult:
         result.fails.append(_money_row("supplier_payments", "today", "payables_as_of", payables_as_of(conn, today),
                                        payables_outstanding(conn), "payables as of today = payables outstanding"))
     stock_now = sum(
-        (round_half_even(_exact(r["current_stock"]) * r["unit_cost"])
-         for r in conn.execute("SELECT current_stock, unit_cost FROM materials WHERE type = 'STOCK' AND current_stock > 0")),
+        (round_half_even(_exact(r["current_stock"]) * per_unit(r["unit_cost"], r["cost_per"]))
+         for r in conn.execute(f"SELECT current_stock, unit_cost, {cost_per_sql(conn)} AS cost_per FROM materials WHERE type = 'STOCK' AND current_stock > 0")),
         0,
     ) + sum(
         r["current_stock"] * r["unit_cost"]

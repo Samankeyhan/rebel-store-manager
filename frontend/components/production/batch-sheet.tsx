@@ -9,10 +9,10 @@ import { TypeBadge } from "@/components/products/badges"
 import { unitLabel } from "@/components/products/figures"
 import { Alert, Btn } from "@/components/record-sale/primitives"
 import { getProductionBatch, type Material, type ProductionBatchDetail, type ProductionBatchListItem } from "@/lib/api"
-import { lineCost, roundHalfEven } from "@/lib/costing"
+import { lineCost, recipeBatchTotal } from "@/lib/costing"
 import { formatJalaliDateTime } from "@/lib/jalali"
 import { formatQuantity } from "@/lib/persian-numbers"
-import { formatMoney } from "@/lib/money"
+import { formatMoney, formatUnitCost } from "@/lib/money"
 import { Money } from "@/components/common/money"
 import { R } from "./copy"
 
@@ -92,7 +92,10 @@ export function BatchSheet({
 
 function BatchMaterials({ detail, unitOf }: { detail: ProductionBatchDetail; unitOf: (id: number) => string }) {
   // The batch total the backend stored the unit cost from: round(Σ used × cost).
-  const total = roundHalfEven(detail.materials.reduce((s, m) => s + m.quantity_used * m.unit_cost_at_time, 0))
+  const total = recipeBatchTotal(
+    detail.materials.map((m) => ({ quantity_needed: m.quantity_used, cost_basis: "PER_BATCH", material_unit_cost: m.unit_cost_at_time, material_cost_per: m.cost_per })),
+    1
+  )
   return (
     <div className="flex flex-col">
       {detail.materials.map((m) => (
@@ -104,10 +107,10 @@ function BatchMaterials({ detail, unitOf }: { detail: ProductionBatchDetail; uni
             </span>
             <span className="text-xs text-text-3 tabular-nums">
               {R.colUsed}: {formatQuantity(m.quantity_used)} {unitOf(m.material_id)} · {R.colUnitCostAt}:{" "}
-              {formatMoney(m.unit_cost_at_time)}
+              {formatUnitCost(m.unit_cost_at_time, m.cost_per, unitOf(m.material_id))}
             </span>
           </span>
-          <Money value={lineCost(m.quantity_used, m.unit_cost_at_time)} className="shrink-0 font-bold" />
+          <Money value={lineCost(m.quantity_used, m.unit_cost_at_time, m.cost_per)} className="shrink-0 font-bold" />
         </div>
       ))}
       <div className="flex items-center justify-between py-3 text-[13.5px] font-bold">

@@ -12,7 +12,7 @@ import { CircleAlert, Info, Lock, Minus, Plus, TriangleAlert } from "lucide-reac
 import { cn } from "@/lib/utils"
 import { formatNumber, parseInteger } from "@/lib/persian-numbers"
 import { moneyInputMessage, M } from "@/components/common/copy"
-import { currencyLabel, moneyInputDisplay, moneyInputTextOf, parseMoneyInput, type Currency, type MoneyInputError } from "@/lib/money"
+import { currencyLabel, decimalPlaces, moneyInputDisplay, moneyInputTextOf, parseMoneyInput, type Currency, type MoneyInputError } from "@/lib/money"
 import { useCurrency } from "@/lib/use-currency"
 import { T } from "./copy"
 
@@ -147,12 +147,13 @@ export function IntInput({
   )
 }
 
-type MoneyFieldState = { value: number | null | undefined; currency: Currency; text: string; error: MoneyInputError | null }
+type MoneyFieldState = { value: number | null | undefined; currency: Currency; costPer: number; text: string; error: MoneyInputError | null }
 
-const fieldOf = (value: number | null | undefined, currency: Currency): MoneyFieldState => ({
+const fieldOf = (value: number | null | undefined, currency: Currency, costPer: number): MoneyFieldState => ({
   value,
   currency,
-  text: moneyInputTextOf(value, currency),
+  costPer,
+  text: moneyInputTextOf(value, currency, costPer),
   error: null,
 })
 
@@ -168,6 +169,8 @@ const fieldOf = (value: number | null | undefined, currency: Currency): MoneyFie
  * in its own validation. With `allowEmpty`, an empty field reports undefined.
  * With `maxRial`, a typed or pasted amount above it becomes `maxRial`, and
  * `onCapped` says so (true) or that the last entry was within it (false).
+ * With `costPer` 1000 (a material counted in ml or grams) the user types the price of ONE unit, with up to four Toman decimals,
+ * and `value` stays the stored cost, the price of 1000; `perUnit` names the unit beside the currency.
  */
 export function MoneyInput({
   value,
@@ -175,6 +178,8 @@ export function MoneyInput({
   allowEmpty = false,
   maxRial,
   onCapped,
+  costPer = 1,
+  perUnit,
   tone,
   className,
   wrapperClassName,
@@ -186,6 +191,8 @@ export function MoneyInput({
   allowEmpty?: boolean
   maxRial?: number
   onCapped?: (capped: boolean) => void
+  costPer?: number
+  perUnit?: string
   tone?: "error" | "warn" | null
   wrapperClassName?: string
 }) {
@@ -194,12 +201,12 @@ export function MoneyInput({
   // lost or reformatted away. Re-derived when the value changes from outside
   // (load, revert, reset) or the currency switches; while the value is null
   // (not exact) the text stays and only its message follows the currency.
-  const [field, setField] = React.useState(() => fieldOf(value, currency))
-  if (field.value !== value || field.currency !== currency) {
+  const [field, setField] = React.useState(() => fieldOf(value, currency, costPer))
+  if (field.value !== value || field.currency !== currency || field.costPer !== costPer) {
     setField(
       value === null
-        ? { value, currency, text: field.text, error: parseMoneyInput(field.text, currency, allowEmpty).error }
-        : fieldOf(value, currency)
+        ? { value, currency, costPer, text: field.text, error: parseMoneyInput(field.text, currency, allowEmpty, costPer).error }
+        : fieldOf(value, currency, costPer)
     )
   }
   const invalid = value === null
@@ -211,28 +218,31 @@ export function MoneyInput({
       <div className="relative flex w-full items-center">
         <input
           // Toman needs the decimal key on a phone keyboard; Rial is whole.
-          inputMode={currency === "TOMAN" ? "decimal" : "numeric"}
+          inputMode={decimalPlaces(currency, costPer) > 0 ? "decimal" : "numeric"}
           autoComplete="off"
           value={shown}
           onChange={(e) => {
-            const { text, rial, error } = parseMoneyInput(e.target.value, currency, allowEmpty)
+            const { text, rial, error } = parseMoneyInput(e.target.value, currency, allowEmpty, costPer)
             const capped = maxRial !== undefined && (error === "tooLarge" || (rial != null && rial > maxRial))
             onCapped?.(capped)
             if (capped) {
-              setField(fieldOf(maxRial, currency))
+              setField(fieldOf(maxRial, currency, costPer))
               onValue(maxRial, null)
               return
             }
-            setField({ value: rial, currency, text, error })
+            setField({ value: rial, currency, costPer, text, error })
             onValue(rial, error)
           }}
           onFocus={(e) => e.currentTarget.select()}
-          className={inputClass(invalid ? "error" : tone, cn("pe-14 tabular-nums", className))}
+          className={inputClass(invalid ? "error" : tone, cn(perUnit ? "pe-28 tabular-nums" : "pe-14 tabular-nums", className))}
           {...props}
           // After the spread: a caller's own aria-invalid can't hide an inexact amount.
           aria-invalid={invalid || ariaInvalid || undefined}
         />
-        <span className="pointer-events-none absolute end-3 text-xs text-text-3">{currencyLabel(currency)}</span>
+        <span className="pointer-events-none absolute end-3 text-xs text-text-3">
+          {currencyLabel(currency)}
+          {perUnit && ` / ${perUnit}`}
+        </span>
       </div>
       {message && <InlineMessage severity="error">{message}</InlineMessage>}
     </div>

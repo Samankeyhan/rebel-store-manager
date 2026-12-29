@@ -23,6 +23,7 @@ import sqlite3
 
 from db.audit import audited
 from db.connection import transaction
+from db.costing import cost_per_sql
 from db.errors import AppError, ConflictError, ErrorCode, ValidationError
 from db.names import stored_form
 from db.period_lock import refuse_closed_day
@@ -53,7 +54,7 @@ def _lines(conn: sqlite3.Connection, purchase_id: int) -> list[dict]:
     stock, cost, name and unit, and `line_index`."""
     lines = []
     for kind, (table, item_table, item_column) in _TABLES.items():
-        extra = "i.type AS material_type, i.unit" if kind == "MATERIAL" else "'PRODUCT' AS material_type, NULL AS unit"
+        extra = f"i.type AS material_type, i.unit, {cost_per_sql(conn, 'i')} AS cost_per" if kind == "MATERIAL" else "'PRODUCT' AS material_type, NULL AS unit, 1 AS cost_per"
         for row in conn.execute(
             f"""
             SELECT l.id, l.{item_column} AS item_id, l.quantity_bought, l.stock_movement_id, l.cancel_movement_id,
@@ -269,6 +270,7 @@ def plan_cancel_purchase(conn: sqlite3.Connection, purchase_id: int) -> dict:
                 "stock_after": None if line["service"] else _stock_after(line),
                 "cost_before": line["unit_cost"],
                 "cost_after": line["item_cost_before"],
+                "cost_per": line["cost_per"],
             }
             for line in lines
         ],

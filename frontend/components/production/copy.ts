@@ -4,7 +4,7 @@
  */
 
 import { formatNumber, formatQuantity } from "@/lib/persian-numbers"
-import { currencyLabel, formatMoney, formatMoneyNumber } from "@/lib/money"
+import { currencyLabel, formatMoney, formatMoneyNumber, formatUnitCost } from "@/lib/money"
 
 export const R = {
   // tabs
@@ -136,8 +136,8 @@ export const R = {
   colLineQty: "مقدار",
   colLineBasis: "نحوه محاسبه",
   colLineCost: "هزینه",
-  lineSub: (service: boolean, cost: number, unit: string) =>
-    `${service ? "خدماتی" : "کالایی"} · ${formatMoney(cost)} / ${unit}`,
+  lineSub: (service: boolean, cost: number, costPer: number, unit: string) =>
+    `${service ? "خدماتی" : "کالایی"} · ${costPer === 1 ? `${formatMoney(cost)} / ${unit}` : formatUnitCost(cost, costPer, unit)}`,
   lineCostPerUnit: (cost: number) => `${formatMoney(cost)} × تعداد`,
   lineCostOnce: (cost: number) => `${formatMoney(cost)} یک‌بار`,
   deleteLine: "حذف",

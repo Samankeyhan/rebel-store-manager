@@ -2,7 +2,8 @@
  * Copy for shared components (components/common, MoneyInput). // NEW file
  */
 
-import { currencyLabel, type MoneyInputError } from "../../lib/money.ts"
+import { currencyLabel, decimalPlaces, type MoneyInputError } from "../../lib/money.ts"
+import { toPersianDigits } from "../../lib/persian-numbers.ts"
 
 export const M = {
   previewNoConnection: "اتصال به سرور برقرار نشد. داده‌های شما سالم است؛ دوباره تلاش کنید.", // NEW
@@ -14,6 +15,9 @@ export const M = {
   },
   get rialDecimal() {
     return `${currencyLabel("RIAL")} عدد صحیح است و اعشار ندارد` // NEW
+  },
+  get unitDecimals() {
+    return `بهای هر واحد به ${currencyLabel()} حداکثر ${toPersianDigits(decimalPlaces(undefined, 1000))} رقم اعشار دارد` // NEW
   },
   tooLarge: "این مبلغ بیش از حد بزرگ است", // NEW
   reenter: "این مبلغ را دوباره وارد کنید.", // NEW

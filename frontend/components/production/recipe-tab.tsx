@@ -315,8 +315,8 @@ export function RecipeTab({
             const cost = (
               <span className="text-[13px] font-bold tabular-nums">
                 {item.cost_basis === "PER_BATCH"
-                  ? R.lineCostOnce(lineCost(item.quantity_needed, item.material_unit_cost))
-                  : R.lineCostPerUnit(lineCost(item.quantity_needed, item.material_unit_cost))}
+                  ? R.lineCostOnce(lineCost(item.quantity_needed, item.material_unit_cost, item.material_cost_per))
+                  : R.lineCostPerUnit(lineCost(item.quantity_needed, item.material_unit_cost, item.material_cost_per))}
               </span>
             )
             const del = (
@@ -337,7 +337,7 @@ export function RecipeTab({
                   <ItemName>{item.material_name}</ItemName>
                   {inactive && <span className={cn(badgeBase, "bg-surface-2 text-text-3")}>{R.inactiveMaterial}</span>}
                 </span>
-                <span className="truncate text-xs text-text-3">{R.lineSub(service, item.material_unit_cost, unit)}</span>
+                <span className="truncate text-xs text-text-3">{R.lineSub(service, item.material_unit_cost, item.material_cost_per, unit)}</span>
               </span>
             )
             return (

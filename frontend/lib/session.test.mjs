@@ -35,10 +35,10 @@ test("without a session nothing is allowed and no token is sent", () => {
   for (const state of [{ status: "checking" }, { status: "error" }, { status: "anonymous", noUsers: true }]) {
     setSession(state)
     assert.equal(can("read"), false)
-    assert.deepEqual(csrfHeaders(), {})
+    assert.deepEqual(csrfHeaders(), { "X-Screens-Version": "2" })
   }
   setSession(ready(["read"]))
-  assert.deepEqual(csrfHeaders(), { "X-CSRF-Token": "token" })
+  assert.deepEqual(csrfHeaders(), { "X-Screens-Version": "2", "X-CSRF-Token": "token" })
 })
 
 test("calls that fail together ask once", async () => {

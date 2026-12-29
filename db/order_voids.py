@@ -203,7 +203,7 @@ def _plan_items(conn: sqlite3.Connection, order_id: int, movements: list[sqlite3
     products, materials = [], []
     for (item_type, item_id), group in groups.items():
         table = "products" if item_type == "PRODUCT" else "materials"
-        columns = "name, current_stock, unit_cost" + (", unit" if item_type == "MATERIAL" else "")
+        columns = "name, current_stock, unit_cost" + (", unit, cost_per" if item_type == "MATERIAL" else "")
         item = conn.execute(f"SELECT {columns} FROM {table} WHERE id = ?", (item_id,)).fetchone()
         cost_before = item["unit_cost"]
         is_material = item_type == "MATERIAL"
@@ -222,6 +222,7 @@ def _plan_items(conn: sqlite3.Connection, order_id: int, movements: list[sqlite3
         }
         if is_material:
             row["unit"] = item["unit"]
+            row["cost_per"] = item["cost_per"]
             row["reasons"] = {reason: float(q) for reason, q in group["reasons"].items()}
             materials.append(row)
         else:

@@ -89,7 +89,7 @@ def test_a_material_with_a_cost_is_refused(test_db):
         set_material_cost(test_db, material, 2_000)
     exc = exc_info.value
     assert exc.code == ErrorCode.COST_ALREADY_SET
-    assert exc.details == {"item_type": "MATERIAL", "item_id": material, "item_name": "Box", "unit_cost": 1_000}
+    assert exc.details == {"item_type": "MATERIAL", "item_id": material, "item_name": "Box", "unit_cost": 1_000, "cost_per": 1}
     assert get_material(test_db, material)["unit_cost"] == 1_000
 
 
@@ -184,7 +184,7 @@ def test_a_product_with_a_cost_is_refused_a_cost_of_zero_included(test_db):
             set_product_cost(test_db, product, 900)
         exc = exc_info.value
         assert exc.code == ErrorCode.COST_ALREADY_SET
-        assert exc.details == {"item_type": "PRODUCT", "item_id": product, "item_name": f"LP {cost}", "unit_cost": cost}
+        assert exc.details == {"item_type": "PRODUCT", "item_id": product, "item_name": f"LP {cost}", "unit_cost": cost, "cost_per": 1}
         assert get_product(test_db, product)["unit_cost"] == cost
 
 

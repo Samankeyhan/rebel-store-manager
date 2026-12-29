@@ -170,6 +170,7 @@ class CostRefDetails(_Details):
     item_id: int
     item_name: str
     unit_cost: int
+    cost_per: int
 
 
 class CostChangedDetails(_Details):
@@ -177,6 +178,7 @@ class CostChangedDetails(_Details):
     item_id: int
     item_name: str
     unit_cost: int | None
+    cost_per: int
 
 
 class StocktakeAfterWasteDetails(_Details):
@@ -690,6 +692,7 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.PASSWORD_CHANGE_REQUIRED: NoDetails,
     C.ROLE_NOT_ALLOWED: RoleNotAllowedDetails,
     C.CSRF_FAILED: NoDetails,
+    C.SCREENS_OUTDATED: NoDetails,
     C.HOST_NOT_ALLOWED: NoDetails,
     C.USERNAME_TAKEN: NoDetails,
     C.USERNAME_INVALID: NoDetails,

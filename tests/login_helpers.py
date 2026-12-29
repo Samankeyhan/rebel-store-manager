@@ -5,6 +5,7 @@ import os
 
 from fastapi.testclient import TestClient
 
+from api.auth import SCREENS_HEADER, SCREENS_VERSION
 from db import users
 from db.connection import get_connection, init_db
 
@@ -28,6 +29,7 @@ def make_people(*people: tuple[str, str]) -> str:
 def browser(app, base_url: str = ORIGIN, prefix: str = "", **kwargs) -> TestClient:
     client = TestClient(app, base_url=base_url, **kwargs)
     client.headers["origin"] = base_url
+    client.headers[SCREENS_HEADER] = SCREENS_VERSION
     client.prefix = prefix
     return client
 

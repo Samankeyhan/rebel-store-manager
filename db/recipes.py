@@ -4,7 +4,7 @@ import sqlite3
 
 from db.audit import audited
 from db.connection import transaction
-from db.costing import check_quantity, per_unit_cost, recipe_batch_total
+from db.costing import check_quantity, cost_per_sql, per_unit, per_unit_cost, recipe_batch_total
 from db.errors import ConflictError, NotFoundError, ValidationError
 from db.materials import get_material
 from db.products import get_product
@@ -123,7 +123,7 @@ def remove_recipe_item(
 
 def get_recipe(conn: sqlite3.Connection, product_id: int) -> list[dict]:
     rows = conn.execute(
-        """
+        f"""
         SELECT
             product_recipe.id,
             product_recipe.product_id,
@@ -133,7 +133,8 @@ def get_recipe(conn: sqlite3.Connection, product_id: int) -> list[dict]:
             materials.name AS material_name,
             materials.type AS material_type,
             materials.unit AS material_unit,
-            materials.unit_cost AS material_unit_cost
+            materials.unit_cost AS material_unit_cost,
+            {cost_per_sql(conn)} AS material_cost_per
         FROM product_recipe
         JOIN materials ON materials.id = product_recipe.material_id
         WHERE product_recipe.product_id = ?
@@ -191,13 +192,14 @@ def recipe_costs(conn: sqlite3.Connection, product_ids: list[int] | None = None)
     COMPLETE) and `recipe_cost_missing` (a list of {id, name} of those materials). INCOMPLETE gives `recipe_cost` None,
     never a cheap-looking number. Never written anywhere: products.unit_cost is only ever the stored weighted average.
     `product_ids=None` is every product; an id that does not exist is absent from the result."""
-    query = """
+    query = f"""
         SELECT products.id AS product_id,
                product_recipe.quantity_needed,
                product_recipe.cost_basis,
                materials.id AS material_id,
                materials.name AS material_name,
-               materials.unit_cost AS material_unit_cost
+               materials.unit_cost AS material_unit_cost,
+               {cost_per_sql(conn)} AS material_cost_per
         FROM products
         LEFT JOIN product_recipe ON product_recipe.product_id = products.id
         LEFT JOIN materials ON materials.id = product_recipe.material_id
@@ -229,7 +231,11 @@ def recipe_costs(conn: sqlite3.Connection, product_ids: list[int] | None = None)
         else:
             status = "COMPLETE"
             cost = recipe_batch_total(
-                [(r["quantity_needed"], r["cost_basis"], r["material_unit_cost"]) for r in rows], 1
+                [
+                    (r["quantity_needed"], r["cost_basis"], per_unit(r["material_unit_cost"], r["material_cost_per"]))
+                    for r in rows
+                ],
+                1,
             )
         result[product_id] = {"recipe_cost": cost, "recipe_cost_status": status, "recipe_cost_missing": missing}
     return result
@@ -246,11 +252,12 @@ def calculate_recipe_cost(
         )
 
     rows = conn.execute(
-        """
+        f"""
         SELECT
             product_recipe.quantity_needed,
             product_recipe.cost_basis,
-            materials.unit_cost AS material_unit_cost
+            materials.unit_cost AS material_unit_cost,
+            {cost_per_sql(conn)} AS material_cost_per
         FROM product_recipe
         JOIN materials ON materials.id = product_recipe.material_id
         WHERE product_recipe.product_id = ?
@@ -259,7 +266,10 @@ def calculate_recipe_cost(
     ).fetchall()
 
     batch_total_cost = recipe_batch_total(
-        [(row["quantity_needed"], row["cost_basis"], row["material_unit_cost"]) for row in rows],
+        [
+            (row["quantity_needed"], row["cost_basis"], per_unit(row["material_unit_cost"], row["material_cost_per"]))
+            for row in rows
+        ],
         batch_qty,
     )
     return per_unit_cost(batch_total_cost, batch_qty)

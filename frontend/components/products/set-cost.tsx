@@ -3,12 +3,12 @@
 import * as React from "react"
 import { ItemName } from "@/components/common/item-name"
 import { Loader2 } from "lucide-react"
-import { Money } from "@/components/common/money"
+import { Money, UnitCost } from "@/components/common/money"
 import { Btn, InlineMessage, MoneyInput } from "@/components/record-sale/primitives"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ApiError } from "@/lib/api"
 import { isAmountTooLarge, isCostAlreadySet, isCostChanged } from "@/lib/error-codes"
-import { currencyLabel, formatMoneyNumber } from "@/lib/money"
+import { currencyLabel, formatUnitCostNumber } from "@/lib/money"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { setCostStockValue } from "@/lib/set-cost"
 import { useCurrency } from "@/lib/use-currency"
@@ -25,6 +25,8 @@ export type SetCostItem = {
   /** Shown unit («عدد», «گرم», …). */
   unit: string
   current_stock: number | null
+  /** How many units the stored cost is the price of (a material's `cost_per`); every price here is typed and shown per ONE unit. */
+  costPer?: number
 }
 
 function Row({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
@@ -76,12 +78,12 @@ function CostConfirm({
           <dl>
             <Row label={item.kind === "material" ? P.costConfirmMaterial : P.costConfirmProduct}><ItemName>{item.name}</ItemName></Row>
             <Row label={P.costConfirmUnitPrice(item.unit)}>
-              <Money value={cost} plainUnit />
+              <UnitCost value={cost} costPer={item.costPer ?? 1} plainUnit />
             </Row>
             {currency === "TOMAN" && (
               <Row label={P.costConfirmStored}>
                 <span className="whitespace-nowrap">
-                  <span dir="ltr">{formatMoneyNumber(cost, "RIAL")}</span> {currencyLabel("RIAL")}
+                  <span dir="ltr">{formatUnitCostNumber(cost, item.costPer, "RIAL")}</span> {currencyLabel("RIAL")}
                 </span>
               </Row>
             )}
@@ -163,6 +165,7 @@ export function SetCostField({
               setCost(v)
               setError(null)
             }}
+            costPer={item.costPer}
             aria-label={P.setCostInputAria(item.name)}
             className={mobile ? "h-11" : compact ? "h-8 text-[13px]" : undefined}
           />
@@ -265,13 +268,13 @@ export function CorrectCostButton({
               {error && <InlineMessage severity="error">{error}</InlineMessage>}
               <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
                 {P.correctCostNew(item.unit)}
-                <MoneyInput value={cost} onValue={(v) => setCost(v)} className={mobile ? "h-11" : undefined} />
+                <MoneyInput value={cost} costPer={item.costPer} onValue={(v) => setCost(v)} className={mobile ? "h-11" : undefined} />
               </label>
               <dl>
                 <Row label={P.correctCostOld}>
-                  <Money value={expected} plainUnit />
+                  <UnitCost value={expected} costPer={item.costPer ?? 1} plainUnit />
                 </Row>
-                <Row label={P.correctCostAfter}>{amount == null ? "—" : <Money value={amount} plainUnit />}</Row>
+                <Row label={P.correctCostAfter}>{amount == null ? "—" : <UnitCost value={amount} costPer={item.costPer ?? 1} plainUnit />}</Row>
                 {stock != null && (
                   <Row label={P.correctCostStockValue(`${formatQuantity(stock)} ${item.unit}`)}>
                     <Money value={setCostStockValue(item, expected) ?? 0} plainUnit />

@@ -18,6 +18,8 @@ class AdjustmentOut(BaseModel):
     notes: str | None
     unit_cost_at_time: Rial | None
     item_name: str | None
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
 
 
 class WasteUpdate(BaseModel):
@@ -39,6 +41,7 @@ class AdjustmentCreate(BaseModel):
     item_id: int
     quantity_change: QuantityChange
     reason: str
+    # A material's cost is the price of its `cost_per` units.
     unit_cost: Money | None = None
     notes: str | None = None
     movement_date: DateStr | None = None

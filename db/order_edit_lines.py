@@ -28,7 +28,7 @@ import sqlite3
 from fractions import Fraction
 
 from db.discount_reasons import resolve_reason
-from db.costing import exact_quantity, round_half_even
+from db.costing import exact_quantity, per_unit, round_half_even
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.order_edit_stock import LotsShort, StockPlan
 from db.order_lots import sale_point
@@ -133,9 +133,9 @@ def _plan_down(conn, order, stock: StockPlan, plan: LinePlan, st: dict, product_
                 if r["material_type"] == "STOCK":
                     for closing in stock.give_back("MATERIAL", r["material_id"], "PRODUCTION_CONSUMPTION", needed):
                         cost = closing["cost"] if closing["cost"] is not None else r["material_unit_cost"]
-                        value += closing["quantity"] * cost
+                        value += closing["quantity"] * per_unit(cost, r["material_cost_per"])
                 else:
-                    value += needed * r["material_unit_cost"]
+                    value += needed * per_unit(r["material_unit_cost"], r["material_cost_per"])
         if stock_back > 0:
             for closing in stock.give_back("PRODUCT", product_id, "SALE", Fraction(stock_back)):
                 cost = closing["cost"] if closing["cost"] is not None else row["unit_cost_at_time"]
@@ -220,10 +220,10 @@ def _plan_up(conn, stock: StockPlan, plan: LinePlan, st: dict, product_id: int) 
                 if needed == 0:
                     continue
                 if r["material_type"] == "STOCK":
-                    make += needed * (stock.cost_now("MATERIAL", r["material_id"]) or 0)
+                    make += needed * per_unit(stock.cost_now("MATERIAL", r["material_id"]) or 0, r["material_cost_per"])
                     stock.take("MATERIAL", r["material_id"], "PRODUCTION_CONSUMPTION", needed)
                 else:
-                    make += needed * r["material_unit_cost"]
+                    make += needed * per_unit(r["material_unit_cost"], r["material_cost_per"])
             added += round_half_even(make)
     old_value = Fraction(q0) * row["unit_cost_at_time"] if row else Fraction(0)
     st["cost1"] = round_half_even((old_value + added) / q1)

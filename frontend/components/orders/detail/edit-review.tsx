@@ -6,7 +6,7 @@ import { ArrowLeft, ClipboardCheck } from "lucide-react"
 import { InlineMessage } from "@/components/record-sale/primitives"
 import { ApiError, getEditPreview, type OrderEditBody, type OrderEditPreview, type PaymentMethod } from "@/lib/api"
 import { formatJalali } from "@/lib/jalali"
-import { formatMoney } from "@/lib/money"
+import { formatMoney, formatUnitCost } from "@/lib/money"
 import { DAY_FIELDS, MONEY_FIELDS, editBlockerRefusal, editInputError } from "@/lib/order-edit"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { D } from "../copy"
@@ -148,8 +148,8 @@ export function EditReviewBody({
             <BeforeAfter
               key={`${s.item_type}${s.item_id}`}
               label={D.editStockLine(s.name, formatQuantity(s.out), formatQuantity(s.returned), s.unit ?? D.editUnitProduct)}
-              before={s.unit_cost_before == null ? D.editNone : formatMoney(s.unit_cost_before)}
-              after={s.unit_cost_after == null ? D.editNone : formatMoney(s.unit_cost_after)}
+              before={s.unit_cost_before == null ? D.editNone : formatUnitCost(s.unit_cost_before, s.cost_per)}
+              after={s.unit_cost_after == null ? D.editNone : formatUnitCost(s.unit_cost_after, s.cost_per)}
               note={stockNote(s)}
             />
           ))}

@@ -163,6 +163,7 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   PASSWORD_CHANGE_REQUIRED: "اول رمز تازه‌ای برای خودتان انتخاب کنید.", // NEW
   ROLE_NOT_ALLOWED: "دسترسی شما فقط برای دیدن است؛ این کار با مدیر است.", // NEW
   CSRF_FAILED: "این درخواست پذیرفته نشد. صفحه را تازه کنید و دوباره امتحان کنید.", // NEW
+  SCREENS_OUTDATED: "برنامه به‌روز شده است و این صفحه هنوز نسخهٔ قبلی است. چیزی ثبت نشد؛ صفحه را تازه کنید و دوباره وارد کنید.", // NEW
   HOST_NOT_ALLOWED: "برنامه با این نشانی باز نمی‌شود.", // NEW
   USERNAME_TAKEN: "این نام کاربری قبلاً گرفته شده است. نام دیگری بنویسید.", // NEW
   USERNAME_INVALID: "نام کاربری ۳ تا ۳۲ حرف لاتین، رقم، نقطه یا خط تیره است و فاصله ندارد.", // NEW

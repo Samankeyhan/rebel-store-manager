@@ -6,7 +6,7 @@
  */
 
 import { formatJalali } from "@/lib/jalali"
-import { currencyLabel, formatMoney, formatMoneyNumber } from "@/lib/money"
+import { currencyLabel, formatMoney, formatMoneyNumber, formatUnitCost } from "@/lib/money"
 import type { VoidRefusal } from "@/lib/order-correction"
 import type { EditInputError, EditRefusal } from "@/lib/order-edit"
 import { formatNumber, formatQuantity, toPersianDigits } from "@/lib/persian-numbers"
@@ -325,7 +325,8 @@ export const D = {
   returnPreviewFailed: "آنچه به موجودی برمی‌گردد خوانده نشد؛ دوباره تلاش کنید.", // NEW
   voidNothingBack: "این سفارش کالا یا متریالی از موجودی کم نکرده بود؛ چیزی برنمی‌گردد.", // NEW
   voidCostLead: "بهای واحد تغییر می‌کند:", // NEW
-  voidCost: (name: string, before: number, after: number) => `«${name}» از ${formatMoney(before)} به ${formatMoney(after)}`, // NEW
+  voidCost: (name: string, before: number, after: number, costPer: number) =>
+    `«${name}» از ${formatUnitCost(before, costPer)} به ${formatUnitCost(after, costPer)}`, // NEW
   voidLegacyLead: "با بهای فعلی برمی‌گردند:", // NEW
   voidLegacyCost: (names: string) =>
     `${names}؛ این سفارش پیش از ثبت بهای زمان فروش روی موجودی ثبت شده، پس بهای این اقلام تغییر نمی‌کند.`, // NEW

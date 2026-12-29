@@ -9,7 +9,7 @@ Never query `partners`, `profit_distributions` or `distribution_shares`: distrib
 import sqlite3
 from fractions import Fraction
 
-from db.costing import exact_quantity, round_half_even
+from db.costing import cost_per_sql, exact_quantity, per_unit, round_half_even
 from db.discount_report import compare_reasons, discount_totals
 from db.expenses import get_total_expenses, list_expenses
 from db.jalali import previous_period
@@ -251,14 +251,16 @@ def _waste_costs_by_item(
     conn: sqlite3.Connection, date_clause: str, date_params: list
 ) -> dict[tuple[str, int], int]:
     """{(item_type, item_id): cost} over WASTE movements with a known
-    unit_cost_at_time: sum(|quantity_change| × unit_cost_at_time) per item,
+    unit_cost_at_time: sum(|quantity_change| × the price of one unit then) per item,
     in exact arithmetic, rounded once, half-even, to the Rial. Items whose
     every movement has an unknown cost are absent."""
     totals: dict[tuple[str, int], Fraction] = {}
     rows = conn.execute(
         f"""
-        SELECT item_type, item_id, quantity_change, unit_cost_at_time
+        SELECT item_type, item_id, quantity_change, unit_cost_at_time,
+               CASE WHEN item_type = 'MATERIAL' THEN {cost_per_sql(conn)} ELSE 1 END AS cost_per
         FROM stock_movements
+        LEFT JOIN materials ON item_type = 'MATERIAL' AND materials.id = item_id
         WHERE reason = 'WASTE'
           AND unit_cost_at_time IS NOT NULL
           {date_clause}
@@ -267,7 +269,7 @@ def _waste_costs_by_item(
     ).fetchall()
     for row in rows:
         key = (row["item_type"], row["item_id"])
-        value = abs(exact_quantity(row["quantity_change"])) * row["unit_cost_at_time"]
+        value = abs(exact_quantity(row["quantity_change"])) * per_unit(row["unit_cost_at_time"], row["cost_per"])
         totals[key] = totals.get(key, Fraction(0)) + value
     # round() on a Fraction is exact half-even.
     return {key: round(total) for key, total in totals.items()}

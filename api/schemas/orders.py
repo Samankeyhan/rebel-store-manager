@@ -321,6 +321,8 @@ class VoidMaterialOut(BaseModel):
     reasons: dict[str, float]
     unit_cost_before: Rial | None
     unit_cost_after: Rial | None
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
     frozen_cost_known: int
 
 
@@ -529,6 +531,8 @@ class OrderEditStockOut(BaseModel):
     returned: float
     unit_cost_before: Rial | None
     unit_cost_after: Rial | None
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
     counted_on: str | None
     reasons: dict[str, OrderEditStockReasonOut]
 
@@ -631,6 +635,8 @@ class FulfilMaterialOut(BaseModel):
     unit: str
     quantity: float
     unit_cost: Rial | None
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
     reason: Literal["PRODUCTION_CONSUMPTION", "PACKAGING"]
 
 

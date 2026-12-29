@@ -22,7 +22,7 @@ import {
 import { hasCode } from "@/lib/error-codes"
 import { dateToISO } from "@/lib/jalali"
 import { formatQuantity, parseDecimal, quantityText } from "@/lib/persian-numbers"
-import { formatMoney } from "@/lib/money"
+import { formatUnitCost } from "@/lib/money"
 import { priceToSend, serviceWasteAmount, servicePrice, setCostHref } from "@/lib/service-waste"
 import { cn } from "@/lib/utils"
 import { A } from "./copy"
@@ -328,7 +328,7 @@ export const AdjustmentForm = React.forwardRef<
               ? A.itemMetaService(item.cost)
               : mobile
                 ? A.itemMetaMobile(kindLabel(item.kind), formatQuantity(item.stock), item.unit)
-                : A.itemMeta(kindLabel(item.kind), formatQuantity(item.stock), item.unit, item.cost)}
+                : A.itemMeta(kindLabel(item.kind), formatQuantity(item.stock), item.unit, item.cost, item.costPer)}
           </Help>
         )
       )}
@@ -444,6 +444,8 @@ export const AdjustmentForm = React.forwardRef<
       </Label>
       <MoneyInput
         id="adj-cost"
+        costPer={item?.costPer}
+        perUnit={item && item.costPer !== 1 ? item.unit : undefined}
         allowEmpty
         value={costValue}
         onValue={(v) => {
@@ -465,7 +467,7 @@ export const AdjustmentForm = React.forwardRef<
       ) : prefill != null && unitCost === prefill ? (
         <Help>{A.costPrefilled}</Help>
       ) : (
-        <Help>{A.costHelp(item?.cost ?? null)}</Help>
+        <Help>{A.costHelp(item?.cost ?? null, item?.costPer, item?.unit)}</Help>
       )}
     </div>
   )
@@ -546,7 +548,7 @@ export const AdjustmentForm = React.forwardRef<
     <div className="flex items-center justify-between gap-3 border-b border-border pb-2.5 text-[13px]">
       <span className="text-text-2">{A.avgLabel}</span>
       <b className="tabular-nums">
-        {item.cost == null ? A.noCost : formatMoney(item.cost)} ← {formatMoney(preview.newCost)}
+        {item.cost == null ? A.noCost : formatUnitCost(item.cost, item.costPer)} ← {formatUnitCost(preview.newCost, item.costPer, item.unit)}
       </b>
     </div>
   )

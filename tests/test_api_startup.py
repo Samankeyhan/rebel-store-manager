@@ -96,7 +96,7 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
     assert LATEST not in _applied(db_path)
 
     # Without the startup event (no `with`), nothing applies the newest
-    # migration: it is not recorded, and there is no users table yet (022).
+    # migration: it is not recorded, and no material says what its cost is the price of (023).
     # (Earlier migrations added the columns /products and /production
     # need, and reads 500'd without them.)
     assert _applied(db_path) == ALL_MIGRATIONS[:-1]
@@ -111,7 +111,8 @@ def test_startup_applies_pending_migration(tmp_path, monkeypatch):
     assert "ordered_at" in _columns(db_path, "orders")
     assert "partner_movements" in _tables(db_path) and "loans" in _tables(db_path)
     assert "discount_reasons" in _tables(db_path) and "order_discount_amount" in _columns(db_path, "orders")
-    assert "users" not in _tables(db_path)
+    assert "users" in _tables(db_path)
+    assert "cost_per" not in _columns(db_path, "materials")
     assert "min_stock" in _columns(db_path, "materials")
     assert "fee_cap" in _columns(db_path, "payment_methods")
     assert _setting(db_path, "default_shipping_charge") == "1800000"

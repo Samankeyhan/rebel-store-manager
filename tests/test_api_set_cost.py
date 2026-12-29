@@ -65,7 +65,7 @@ def test_a_material_with_a_cost_is_a_typed_409(client):
     assert response.status_code == 409
     error = response.json()["error"]
     assert error["code"] == "COST_ALREADY_SET"
-    assert error["details"] == {"item_type": "MATERIAL", "item_id": material, "item_name": "Box", "unit_cost": 1_000}
+    assert error["details"] == {"item_type": "MATERIAL", "item_id": material, "item_name": "Box", "unit_cost": 1_000, "cost_per": 1}
     assert client.get(f"/materials/{material}").json()["unit_cost"] == 1_000
 
 
@@ -109,7 +109,7 @@ def test_a_product_with_a_cost_is_a_typed_409(client):
     assert response.status_code == 409
     error = response.json()["error"]
     assert error["code"] == "COST_ALREADY_SET"
-    assert error["details"] == {"item_type": "PRODUCT", "item_id": product, "item_name": "Costed LP", "unit_cost": 250_000}
+    assert error["details"] == {"item_type": "PRODUCT", "item_id": product, "item_name": "Costed LP", "unit_cost": 250_000, "cost_per": 1}
     assert client.get(f"/products/{product}").json()["unit_cost"] == 250_000
 
 

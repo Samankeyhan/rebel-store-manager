@@ -69,6 +69,8 @@ class PurchaseLineOut(BaseModel):
     quantity_bought: float
     total_paid: Rial
     unit_cost: Rial
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
 
 
 class PurchaseOut(BaseModel):
@@ -160,6 +162,8 @@ class PurchaseCancelLineOut(BaseModel):
     # the item's unit cost now and the one it gets back (null: a product with no cost)
     cost_before: Rial | None
     cost_after: Rial | None
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
 
 
 class PurchaseCancelPaymentOut(PurchasePaymentOut):

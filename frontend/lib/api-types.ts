@@ -3279,6 +3279,8 @@ export interface components {
             unit_cost_at_time: number | null;
             /** Item Name */
             item_name: string | null;
+            /** Cost Per */
+            cost_per: number;
         };
         /** AdvanceOrderOut */
         AdvanceOrderOut: {
@@ -3761,6 +3763,11 @@ export interface components {
             unit_cost_before: number | null;
             /** Unit Cost After */
             unit_cost_after: number | null;
+            /**
+             * Cost Per
+             * @default 1
+             */
+            cost_per?: number;
         };
         /**
          * CashBridgeOut
@@ -4860,6 +4867,8 @@ export interface components {
             item_name: string;
             /** Unit Cost */
             unit_cost: number | null;
+            /** Cost Per */
+            cost_per: number;
         };
         /** CostRefDetails */
         CostRefDetails: {
@@ -4871,6 +4880,8 @@ export interface components {
             item_name: string;
             /** Unit Cost */
             unit_cost: number;
+            /** Cost Per */
+            cost_per: number;
         };
         /** DateInFutureDetails */
         DateInFutureDetails: {
@@ -5568,7 +5579,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "CSRF_FAILED" | "CURRENT_PASSWORD_WRONG" | "HOST_NOT_ALLOWED" | "LAST_MANAGER" | "LOGIN_FAILED" | "MOBILE_INVALID" | "NOT_FOUND" | "NO_USERS_YET" | "ONE_TIME_PASSWORD_EXPIRED" | "ORDER_NOT_SHORT" | "PAID_DATE_NOT_ALLOWED" | "PASSWORD_CHANGE_REQUIRED" | "PASSWORD_UNCHANGED" | "PAYMENT_METHOD_REQUIRED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "USERNAME_INVALID" | "USERNAME_TAKEN" | "VOID_REASON_REQUIRED";
+            code: "APP_ERROR" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CONFLICT" | "CSRF_FAILED" | "CURRENT_PASSWORD_WRONG" | "HOST_NOT_ALLOWED" | "LAST_MANAGER" | "LOGIN_FAILED" | "MOBILE_INVALID" | "NOT_FOUND" | "NO_USERS_YET" | "ONE_TIME_PASSWORD_EXPIRED" | "ORDER_NOT_SHORT" | "PAID_DATE_NOT_ALLOWED" | "PASSWORD_CHANGE_REQUIRED" | "PASSWORD_UNCHANGED" | "PAYMENT_METHOD_REQUIRED" | "SCREENS_OUTDATED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_NOT_MONTHLY" | "SETTLEMENT_RACED" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "USERNAME_INVALID" | "USERNAME_TAKEN" | "VOID_REASON_REQUIRED";
             details: components["schemas"]["NoDetails"];
         };
         /** ErrorBodyFulfilDateBeforeOrder */
@@ -6718,6 +6729,8 @@ export interface components {
             quantity: number;
             /** Unit Cost */
             unit_cost: number | null;
+            /** Cost Per */
+            cost_per: number;
             /**
              * Reason
              * @enum {string}
@@ -7122,6 +7135,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             unit_cost: number;
+            /** Cost Per */
+            cost_per: number;
             /** Stock */
             stock: number;
         };
@@ -7323,6 +7338,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             material_unit_cost: number;
+            /** Material Cost Per */
+            material_cost_per: number;
         };
         /** KitItemUpdate */
         KitItemUpdate: {
@@ -7805,7 +7822,7 @@ export interface components {
         };
         /**
          * MaterialCostCorrection
-         * @description «اصلاح بها»: the new unit cost, in Rial (at least 1), and the cost that was shown when the owner typed it.
+         * @description «اصلاح بها»: the new cost (the price of its `cost_per` units), in Rial (at least 1), and the cost that was shown when the owner typed it.
          */
         MaterialCostCorrection: {
             /**
@@ -7821,7 +7838,7 @@ export interface components {
         };
         /**
          * MaterialCostSet
-         * @description «ثبت بها»: the unit cost of a material that is still at 0, in Rial (at least 1).
+         * @description «ثبت بها»: the cost (the price of its `cost_per` units) of a material that is still at 0, in Rial (at least 1).
          *     A material that already has a cost is a 409 COST_ALREADY_SET; 0 or less is a 422 (field "unit_cost").
          */
         MaterialCostSet: {
@@ -7842,6 +7859,12 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             unit_cost: number;
+            /**
+             * Cost Per
+             * @default 1
+             * @enum {integer}
+             */
+            cost_per?: 1 | 1000;
             /**
              * Unit
              * @default piece
@@ -7875,6 +7898,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             unit_cost: number;
+            /** Cost Per */
+            cost_per: number;
             /** Is Active */
             is_active: number;
             /** Category Id */
@@ -8611,6 +8636,8 @@ export interface components {
             unit_cost_before: number | null;
             /** Unit Cost After */
             unit_cost_after: number | null;
+            /** Cost Per */
+            cost_per: number;
             /** Counted On */
             counted_on: string | null;
             /** Reasons */
@@ -9992,6 +10019,10 @@ export interface components {
             material_name: string;
             /** Material Type */
             material_type: string;
+            /** Material Unit */
+            material_unit: string;
+            /** Cost Per */
+            cost_per: number;
         };
         /** ProductionBatchOut */
         ProductionBatchOut: {
@@ -10265,6 +10296,8 @@ export interface components {
             cost_before: number | null;
             /** Cost After */
             cost_after: number | null;
+            /** Cost Per */
+            cost_per: number;
         };
         /** PurchaseCancelPaymentOut */
         PurchaseCancelPaymentOut: {
@@ -10524,6 +10557,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             unit_cost: number;
+            /** Cost Per */
+            cost_per: number;
         };
         /**
          * PurchaseOut
@@ -10765,6 +10800,8 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             material_unit_cost: number;
+            /** Material Cost Per */
+            material_cost_per: number;
         };
         /** RecipeItemUpdate */
         RecipeItemUpdate: {
@@ -11654,6 +11691,8 @@ export interface components {
             difference: number;
             /** Unit Cost */
             unit_cost: number | null;
+            /** Cost Per */
+            cost_per: number;
             /** Value */
             value: number | null;
             /** Movement Id */
@@ -12053,6 +12092,8 @@ export interface components {
             unit_cost_before: number | null;
             /** Unit Cost After */
             unit_cost_after: number | null;
+            /** Cost Per */
+            cost_per: number;
             /** Frozen Cost Known */
             frozen_cost_known: number;
         };
@@ -12215,8 +12256,8 @@ export interface components {
          *     PRODUCT_NO_RECIPE                product_id, product_name
          *     PRODUCT_NO_UNIT_COST             product_id, product_name
          *     MATERIAL_NO_UNIT_COST            material_id, material_name: a service waste needs the material's unit cost first («ثبت بها»)
-         *     COST_ALREADY_SET                 item_type (MATERIAL | PRODUCT), item_id, item_name, unit_cost (the cost it has)
-         *     COST_CHANGED                     item_type, item_id, item_name, unit_cost (the cost it has now, null if none):
+         *     COST_ALREADY_SET                 item_type (MATERIAL | PRODUCT), item_id, item_name, unit_cost (the cost it has), cost_per
+         *     COST_CHANGED                     item_type, item_id, item_name, unit_cost (the cost it has now, null if none), cost_per:
          *                                      «اصلاح بها» was made against a cost that is no longer the current one
          *     SUPPLIER_NOT_FOUND               supplier_id
          *     AMOUNT_TOO_LARGE                max (MAX_MONEY, db/constants.py); the amount's size is over it,
@@ -12335,6 +12376,8 @@ export interface components {
          *     PASSWORD_CHANGE_REQUIRED         - : a one-time password opens nothing but the change of password (403)
          *     ROLE_NOT_ALLOWED                 role: the user's role may not do this (403)
          *     CSRF_FAILED                      - : a write that did not come from this app's own screens (403)
+         *     SCREENS_OUTDATED                 - : a write from a tab opened before the update that changed the units of materials;
+         *                                      its numbers may be in the old unit, so it has to be reloaded (409)
          *     HOST_NOT_ALLOWED                 - : the app was reached at an address it does not serve ($REBEL_PUBLIC_URL) (403)
          *     USERNAME_TAKEN                   - (field username)
          *     USERNAME_INVALID                 - (field username): 3 to 32 Latin letters, digits, dot, dash or underscore
@@ -12349,7 +12392,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "ORDER_DISCOUNT_TOO_LARGE" | "DISCOUNT_REASON_NOT_FOUND" | "DISCOUNT_REASON_INACTIVE" | "BACKUP_FAILED" | "AUTH_REQUIRED" | "LOGIN_FAILED" | "LOGIN_LOCKED" | "ONE_TIME_PASSWORD_EXPIRED" | "NO_USERS_YET" | "PASSWORD_CHANGE_REQUIRED" | "ROLE_NOT_ALLOWED" | "CSRF_FAILED" | "HOST_NOT_ALLOWED" | "USERNAME_TAKEN" | "USERNAME_INVALID" | "MOBILE_INVALID" | "PASSWORD_WEAK" | "PASSWORD_UNCHANGED" | "CURRENT_PASSWORD_WRONG" | "LAST_MANAGER";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "ORDER_DISCOUNT_TOO_LARGE" | "DISCOUNT_REASON_NOT_FOUND" | "DISCOUNT_REASON_INACTIVE" | "BACKUP_FAILED" | "AUTH_REQUIRED" | "LOGIN_FAILED" | "LOGIN_LOCKED" | "ONE_TIME_PASSWORD_EXPIRED" | "NO_USERS_YET" | "PASSWORD_CHANGE_REQUIRED" | "ROLE_NOT_ALLOWED" | "CSRF_FAILED" | "SCREENS_OUTDATED" | "HOST_NOT_ALLOWED" | "USERNAME_TAKEN" | "USERNAME_INVALID" | "MOBILE_INVALID" | "PASSWORD_WEAK" | "PASSWORD_UNCHANGED" | "CURRENT_PASSWORD_WRONG" | "LAST_MANAGER";
     };
     responses: never;
     parameters: never;

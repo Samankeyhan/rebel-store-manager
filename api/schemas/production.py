@@ -46,6 +46,9 @@ class ProductionBatchMaterialOut(BaseModel):
     unit_cost_at_time: Rial
     material_name: str
     material_type: str
+    material_unit: str
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
 
 
 class ProductionBatchDetailOut(BaseModel):

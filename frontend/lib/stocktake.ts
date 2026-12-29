@@ -161,7 +161,9 @@ export function moveFocus(keys: string[], current: string, delta: 1 | -1): strin
 
 // ------------------------------------------------------------------------- draft
 
-export const DRAFT_KEY = "rebel.stocktake.draft.v1"
+// v2: a draft from before migration 023 can hold a count in litres or kilograms. Such a draft is dropped, never read.
+export const DRAFT_KEY = "rebel.stocktake.draft.v2"
+const OLD_DRAFT_KEY = "rebel.stocktake.draft.v1"
 const DRAFT_VERSION = 1
 
 export type Draft = {
@@ -218,6 +220,7 @@ export function parseDraft(text: string | null, validKeys: ReadonlySet<string>):
 
 export function loadDraft(storage: StorageLike | null | undefined, validKeys: ReadonlySet<string>): Draft | null {
   try {
+    storage?.removeItem(OLD_DRAFT_KEY)
     return parseDraft(storage?.getItem(DRAFT_KEY) ?? null, validKeys)
   } catch {
     return null // storage denied or unavailable

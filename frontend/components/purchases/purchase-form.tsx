@@ -33,11 +33,12 @@ import {
   linesBody,
   pickId,
   unpick,
+  type PreviewItem,
 } from "@/lib/purchase-lines"
 import { cancelRefusal, type PurchasePrefill, remainderAfterPaid } from "@/lib/purchase-correction"
 import { cn } from "@/lib/utils"
 import { C, METHOD_LABELS, METHOD_ORDER, refusalText, U } from "./copy"
-import { LinePreview, type PreviewItem } from "./purchase-preview"
+import { LinePreview } from "./purchase-preview"
 import type { RefreshedItem } from "./use-purchases-data"
 
 const NO_SUPPLIER = 0
@@ -236,7 +237,7 @@ export const PurchaseForm = React.forwardRef<
         correction
           ? C.corrected(correction.invoiceNumber, saved.invoice_number)
           : only
-            ? U.toastSaved(only.item.name, only.item.unit_cost ?? null)
+            ? U.toastSaved(only.item.name, only.item.unit_cost ?? null, "cost_per" in only.item ? only.item.cost_per : 1, "unit" in only.item ? unitLabel(only.item.unit) : undefined)
             : U.toastSavedLines(saved.invoice_number, saved.lines.length),
         saved
       )
@@ -308,6 +309,7 @@ export const PurchaseForm = React.forwardRef<
           stock: found.kind === "service" ? null : found.item.current_stock,
           cost: found.item.unit_cost,
           unit: unitOf(found),
+          costPer: "cost_per" in found.item ? found.item.cost_per : 1,
         }
       : null
     return (

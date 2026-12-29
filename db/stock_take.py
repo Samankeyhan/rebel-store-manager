@@ -13,7 +13,7 @@ The kit (packaging) of an order stays in `orders`; it is not a product take."""
 
 import sqlite3
 
-from db.costing import exact_quantity, recipe_batch_total, round_half_even
+from db.costing import cost_per_sql, exact_quantity, per_unit, recipe_batch_total, round_half_even
 from db.errors import ErrorCode, InsufficientStockError, ValidationError
 from db.materials import get_material
 from db.products import get_product
@@ -24,14 +24,15 @@ REFERENCE_COLUMNS = ("reference_order_id", "reference_consignment_id")
 
 def fetch_recipe(conn: sqlite3.Connection, product_id: int) -> list[sqlite3.Row]:
     return conn.execute(
-        """
+        f"""
         SELECT
             product_recipe.material_id,
             product_recipe.quantity_needed,
             product_recipe.cost_basis,
             materials.name AS material_name,
             materials.type AS material_type,
-            materials.unit_cost AS material_unit_cost
+            materials.unit_cost AS material_unit_cost,
+            {cost_per_sql(conn)} AS material_cost_per
         FROM product_recipe
         JOIN materials ON materials.id = product_recipe.material_id
         WHERE product_recipe.product_id = ?
@@ -101,7 +102,7 @@ def plan_takes(conn: sqlite3.Connection, needed_by_product: dict[int, float], la
                 requirements = recipe_requirements(recipe_rows, to_make)
                 make_cost = recipe_batch_total(
                     [
-                        (row["quantity_needed"], row["cost_basis"], row["material_unit_cost"])
+                        (row["quantity_needed"], row["cost_basis"], per_unit(row["material_unit_cost"], row["material_cost_per"]))
                         for row in recipe_rows
                     ],
                     to_make,

@@ -578,7 +578,7 @@ def plan_handover(
             material = get_material(conn, material_id)
             materials.append({
                 "item_id": material_id, "name": material["name"], "unit": material["unit"], "quantity": needed,
-                "unit_cost": plan["material_costs"][material_id], "stock": material["current_stock"],
+                "unit_cost": plan["material_costs"][material_id], "cost_per": material["cost_per"], "stock": material["current_stock"],
             })
     return {
         "consignee_id": consignee_id,
@@ -805,7 +805,7 @@ def _plan_cancel_items(conn: sqlite3.Connection, movements: list[sqlite3.Row]) -
     products, materials = [], []
     for (item_type, item_id), group in groups.items():
         table = "products" if item_type == "PRODUCT" else "materials"
-        columns = "name, current_stock, unit_cost" + (", unit" if item_type == "MATERIAL" else "")
+        columns = "name, current_stock, unit_cost" + (", unit, cost_per" if item_type == "MATERIAL" else "")
         item = conn.execute(f"SELECT {columns} FROM {table} WHERE id = ?", (item_id,)).fetchone()
         is_material = item_type == "MATERIAL"
         lots = [(exact_quantity(m["quantity"]), m["frozen"]) for m in group["movements"]]
@@ -820,6 +820,7 @@ def _plan_cancel_items(conn: sqlite3.Connection, movements: list[sqlite3.Row]) -
         }
         if is_material:
             entry["unit"] = item["unit"]
+            entry["cost_per"] = item["cost_per"]
             materials.append(entry)
         else:
             products.append(entry)

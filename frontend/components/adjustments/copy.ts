@@ -1,5 +1,5 @@
 import { formatQuantity } from "@/lib/persian-numbers"
-import { currencyLabel, formatMoney, formatMoneyNumber } from "@/lib/money"
+import { currencyLabel, formatMoney, formatMoneyNumber, formatUnitCost } from "@/lib/money"
 
 /** Screen 10 copy (design/screens/10-stock-adjustments.md §2). `// NEW` = not in the design. */
 export const A = {
@@ -27,8 +27,8 @@ export const A = {
   noItems: "کالای فعالی برای تعدیل نیست.", // NEW
   noItemMatch: (q: string) => `کالایی با «${q}» پیدا نشد.`, // NEW
   stockPill: (q: string, unit: string) => `موجودی ${q} ${unit}`,
-  itemMeta: (kind: string, stock: string, unit: string, cost: number | null) =>
-    `${kind} · موجودی ${stock} ${unit} · ${cost == null ? "بهای واحد ثبت نشده" : `بهای واحد ${formatMoney(cost)}`}`,
+  itemMeta: (kind: string, stock: string, unit: string, cost: number | null, costPer = 1) =>
+    `${kind} · موجودی ${stock} ${unit} · ${cost == null ? "بهای واحد ثبت نشده" : `بهای واحد ${formatUnitCost(cost, costPer, unit)}`}`,
   itemMetaMobile: (kind: string, stock: string, unit: string) => `${kind} · موجودی ${stock} ${unit}`,
   itemRequired: "کالا را انتخاب کنید.", // NEW
   // Waste of a service (a SERVICE material: a cost but no stock)
@@ -55,10 +55,10 @@ export const A = {
   qtyHelpProduct: "محصول: فقط عدد صحیح",
   qtyHelpMaterial: "متریال: اعشار مجاز است (مثلاً ۰٫۵)",
   fieldCost: "بهای واحد موجودی اضافه‌شده",
-  costHelp: (cost: number | null) =>
+  costHelp: (cost: number | null, costPer = 1, unit?: string) =>
     cost == null
       ? "خالی بماند = بهای واحد ثبت‌نشده می‌ماند. اگر وارد شود، بهای واحد این کالا می‌شود." // NEW
-      : `خالی بماند = بهای فعلی (${formatMoney(cost)}). اگر وارد شود، میانگین موزون به‌روز می‌شود.`,
+      : `خالی بماند = بهای فعلی (${formatUnitCost(cost, costPer, unit)}). اگر وارد شود، میانگین موزون به‌روز می‌شود.`,
   costZeroMaterial: "بهای این متریال ثبت نشده (۰) است؛ بدون وارد کردن بها، بهای آن صفر می‌ماند.", // NEW
   costPrefilled: "بها از دستور تولید پر شده (برآورد)؛ قابل ویرایش است.", // NEW
   costZero: "صفر یعنی این موجودی رایگان به دست آمده و میانگین بهای واحد را پایین می‌آورد.", // NEW

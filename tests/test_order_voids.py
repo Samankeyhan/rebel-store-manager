@@ -325,7 +325,7 @@ def test_the_plan_lists_what_comes_back_and_writes_nothing(test_db, poster):
     assert plan["materials"] == [{
         "item_id": poster["paper"], "name": "Paper", "quantity": 4, "unit_cost_before": 1_625,
         "unit_cost_after": blend_unit_cost(92, 1_625, 4, 5_000), "frozen_cost_known": True,
-        "unit": "piece", "reasons": {"PRODUCTION_CONSUMPTION": 4}}]
+        "unit": "piece", "cost_per": 1, "reasons": {"PRODUCTION_CONSUMPTION": 4}}]
     detail = get_order(test_db, order_id)
     assert (plan["customer_total"], plan["profit"]) == (detail["customer_total"], detail["profit"])
     assert (plan["order_day"], plan["order_jalali_year"], plan["order_jalali_month"]) == (DAY, 1405, 7)

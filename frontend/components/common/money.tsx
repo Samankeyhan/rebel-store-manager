@@ -1,6 +1,6 @@
 "use client"
 
-import { currencyLabel, formatMoneyNumber } from "@/lib/money"
+import { currencyLabel, formatMoneyNumber, formatUnitCostNumber } from "@/lib/money"
 import { useCurrency } from "@/lib/use-currency"
 import { cn } from "@/lib/utils"
 
@@ -43,6 +43,26 @@ export function Money({
           <span className={cn(!plainUnit && "text-[0.8em] font-medium text-text-3", unitClassName)}>{currencyLabel(currency)}</span>
         </>
       )}
+    </span>
+  )
+}
+
+/**
+ * A material's cost as the price of one unit (lib/money.ts formatUnitCost): `value` is the stored cost, the price of
+ * `costPer` units. The unit is written after it only for a material whose cost is per 1000: «۱۲٬۳۴۵٫۴ تومان / میلی‌لیتر».
+ */
+export function UnitCost({ value, costPer, unit, className, plainUnit = false }: { value: number; costPer: number; unit?: string; className?: string; plainUnit?: boolean }) {
+  const currency = useCurrency()
+  if (costPer === 1) return <Money value={value} className={className} plainUnit={plainUnit} />
+  return (
+    <span className={cn("whitespace-nowrap", className)}>
+      <span dir="ltr" className="tabular-nums">
+        {formatUnitCostNumber(value, costPer, currency)}
+      </span>{" "}
+      <span className={cn(!plainUnit && "text-[0.8em] font-medium text-text-3")}>
+        {currencyLabel(currency)}
+        {unit && ` / ${unit}`}
+      </span>
     </span>
   )
 }

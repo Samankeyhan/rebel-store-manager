@@ -22,7 +22,7 @@ import sqlite3
 
 from db.audit import audited
 from db.connection import next_counter, transaction
-from db.costing import blend_unit_cost, check_money, check_quantity, per_unit_cost
+from db.costing import blend_unit_cost, check_money, check_quantity, cost_per_sql, per_unit_cost
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.materials import get_material
 from db.products import get_product
@@ -107,9 +107,10 @@ def _check_line(conn: sqlite3.Connection, index: int, line, prefix: str) -> dict
             details={"index": index, "material_id": item_id, "material_name": item["name"]},
         )
     try:
-        unit_cost = per_unit_cost(total, quantity)
+        cost_per = item["cost_per"] if kind == "MATERIAL" else 1  # a material's cost is the price of cost_per units (section 28)
+        unit_cost = per_unit_cost(total, quantity, cost_per)
         # a SERVICE has no stock (current_stock NULL), so this is total ÷ quantity: the new price
-        cost_after = blend_unit_cost(item["current_stock"], item["unit_cost"], quantity, total, zero_is_unknown=kind == "MATERIAL")
+        cost_after = blend_unit_cost(item["current_stock"], item["unit_cost"], quantity, total * cost_per, zero_is_unknown=kind == "MATERIAL")
     except ValidationError as exc:
         if exc.code != ErrorCode.AMOUNT_TOO_LARGE:
             raise
@@ -461,11 +462,11 @@ _INVOICE_SQL = f"""
 _LINES_SQL = """
     SELECT * FROM (
         SELECT 'MATERIAL' AS kind, 0 AS kind_order, l.id, l.material_id AS item_id, m.name AS item_name,
-               m.type AS item_type, m.unit, l.quantity_bought, l.total_paid, l.unit_cost
+               m.type AS item_type, m.unit, {cost_per} AS cost_per, l.quantity_bought, l.total_paid, l.unit_cost
         FROM material_purchases AS l JOIN materials AS m ON m.id = l.material_id
         WHERE l.purchase_invoice_id = :id
         UNION ALL
-        SELECT 'PRODUCT', 1, l.id, l.product_id, p.name, 'PRODUCT', NULL, l.quantity_bought, l.total_paid, l.unit_cost
+        SELECT 'PRODUCT', 1, l.id, l.product_id, p.name, 'PRODUCT', NULL, 1, l.quantity_bought, l.total_paid, l.unit_cost
         FROM product_purchases AS l JOIN products AS p ON p.id = l.product_id
         WHERE l.purchase_invoice_id = :id
     ) ORDER BY kind_order, id
@@ -474,10 +475,10 @@ _LINES_SQL = """
 
 def purchase_lines(conn: sqlite3.Connection, purchase_id: int) -> list[dict]:
     """A purchase invoice's lines in line order (materials and services, then products, each by line id): kind
-    (MATERIAL | PRODUCT), item_type (STOCK | SERVICE | PRODUCT), item id, name and unit (None for a product), quantity,
-    line total and unit cost."""
+    (MATERIAL | PRODUCT), item_type (STOCK | SERVICE | PRODUCT), item id, name and unit (None for a product),
+    cost_per (how many units `unit_cost` is the price of), quantity, line total and unit cost."""
     lines = []
-    for row in conn.execute(_LINES_SQL, {"id": purchase_id}):
+    for row in conn.execute(_LINES_SQL.format(cost_per=cost_per_sql(conn, "m")), {"id": purchase_id}):
         line = dict(row)
         del line["kind_order"]
         lines.append(line)

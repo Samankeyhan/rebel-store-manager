@@ -3,7 +3,13 @@
  * for line (docs/accounting-rules.md; formulas.md §3–4), so a preview equals
  * what the server will store unless costs or stock change in between. They
  * are previews only: the saved figures always come from the API response.
+ *
+ * A material's cost is the price of `cost_per` units (accounting rules §28): 1, or 1000 for one counted in ml or grams,
+ * whose price per unit is no whole Rial. Every function that turns a quantity × a cost into money takes it.
  */
+
+/** cost_per as a power of ten: how many decimal places it moves a value. */
+const costScale = (costPer: number | undefined): number => (costPer === 1000 ? 3 : 0)
 
 /**
  * Python's round(): to the nearest integer, ties to even (banker's
@@ -24,13 +30,13 @@ export function roundHalfEven(x: number): number {
  * a recipe or batch total sums its lines before rounding (recipeSums,
  * batchPreview).
  */
-export function lineCost(quantity: number, unitCost: number): number {
+export function lineCost(quantity: number, unitCost: number, costPer = 1): number {
   const s = String(Math.abs(quantity))
   const m = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(s)
-  if (!m || !Number.isInteger(unitCost)) return roundHalfEven(quantity * unitCost)
+  if (!m || !Number.isInteger(unitCost)) return roundHalfEven((quantity * unitCost) / costPer)
   const fraction = m[2] ?? ""
   // value = digits × 10^-scale; a negative scale (1e21) multiplies instead.
-  const scale = fraction.length - Number(m[3] ?? 0)
+  const scale = fraction.length - Number(m[3] ?? 0) + costScale(costPer)
   const one = BigInt(1)
   const two = BigInt(2)
   const power = (k: number) => BigInt("1" + "0".repeat(k)) // a power of ten, without ×10
@@ -51,8 +57,11 @@ export function blendUnitCost(
   qtyIn: number,
   valueIn: number,
   /** Materials only (accounting rules §2): a cost of 0 means "not entered", like null. */
-  zeroIsUnknown = false
+  zeroIsUnknown = false,
+  /** A material whose cost is per 1000 units: money in is worth 1000 times as much in that measure. */
+  costPer = 1
 ): number {
+  valueIn *= costPer
   if (zeroIsUnknown && costBefore === 0) costBefore = null
   if (costBefore == null || stockBefore == null || stockBefore <= 0) {
     return roundHalfEven(valueIn / qtyIn)
@@ -77,14 +86,14 @@ function decimalOf(x: number): { digits: bigint; scale: number } {
  * once, never n times. Preview only; the saved cost comes from the API.
  */
 export function recipeBatchTotal(
-  lines: { quantity_needed: number; cost_basis: string; material_unit_cost: number }[],
+  lines: { quantity_needed: number; cost_basis: string; material_unit_cost: number; material_cost_per?: number }[],
   batchQty: number
 ): number {
   const batch = decimalOf(batchQty)
   const terms = lines.map((line) => {
     const needed = decimalOf(line.quantity_needed)
     let digits = needed.digits * BigInt(line.material_unit_cost)
-    let scale = needed.scale
+    let scale = needed.scale + costScale(line.material_cost_per)
     if (line.cost_basis !== "PER_BATCH") {
       digits *= batch.digits
       scale += batch.scale
@@ -110,8 +119,8 @@ export function recipeMissing(
 }
 
 /** db/purchases.py _compute_unit_cost: this purchase's own unit cost. */
-export function purchaseUnitCost(totalPaid: number, quantity: number): number {
-  return roundHalfEven(totalPaid / quantity)
+export function purchaseUnitCost(totalPaid: number, quantity: number, costPer = 1): number {
+  return roundHalfEven((totalPaid * costPer) / quantity)
 }
 
 export type RecipeLine = {
@@ -122,6 +131,8 @@ export type RecipeLine = {
   quantity_needed: number
   cost_basis: string
   material_unit_cost: number
+  /** How many units material_unit_cost is the price of (1 or 1000). */
+  material_cost_per: number
 }
 
 export type BatchLine = RecipeLine & {
@@ -160,7 +171,6 @@ export function batchPreview(
   n: number,
   stockOf: (materialId: number) => number | null
 ): BatchPreview {
-  let sum = 0
   let maxBuildable: number | null = null
   const limit = (m: number) => {
     maxBuildable = maxBuildable == null ? m : Math.min(maxBuildable, m)
@@ -168,8 +178,7 @@ export function batchPreview(
   const lines = items.map((item): BatchLine => {
     const perBatch = item.cost_basis === "PER_BATCH"
     const need = perBatch ? item.quantity_needed : item.quantity_needed * n
-    const cost = need * item.material_unit_cost
-    sum += cost
+    const cost = (need * item.material_unit_cost) / (item.material_cost_per ?? 1)
     const stock = item.material_type === "STOCK" ? (stockOf(item.material_id) ?? 0) : null
     let after: number | null = null
     let shortBy: number | null = null
@@ -185,7 +194,7 @@ export function batchPreview(
     }
     return { ...item, perBatch, need, cost, stock, after, shortBy }
   })
-  const batchTotal = roundHalfEven(sum)
+  const batchTotal = recipeBatchTotal(items, n)
   return {
     lines,
     batchTotal,
@@ -197,13 +206,10 @@ export function batchPreview(
 
 /** Recipe summary (design 06 recipe tiles): per-unit and once-per-batch sums. */
 export function recipeSums(items: RecipeLine[]): { perUnit: number; perBatch: number } {
-  let perUnit = 0
-  let perBatch = 0
-  for (const i of items) {
-    if (i.cost_basis === "PER_BATCH") perBatch += i.quantity_needed * i.material_unit_cost
-    else perUnit += i.quantity_needed * i.material_unit_cost
+  return {
+    perUnit: recipeBatchTotal(items.filter((i) => i.cost_basis !== "PER_BATCH"), 1),
+    perBatch: recipeBatchTotal(items.filter((i) => i.cost_basis === "PER_BATCH"), 1),
   }
-  return { perUnit: roundHalfEven(perUnit), perBatch: roundHalfEven(perBatch) }
 }
 
 export type ChainLine = { key: string; items: RecipeLine[] | null; qty: number }

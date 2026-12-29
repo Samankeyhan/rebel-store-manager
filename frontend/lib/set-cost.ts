@@ -20,7 +20,7 @@ export function canSetProductCost(p: { unit_cost: number | null; current_stock: 
  * The stock value the confirmation shows: stock × price (one rounding, half-even, `lineCost`). A SERVICE material has
  * no stock, so no value; nor does an item whose stock is unknown or 0 (nothing to value).
  */
-export function setCostStockValue(item: { type?: string; current_stock: number | null }, cost: number): number | null {
+export function setCostStockValue(item: { type?: string; current_stock: number | null; costPer?: number }, cost: number): number | null {
   if (item.type === "SERVICE" || item.current_stock == null || item.current_stock <= 0) return null
-  return lineCost(item.current_stock, cost)
+  return lineCost(item.current_stock, cost, item.costPer)
 }

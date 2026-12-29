@@ -16,6 +16,7 @@ Money was stored in integer Toman before migration 009, which multiplied every m
 - A date the API takes is a Gregorian day that exists, in the years 1900–2999 (`api/schemas/common.py` `DateStr`; `to_utc_range` refuses the same). Anything else is 422, never a server error.
 
 ## 2. Inventory costing — weighted average
+A material's cost here is the price of `cost_per` units: 1, or 1000 for a material counted in ml or grams (section 28).
 When stock comes in:
     new_cost = round((stock_before × cost_before + value_in) / (stock_before + qty_in))
 If stock_before <= 0 or cost_before is NULL:
@@ -558,3 +559,16 @@ A bank loan is a **debt**, never income and never profit: receiving it changes n
 - **Reports**: the money position (section 26) shows the principal still owed under owes and the held deposit under has. «Change since closing» shows interest recorded later on a closed day like any expense.
 - **Reminder**: the next unpaid installment of every open loan that is overdue or due within 3 days is shown on the dashboard.
 - **Checks**: r and q (section 18). **Schema**: migration 020 (`loans`, `loan_payments`, their audit and `updated_at` triggers, the category and the settings row; the two rows it adds to existing tables write no audit row, like the backfills of earlier migrations).
+
+## 28. Units of materials, and scaling a recipe
+A material is counted in its own unit (`materials.unit`, free text): pieces, sheets, millilitres, grams. Small units keep the numbers in recipes readable (0.25 ml, not 0.00025 litres).
+- **What a cost is the price of** (`materials.cost_per`, 1 or 1000). A cost is a whole Rial (section 17), and the price of one ml or one gram often is not (123,453.698 Rial). A STOCK material counted in ml or grams therefore keeps its cost as the price of **1000 units**, the same number as per litre or kilogram, and nothing is lost: `value = quantity × unit_cost ÷ cost_per`, one exact fraction, rounded half-even once, like every amount. Every other material, every SERVICE and every product has 1. `cost_per` is chosen when a material is created and never changes afterwards.
+- **Everything frozen follows it**: the costs on a material's movements, production lines, purchase lines and their cost history are the price of the same `cost_per` units. Costs of one material can be averaged and compared as they are (section 2); only where money and a cost meet does `cost_per` enter (`db/costing.py`: `per_unit`, `per_unit_cost`, `cost_per_sql`). Every API answer that holds a material's cost says its `cost_per`.
+- **Nobody types or reads "per 1000"**: a purchase is a quantity and a total (100 ml for 1,234,000 Toman); a screen that asks for a price takes it per ml or gram, with up to 3 more decimals than an amount; and a cost is shown per ml or gram («۱۲٬۳۴۰ تومان / میلی‌لیتر»), with two more decimals when one unit is worth less than 100 Rial.
+- **Migration 023** (one-off) turned three materials from litre and kilogram to millilitre and gram: the ink, the shrink wrap and the adhesive bag, found by id and old unit. Every stored quantity of them (stock, minimum, recipes, kits, movements, production, purchases) × 1000; every cost and amount as it was; `cost_per` 1000. Nothing was logged and no `updated_at` changed, so no recipe counts as changed. Audit rows from before it show the old unit and numbers.
+- **Screens from before the update** would send litres. Every write must name the version of the screens it comes from (header `X-Screens-Version`, `api/auth.py`); an older one is refused with 409 `SCREENS_OUTDATED` and nothing is written, until the page is refreshed. A stock count that was being typed on the old screens is thrown away.
+- **Scaling a recipe** (`db/recipe_scaling.py`, `python -m tools.scale_recipe`): multiplies the amount of ONE material by ONE factor in every recipe, for when a real amount replaces a guess. The factor is from 0.1 to 10 and not 1; amounts are exact decimals rounded to 1e-9. Only `product_recipe.quantity_needed` changes, in one transaction and one audit operation (`scale_recipe`): stock, costs, past sales, past production and movements stay as recorded, and packaging kits are not recipes and stay too. The same factor on the same material twice is refused unless asked for (`--again`).
+  - Recipe costs, what can be built, the shopping list and the orders waiting for materials follow the new amounts from then on.
+  - A sale made before it can no longer have its quantity reduced by an edit when units of it were made from that recipe (section 20: the recipe changed since the sale); void it and enter it again.
+  - Past production took out the old amounts, so the stock of the material is wrong by what was over- or under-counted: **count it and record a stocktake** (section 19).
+- **Checks** (section 18): d, e, l and q compute with `cost_per`; an opening stock logged before migration 023 is read in its old unit.

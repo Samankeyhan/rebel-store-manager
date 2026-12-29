@@ -8,7 +8,7 @@
 
 import { unitLabel } from "@/components/products/figures"
 import type { Adjustment, AdjustmentItemType, AdjustmentReason, Material, Product } from "@/lib/api"
-import { blendUnitCost, roundHalfEven } from "@/lib/costing"
+import { blendUnitCost, lineCost } from "@/lib/costing"
 import { prefillCost } from "@/lib/product-cost"
 import { A } from "./copy"
 
@@ -23,6 +23,8 @@ export type AdjItem = {
   name: string
   stock: number
   cost: number | null
+  /** How many units `cost` is the price of (a material's `cost_per`; 1 for a product). */
+  costPer: number
   unit: string
   /** A SERVICE material: no stock, waste only (a count of units at a price per unit). */
   service: boolean
@@ -31,7 +33,7 @@ export type AdjItem = {
 }
 
 export function fromProduct(p: Product): AdjItem {
-  return { kind: "product", id: p.id, name: p.name, stock: p.current_stock, cost: p.unit_cost, unit: "عدد", service: false, prefill: prefillCost(p) }
+  return { kind: "product", id: p.id, name: p.name, stock: p.current_stock, cost: p.unit_cost, costPer: 1, unit: "عدد", service: false, prefill: prefillCost(p) }
 }
 
 export function fromMaterial(m: Material): AdjItem {
@@ -41,6 +43,7 @@ export function fromMaterial(m: Material): AdjItem {
     name: m.name,
     stock: m.current_stock ?? 0,
     cost: m.unit_cost,
+    costPer: m.cost_per,
     unit: unitLabel(m.unit),
     service: m.type === "SERVICE",
     prefill: null,
@@ -91,11 +94,11 @@ export function previewOf(item: AdjItem, q: number, sign: 1 | -1, unitCost: numb
     const basis = unitCost ?? item.cost
     return {
       after,
-      value: basis == null ? null : roundHalfEven(q * basis),
+      value: basis == null ? null : lineCost(q, basis, item.costPer),
       newCost: unitCost == null ? null : blendUnitCost(item.stock, item.cost, q, unitCost * q, item.kind === "material"),
     }
   }
-  return { after, value: item.cost == null ? null : -roundHalfEven(q * item.cost), newCost: null }
+  return { after, value: item.cost == null ? null : -lineCost(q, item.cost, item.costPer), newCost: null }
 }
 
 /**
@@ -104,7 +107,7 @@ export function previewOf(item: AdjItem, q: number, sign: 1 | -1, unitCost: numb
  */
 export function rowValue(row: Adjustment): number | null {
   if (row.unit_cost_at_time == null) return null
-  const v = roundHalfEven(Math.abs(row.quantity_change) * row.unit_cost_at_time)
+  const v = lineCost(Math.abs(row.quantity_change), row.unit_cost_at_time, row.cost_per)
   return row.quantity_change < 0 ? -v : v
 }
 

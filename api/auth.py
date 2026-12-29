@@ -2,7 +2,8 @@
 logged in, and a write is closed to a role without `write`, without the route doing anything.
 
 `authorize` is the rule. In this order: the address (api/access.py), the origin of a write, the session (cookie), the CSRF
-header of a write, a one-time password (opens only the change of password), and the role (db/users.py ROLES):
+header of a write, a one-time password (opens only the change of password), the role (db/users.py ROLES), and for a write
+the version of the screens it comes from (SCREENS_VERSION):
   GET / HEAD       `read`           anything else  `write`          /users...  `manage_users`
 OPEN needs no session. OWN_ACCOUNT is every logged-in user's own business, whatever the role.
 The user's name becomes the audit actor of everything the request writes (`db.audit.current_actor`).
@@ -23,12 +24,20 @@ from api.deps import db_path
 from db import users
 from db.audit import current_actor
 from db.connection import get_connection
-from db.errors import AppError, ErrorCode, LoginError, NotAllowedError
+from db.errors import AppError, ConflictError, ErrorCode, LoginError, NotAllowedError
 from db.sessions import csrf_token, session_user
 
 log = logging.getLogger("rebel.auth")
 
 CSRF_HEADER = "x-csrf-token"
+
+# Which screens a write comes from (frontend/lib/session.ts sends the same number). A tab left open over an update keeps running
+# the old screens; version 1 (no header) typed ink in litres and shrink wrap in kilograms (migration 023). Raise the number only
+# when what old screens send would be read wrongly, not with every release.
+SCREENS_HEADER = "x-screens-version"
+SCREENS_VERSION = "2"
+# In Persian, against the habit of api/: old screens do not know the code and show the message as it is.
+SCREENS_OUTDATED_MESSAGE = "برنامه به‌روز شده است و این صفحه هنوز نسخهٔ قبلی است. چیزی ثبت نشد؛ صفحه را تازه کنید و دوباره وارد کنید."
 
 HEALTH = ("GET", "/health")
 LOGIN = ("POST", "/auth/login")
@@ -81,6 +90,8 @@ async def authorize(request: Request) -> dict | None:
         raise NotAllowedError(
             "This role may not do this", code=ErrorCode.ROLE_NOT_ALLOWED, details={"role": user["role"]}
         )
+    if writes and (method, path) not in OWN_ACCOUNT and headers.get(SCREENS_HEADER) != SCREENS_VERSION:
+        raise ConflictError(SCREENS_OUTDATED_MESSAGE, code=ErrorCode.SCREENS_OUTDATED)
     return user
 
 

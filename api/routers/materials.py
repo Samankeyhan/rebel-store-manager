@@ -64,6 +64,7 @@ def create_material(
         name=body.name,
         type=body.type,
         unit_cost=body.unit_cost,
+        cost_per=body.cost_per,
         unit=body.unit,
         initial_stock=body.initial_stock,
         category_id=body.category_id,

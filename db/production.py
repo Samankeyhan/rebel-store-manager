@@ -5,7 +5,7 @@ import sqlite3
 
 from db.audit import audited
 from db.connection import transaction
-from db.costing import blend_unit_cost, check_quantity, per_unit_cost, recipe_batch_total
+from db.costing import blend_unit_cost, check_quantity, cost_per_sql, per_unit, per_unit_cost, recipe_batch_total
 from db.errors import ErrorCode, InsufficientStockError, NotFoundError, ValidationError
 from db.products import get_product
 from db.timeutil import normalize_record_date, now_utc
@@ -16,7 +16,7 @@ def _fetch_recipe_for_production(
     conn: sqlite3.Connection, product_id: int
 ) -> list[sqlite3.Row]:
     rows = conn.execute(
-        """
+        f"""
         SELECT
             product_recipe.material_id,
             product_recipe.quantity_needed,
@@ -24,7 +24,8 @@ def _fetch_recipe_for_production(
             materials.name AS material_name,
             materials.type AS material_type,
             materials.current_stock,
-            materials.unit_cost AS material_unit_cost
+            materials.unit_cost AS material_unit_cost,
+            {cost_per_sql(conn)} AS material_cost_per
         FROM product_recipe
         JOIN materials ON materials.id = product_recipe.material_id
         WHERE product_recipe.product_id = ?
@@ -97,7 +98,7 @@ def run_production_batch(
 
         batch_total_cost = recipe_batch_total(
             [
-                (row["quantity_needed"], row["cost_basis"], row["material_unit_cost"])
+                (row["quantity_needed"], row["cost_basis"], per_unit(row["material_unit_cost"], row["material_cost_per"]))
                 for row in recipe
             ],
             quantity_produced,
@@ -204,11 +205,13 @@ def get_production_batch(conn: sqlite3.Connection, batch_id: int) -> dict:
         raise NotFoundError(f"Production batch with id {batch_id} does not exist")
 
     materials = conn.execute(
-        """
+        f"""
         SELECT
             production_batch_materials.*,
             materials.name AS material_name,
-            materials.type AS material_type
+            materials.type AS material_type,
+            materials.unit AS material_unit,
+            {cost_per_sql(conn)} AS cost_per
         FROM production_batch_materials
         JOIN materials ON materials.id = production_batch_materials.material_id
         WHERE production_batch_materials.production_batch_id = ?

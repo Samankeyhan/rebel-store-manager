@@ -15,6 +15,8 @@ class RecipeItemOut(BaseModel):
     material_type: str
     material_unit: str
     material_unit_cost: Rial
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    material_cost_per: int
 
 
 class RecipeOut(BaseModel):

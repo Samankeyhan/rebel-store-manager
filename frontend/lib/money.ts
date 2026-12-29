@@ -140,10 +140,44 @@ export function formatMoney(rial: number, c: Currency = current): string {
   return `${formatMoneyNumber(rial, c)}${NBSP}${currencyLabel(c)}`
 }
 
+/** An integer count of 10^-places as text: «٬» grouping, «٫», no trailing zeros. (1234, 3) → "۱٫۲۳۴". */
+function formatPlaces(n: number, places: number): string {
+  const digits = String(n).padStart(places + 1, "0")
+  const fraction = digits.slice(digits.length - places).replace(/0+$/, "")
+  return formatDigitString(digits.slice(0, digits.length - places)) + (fraction ? DECIMAL_MARK + toPersianDigits(fraction) : "")
+}
+
+/** n ÷ d (integers, n ≥ 0) to the nearest integer, ties to even. */
+function divideHalfEven(n: number, d: number): number {
+  const rest = n % d
+  const whole = (n - rest) / d
+  return rest * 2 > d || (rest * 2 === d && whole % 2 === 1) ? whole + 1 : whole
+}
+
+/**
+ * A material's cost as the price of ONE unit. `rial` is the stored cost, the price of `costPer` units (accounting rules §28:
+ * 1000 for one counted in ml or grams); nobody ever reads «per 1000». Shown to the Rial, so Toman has one decimal
+ * (123,453,698 per 1000 ml → "۱۲٬۳۴۵٫۴ تومان / میلی‌لیتر"); under 100 Rial a unit, two more places, so that a cheap one is
+ * not shown as 0. Display only: every sum uses the stored cost. `unit` (the material's, in Persian) is written after the price
+ * only when the cost is per 1000; other costs look as they always did.
+ */
+export function formatUnitCost(rial: number, costPer = 1, unit?: string, c: Currency = current): string {
+  if (costPer === 1) return formatMoney(rial, c)
+  return `${formatUnitCostNumber(rial, costPer, c)}${NBSP}${currencyLabel(c)}${unit ? ` / ${unit}` : ""}`
+}
+
+/** `formatUnitCost` without the currency and the unit. */
+export function formatUnitCostNumber(rial: number, costPer = 1, c: Currency = current): string {
+  if (costPer === 1) return formatMoneyNumber(rial, c)
+  const stored = Math.abs(asRial(rial, "formatUnitCostNumber"))
+  if (stored >= 100 * costPer) return formatMoneyNumber(divideHalfEven(stored, costPer), c)
+  return formatPlaces(divideHalfEven(stored, costPer / 100), c === "RIAL" ? 2 : 3)
+}
+
 // ---------------------------------------------------------------- input
 
 /** Why a typed amount gives no Rial value; the Persian text is in components/common/copy.ts. */
-export type MoneyInputError = "negative" | "tomanDecimals" | "rialDecimal" | "tooLarge"
+export type MoneyInputError = "negative" | "tomanDecimals" | "rialDecimal" | "unitDecimals" | "tooLarge"
 
 export type ParsedMoney = {
   /**
@@ -170,6 +204,9 @@ function safeFromDigits(digits: string): number | null {
   return Number(d)
 }
 
+/** How many decimals a typed amount may have and still be exact. */
+export const decimalPlaces = (c: Currency = current, costPer = 1): number => (c === "TOMAN" ? 1 : 0) + (costPer === 1000 ? 3 : 0)
+
 /**
  * What MoneyInput reports for the text in the field. Digits in Persian,
  * Arabic-Indic or Latin script; «٬», "," and spaces (anything that isn't a
@@ -182,9 +219,11 @@ function safeFromDigits(digits: string): number | null {
  * - Rial: an integer; any decimal mark → null ("rialDecimal").
  * - Both: a minus sign → null ("negative"); beyond MAX_RIAL → null ("tooLarge").
  * - Empty (no digits): undefined when `allowEmpty`, else 0.
+ * - `costPer` 1000: the text is the price of ONE unit (ml, gram) and the result the stored cost, the price of 1000. Three
+ *   more decimals are then exact, in both currencies: "12345.3698" Toman → 123453698; one more → null ("unitDecimals").
  * Never rounds.
  */
-export function parseMoneyInput(raw: string, c: Currency = current, allowEmpty = false): ParsedMoney {
+export function parseMoneyInput(raw: string, c: Currency = current, allowEmpty = false, costPer = 1): ParsedMoney {
   const latin = toLatinDigits(raw)
   const negative = MINUS_SIGNS.test(latin)
   const markAt = latin.search(DECIMAL_MARKS)
@@ -196,18 +235,26 @@ export function parseMoneyInput(raw: string, c: Currency = current, allowEmpty =
   const result = (rial: number | null | undefined, error: MoneyInputError | null = null): ParsedMoney => ({ text, rial, error })
 
   if (negative) return result(null, "negative")
-  if (hasMark && c === "RIAL") return result(null, "rialDecimal")
-  if (fraction.length > 1) return result(null, "tomanDecimals")
+  const places = decimalPlaces(c, costPer)
+  if (hasMark && places === 0) return result(null, "rialDecimal")
+  if (fraction.length > places) return result(null, costPer === 1 ? "tomanDecimals" : "unitDecimals")
   if (whole === "" && fraction === "") return result(allowEmpty ? undefined : 0)
 
-  const digits = c === "RIAL" ? whole : (whole || "0") + (fraction || "0")
+  const digits = (whole || "0") + fraction.padEnd(places, "0")
   const rial = safeFromDigits(digits)
   return rial === null ? result(null, "tooLarge") : result(rial)
 }
 
 /** The field text for an amount set from outside (load, reset, revert): Latin digits, "." before a Toman tenth. */
-export function moneyInputTextOf(rial: number | null | undefined, c: Currency = current): string {
+export function moneyInputTextOf(rial: number | null | undefined, c: Currency = current, costPer = 1): string {
   if (rial == null) return ""
+  if (costPer !== 1) {
+    // the exact price of one unit, every decimal of it
+    const places = decimalPlaces(c, costPer)
+    const digits = String(Math.abs(asRial(rial, "moneyInputTextOf"))).padStart(places + 1, "0")
+    const fraction = digits.slice(digits.length - places).replace(/0+$/, "")
+    return digits.slice(0, digits.length - places) + (fraction ? "." + fraction : "")
+  }
   const { negative, whole, tenth } = toDisplayParts(rial, c)
   return (negative ? "-" : "") + String(whole) + (tenth == null ? "" : "." + String(tenth))
 }

@@ -20,7 +20,7 @@ from datetime import date
 from fractions import Fraction
 
 from db import jalali
-from db.costing import exact_quantity, round_half_even
+from db.costing import exact_quantity, per_unit, round_half_even
 from db.errors import InsufficientStockError
 from db.order_lots import cost_after_return, counted_after, open_lots
 from db.packaging import get_kit
@@ -74,12 +74,13 @@ class StockPlan:
         key = (item_type, item_id)
         if key not in self._info:
             table = "products" if item_type == "PRODUCT" else "materials"
-            columns = "name, current_stock, unit_cost" + (", unit" if item_type == "MATERIAL" else "")
+            columns = "name, current_stock, unit_cost" + (", unit, cost_per" if item_type == "MATERIAL" else "")
             row = self.conn.execute(f"SELECT {columns} FROM {table} WHERE id = ?", (item_id,)).fetchone()
             counted = counted_after(self.conn, self.order["id"], {key}).get(key)
             self._info[key] = {
                 "name": row["name"], "stock": row["current_stock"], "cost": row["unit_cost"],
-                "unit": row["unit"] if item_type == "MATERIAL" else None, "counted": counted, "cost_after": None,
+                "unit": row["unit"] if item_type == "MATERIAL" else None,
+                "cost_per": row["cost_per"] if item_type == "MATERIAL" else 1, "counted": counted, "cost_after": None,
             }
         return self._info[key]
 
@@ -194,6 +195,7 @@ class StockPlan:
                 "returned": _num(back),
                 "unit_cost_before": info["cost"],
                 "unit_cost_after": after,
+                "cost_per": info["cost_per"],
                 "counted_on": info["counted"]["stocktake_date"] if info["counted"] else None,
                 "reasons": {
                     reason: {"out": _num(out_by_reason.get(reason, Fraction(0))), "returned": _num(back_by_reason.get(reason, Fraction(0)))}
@@ -201,6 +203,7 @@ class StockPlan:
                 },
             })
         return {
+            "cost_per": {i: self._item(t, i)["cost_per"] for t, i in items if t == "MATERIAL"},
             "closed": self._closed, "takes": takes, "counted": counted, "cost_after": cost_after,
             "rows": rows, "shortage": shortage, "empty": not self._closed and not self._takes,
         }
@@ -227,7 +230,7 @@ def register_kit_takes(conn: sqlite3.Connection, plan: StockPlan, new_kit_id: in
 def packaging_cost(result: dict) -> int:
     """The kit's cost at the moment it is taken: Σ quantity × the cost each material is taken at, rounded once."""
     return round_half_even(sum(
-        (q * c for (t, _, reason), (q, c) in result["takes"].items() if t == "MATERIAL" and reason == "PACKAGING"),
+        (q * per_unit(c, result["cost_per"][i]) for (t, i, reason), (q, c) in result["takes"].items() if t == "MATERIAL" and reason == "PACKAGING"),
         Fraction(0),
     ))
 

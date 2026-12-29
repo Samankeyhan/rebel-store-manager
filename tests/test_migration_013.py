@@ -84,7 +84,7 @@ def test_upgrade_keeps_names_and_updated_at_logs_nothing_and_reports_collisions(
             after = [r for r in _rows(conn, table) if r["name"] != "سود و کارمزد وام"]  # 020 seeds the loan category
             assert len(after) == len(before[table])
             for old, new in zip(before[table], after):
-                assert {k: v for k, v in new.items() if k != "name_key"} == {
+                assert {k: v for k, v in new.items() if k not in ("name_key", "cost_per")} == {
                     k: v for k, v in old.items() if k != "name_key"
                 }, table  # name, updated_at, everything else byte-identical
         keyed = {t: {r["name"]: r["name_key"] for r in _rows(conn, t)} for t in NAME_TABLES}

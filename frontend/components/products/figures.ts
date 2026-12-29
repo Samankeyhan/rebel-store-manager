@@ -27,6 +27,21 @@ export const UNITS = [
 /** What a new material starts with (the list's first entry is not the default). */
 export const DEFAULT_UNIT = "عدد"
 
+/** Units so small that one of them can cost less than a Rial: a stocked material in one keeps its cost per 1000 (accounting rules §28). */
+const SMALL_UNITS: readonly string[] = ["میلی‌لیتر", "گرم"]
+
+/** The `cost_per` a new material gets from its type and unit. */
+export function costPerOf(type: "STOCK" | "SERVICE", unit: string): number {
+  return type === "STOCK" && SMALL_UNITS.includes(unit) ? 1000 : 1
+}
+
+/** A typed price of one unit when the unit's `cost_per` changes under it; 0 (type it again) when it would not stay exact. */
+export function repricedFor(cost: number | null, from: number, to: number): number | null {
+  if (cost == null || from === to) return cost
+  const next = (cost * to) / from
+  return Number.isSafeInteger(next) ? next : 0
+}
+
 /** The API's default unit is the English "piece". */
 export function unitLabel(unit: string): string {
   return unit === "piece" ? "عدد" : unit
@@ -40,7 +55,7 @@ export type { CostLine, CostState } from "@/lib/product-cost"
 /** Inventory value for display (design 05 «ارزش موجودی»); services have none. */
 export function inventoryValue(m: Material): number | null {
   if (m.type === "SERVICE" || m.current_stock == null) return null
-  return lineCost(m.current_stock, m.unit_cost)
+  return lineCost(m.current_stock, m.unit_cost, m.cost_per)
 }
 
 /** Folds Arabic ي/ك into Persian ی/ک and lowercases, for search. */

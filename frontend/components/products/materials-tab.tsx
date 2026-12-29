@@ -15,7 +15,7 @@ import type { Material } from "@/lib/api"
 import { categoryPath } from "@/lib/category-path"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { stocktakeMaterialHref } from "@/lib/stocktake-link"
-import { Money } from "@/components/common/money"
+import { Money, UnitCost } from "@/components/common/money"
 import { cn } from "@/lib/utils"
 import { ActiveBadge, Chip, TypeBadge } from "./badges"
 import { P } from "./copy"
@@ -82,7 +82,7 @@ function NoCostMaterials({
                 <SetCostField
                   compact
                   mobile={mobile}
-                  item={{ kind: "material", id: m.id, name: m.name, type: m.type, unit: unitLabel(m.unit), current_stock: m.current_stock }}
+                  item={{ kind: "material", id: m.id, name: m.name, type: m.type, unit: unitLabel(m.unit), current_stock: m.current_stock, costPer: m.cost_per }}
                   onSave={(cost) => onSetCost(m, cost)}
                   onAlreadySet={onCostAlreadySet}
                 />
@@ -172,7 +172,7 @@ export function MaterialsTab({
                   {m.category_id != null && <Chip className="h-auto min-h-6 whitespace-normal"><ItemName>{categoryPath(m)}</ItemName></Chip>}
                   <span className="text-text-3">{unitLabel(m.unit)}</span>
                 </span>
-                <Money value={m.unit_cost} className="text-text-2" />
+                <UnitCost value={m.unit_cost} costPer={m.cost_per} unit={unitLabel(m.unit)} className="text-text-2" />
               </span>
               <span className="flex justify-end">
                 <ActiveBadge active={active} />
@@ -229,7 +229,7 @@ export function MaterialsTab({
                       <StockCell m={m} />
                     </td>
                     <td>
-                      <Money value={m.unit_cost} />
+                      <UnitCost value={m.unit_cost} costPer={m.cost_per} unit={unitLabel(m.unit)} />
                     </td>
                     <td className="text-text-2">{value == null ? "—" : <Money value={value} />}</td>
                     <td>

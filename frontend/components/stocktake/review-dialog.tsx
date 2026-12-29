@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Loader2, X } from "lucide-react"
-import { Money } from "@/components/common/money"
+import { Money, UnitCost } from "@/components/common/money"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Alert, Btn } from "@/components/record-sale/primitives"
 import type { StocktakeResult } from "@/lib/api"
@@ -79,7 +79,7 @@ export function ReviewDialog({
                           <td className={cn("px-3 py-2 text-end font-bold tabular-nums", c.difference > 0 ? "text-profit" : "text-loss")}>
                             <span dir="ltr">{S.signed(c.difference)}</span>
                           </td>
-                          <td className="px-3 py-2 text-end">{c.unit_cost == null ? <span className="text-text-3">{S.noCost}</span> : <Money value={c.unit_cost} />}</td>
+                          <td className="px-3 py-2 text-end">{c.unit_cost == null ? <span className="text-text-3">{S.noCost}</span> : <UnitCost value={c.unit_cost} costPer={c.cost_per} unit={c.unit} />}</td>
                           <td className="px-3 py-2 text-end">{c.value == null ? <span className="text-text-3">—</span> : <Money value={c.value} />}</td>
                         </tr>
                       ))}

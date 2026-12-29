@@ -1,12 +1,12 @@
 """Packaging kits: create/list/get, add/update/remove kit items, deactivate/reactivate.
-Items must be active STOCK materials, one row per material (a duplicate is a ConflictError). `calculate_kit_cost` = Σ quantity × material unit_cost, rounded half-even to the Rial."""
+Items must be active STOCK materials, one row per material (a duplicate is a ConflictError). `calculate_kit_cost` = Σ quantity × the material's price per unit (`costing.per_unit`), rounded half-even to the Rial."""
 
 import sqlite3
 from fractions import Fraction
 
 from db.audit import audited
 from db.connection import transaction
-from db.costing import check_quantity, exact_quantity, round_half_even
+from db.costing import check_quantity, cost_per_sql, exact_quantity, per_unit, round_half_even
 from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.name_keys import duplicate_guard
 from db.names import name_key, stored_form
@@ -83,14 +83,15 @@ def list_kits(conn: sqlite3.Connection, active_only: bool = True) -> list[dict]:
 
 def _get_kit_items(conn: sqlite3.Connection, kit_id: int) -> list[dict]:
     rows = conn.execute(
-        """
+        f"""
         SELECT
             packaging_kit_items.id,
             packaging_kit_items.kit_id,
             packaging_kit_items.material_id,
             packaging_kit_items.quantity,
             materials.name AS material_name,
-            materials.unit_cost AS material_unit_cost
+            materials.unit_cost AS material_unit_cost,
+            {cost_per_sql(conn)} AS material_cost_per
         FROM packaging_kit_items
         JOIN materials ON materials.id = packaging_kit_items.material_id
         WHERE packaging_kit_items.kit_id = ?
@@ -105,7 +106,10 @@ def calculate_kit_cost(conn: sqlite3.Connection, kit_id: int) -> int:
     _get_kit_row(conn, kit_id)
     items = _get_kit_items(conn, kit_id)
     total = sum(
-        (exact_quantity(item["quantity"]) * item["material_unit_cost"] for item in items),
+        (
+            exact_quantity(item["quantity"]) * per_unit(item["material_unit_cost"], item["material_cost_per"])
+            for item in items
+        ),
         Fraction(0),
     )
     return round_half_even(total)

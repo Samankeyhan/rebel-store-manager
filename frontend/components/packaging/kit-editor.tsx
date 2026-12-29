@@ -219,9 +219,9 @@ export function KitEditor({
         <span className="pointer-events-none absolute end-3 text-xs text-text-3">{unit}</span>
       </div>
     )
-    const unitCost = <span className="text-[13px] text-text-3 tabular-nums">{K.unitCost(item.material_unit_cost, unit)}</span>
+    const unitCost = <span className="text-[13px] text-text-3 tabular-nums">{K.unitCost(item.material_unit_cost, item.material_cost_per, unit)}</span>
     // This line's share only; kit_cost (rounded once over all lines) comes from the API.
-    const lineCostCell = <Money value={lineCost(item.quantity, item.material_unit_cost)} className="font-bold" />
+    const lineCostCell = <Money value={lineCost(item.quantity, item.material_unit_cost, item.material_cost_per)} className="font-bold" />
     const del = active && canWrite && (
       <Btn
         variant="ghost"

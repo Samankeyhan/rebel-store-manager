@@ -18,6 +18,8 @@ export type StockRow = {
   /** The item has no unit cost yet (a product that was never bought, made or costed). */
   costUnknown: boolean
   unitCost: number | null
+  /** How many units a cost is the price of (a material's `cost_per`); it is typed and shown per ONE unit. */
+  costPer: number
   /** A product with no stored cost and a COMPLETE recipe: the recipe cost to prefill the required cost with (editable). */
   prefillCost: number | null
   /** A material whose cost is 0 ("not entered"): a gain counted without a cost keeps it at 0. */
@@ -37,6 +39,7 @@ export function buildRows(products: Product[], materials: Material[]): StockRow[
     isActive: p.is_active === 1,
     costUnknown: p.unit_cost == null,
     unitCost: p.unit_cost,
+    costPer: 1,
     prefillCost: prefillCost(p),
     costZero: false,
   }))
@@ -53,6 +56,7 @@ export function buildRows(products: Product[], materials: Material[]): StockRow[
       isActive: m.is_active === 1,
       costUnknown: false,
       unitCost: m.unit_cost,
+      costPer: m.cost_per,
       prefillCost: null,
       costZero: m.unit_cost === 0,
     })

@@ -7,7 +7,7 @@ from datetime import date
 
 from db.audit import audited
 from db.connection import transaction
-from db.costing import blend_unit_cost, check_money, check_quantity, exact_quantity, round_half_even
+from db.costing import blend_unit_cost, check_money, check_quantity, cost_per_sql, exact_quantity, round_half_even
 from db.constants import MAX_QUANTITY
 from db.errors import ConflictError, ErrorCode, InsufficientStockError, NotFoundError, ValidationError
 from db.materials import get_material
@@ -436,13 +436,14 @@ def update_waste(conn: sqlite3.Connection, movement_id: int, **fields) -> None:
 
 def get_stock_movement(conn: sqlite3.Connection, movement_id: int) -> dict | None:
     row = conn.execute(
-        """
+        f"""
         SELECT
             stock_movements.*,
             CASE
                 WHEN stock_movements.item_type = 'MATERIAL' THEN materials.name
                 WHEN stock_movements.item_type = 'PRODUCT' THEN products.name
-            END AS item_name
+            END AS item_name,
+            COALESCE({cost_per_sql(conn)}, 1) AS cost_per
         FROM stock_movements
         LEFT JOIN materials
             ON stock_movements.item_type = 'MATERIAL'
@@ -471,13 +472,14 @@ def list_stock_adjustments(
     if reason is not None:
         _validate_reason(reason)
 
-    query = """
+    query = f"""
         SELECT
             stock_movements.*,
             CASE
                 WHEN stock_movements.item_type = 'MATERIAL' THEN materials.name
                 WHEN stock_movements.item_type = 'PRODUCT' THEN products.name
-            END AS item_name
+            END AS item_name,
+            COALESCE({cost_per_sql(conn)}, 1) AS cost_per
         FROM stock_movements
         LEFT JOIN materials
             ON stock_movements.item_type = 'MATERIAL'

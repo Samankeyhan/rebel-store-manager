@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 
 from api.schemas.common import Money, NamedOut, Quantity, Rial
@@ -15,7 +17,10 @@ class MaterialOut(NamedOut):
     min_stock: float | None
     # 1 = low stock (db/materials.py: active STOCK at stock <= 0 or <= min_stock).
     is_low_stock: int
+    # The price of `cost_per` units.
     unit_cost: Rial
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
     is_active: int
     category_id: int | None
     category_name: str | None
@@ -30,7 +35,9 @@ class MaterialCreate(BaseModel):
 
     name: str
     type: str
+    # The price of `cost_per` units: 1000 for a STOCK material counted in ml or grams, whose price per unit is no whole Rial.
     unit_cost: Money
+    cost_per: Literal[1, 1000] = 1
     unit: str = "piece"
     initial_stock: Quantity | None = None
     category_id: int | None = None
@@ -40,7 +47,7 @@ class MaterialCreate(BaseModel):
 
 
 class MaterialCostSet(BaseModel):
-    """«ثبت بها»: the unit cost of a material that is still at 0, in Rial (at least 1).
+    """«ثبت بها»: the cost (the price of its `cost_per` units) of a material that is still at 0, in Rial (at least 1).
     A material that already has a cost is a 409 COST_ALREADY_SET; 0 or less is a 422 (field "unit_cost")."""
 
     model_config = ConfigDict(extra="forbid")
@@ -49,7 +56,7 @@ class MaterialCostSet(BaseModel):
 
 
 class MaterialCostCorrection(BaseModel):
-    """«اصلاح بها»: the new unit cost, in Rial (at least 1), and the cost that was shown when the owner typed it."""
+    """«اصلاح بها»: the new cost (the price of its `cost_per` units), in Rial (at least 1), and the cost that was shown when the owner typed it."""
 
     model_config = ConfigDict(extra="forbid")
 

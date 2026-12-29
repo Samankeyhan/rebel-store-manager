@@ -217,6 +217,62 @@ on a copy of the database first, and the update goes on only if everything passe
   data** from right before the last update, so **everything entered since is lost** from the app; the database of now is kept in
   `data/backups/pre-update`. It asks first, and it works only for the last update.
 
+### Once: the update «units and ink»
+
+It counts the ink in ml and the shrink wrap and the adhesive bag in grams, and then halves the ink in the recipes. No amount of money changes in the update.
+Choose a quiet quarter of an hour and tell the others to save what they are typing.
+
+**1. Make the release and rehearse it.** After `git pull` on `main`: `make-release.cmd`, then, with the file name it printed:
+
+*Windows*
+```powershell
+scp dist\FILE.tar rebel:
+```
+```powershell
+ssh -t rebel sudo rebel-update --rehearse FILE.tar
+```
+It must end with `REHEARSAL OK: every figure is the same before and after`, with three lines «material … is now counted in …» above it. The app keeps running. If it
+ends differently, stop here: nothing was changed. Send the text to the planning chat.
+
+**2. A backup of now, on your PC too.**
+```powershell
+ssh -t rebel sudo rebel-backup
+```
+Then double-click `pull-backups.cmd`.
+
+**3. Update:** `server-update.cmd`, `YES`, and wait for `Updated to <version>`. The app is away for seconds.
+
+**4. Everybody refreshes the page (F5)**, on every PC and phone, and logs in again if asked. A tab that was open over the update cannot save anything any more; it says so.
+A stock count that was half typed has to be typed again. Look at «متریال»: the three have the same number × 1000 in the new unit, and the same value.
+
+**5. The ink.** First look, while the app runs; this changes nothing:
+
+*server*
+```bash
+cd /srv/rebel/app
+sudo runuser -u rebel -- .venv/bin/python -m tools.scale_recipe --db data/shop.db --material 23 --factor 0.5 --preview
+```
+Read the lines: 0.5 -> 0.25, 1 -> 0.5, 2 -> 1. Right? Then, with the app closed for a few seconds:
+```bash
+sudo systemctl stop rebel
+sudo runuser -u rebel -- .venv/bin/python -m tools.scale_recipe --db data/shop.db --material 23 --factor 0.5 --apply
+sudo systemctl start rebel
+sudo rebel-backup
+```
+It must say `OK` and `DONE`. If it says `REFUSED` or `ROLLED BACK`, nothing was changed: start the app and send the text to the planning chat.
+
+**6. Count the ink and record a stock count** («انبارگردانی»). Past production took out twice the ink that was really used, so there is probably **more** in the bottles than the
+app says. Until it is counted, the ink's stock, its value and its low-stock warning cannot be trusted.
+
+**Good to know:** the quantity of a sale from before step 5 can no longer be *reduced* with «ویرایش سفارش» when its product was made from a recipe with ink; void it and enter it again.
+
+**Going back:**
+- *Only the ink, before the count:* the same two commands of step 5 with `--factor 2`.
+- *Everything:* `ssh -t rebel sudo rebel-update --undo`. The version and the data are again as right before step 3, the ink too, and **what was entered since is not in the app any
+  more**: so do it soon, or not at all. Everybody refreshes the page again.
+
+**Another material later** (the shrink wrap, once its real amount is known): steps 5 and 6 with its id and its factor. The factor is the real amount ÷ the amount in the recipes, from 0.1 to 10.
+
 ## 9. An update was interrupted, or the rollback failed
 
 **The server lost power or restarted during an update:** nothing to do. The app stays down until the server has gone back to the old version and to the

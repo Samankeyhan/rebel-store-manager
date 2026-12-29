@@ -322,7 +322,7 @@ function KitCard({
                 <ItemName>{item.material_name}</ItemName> × {formatQuantity(item.quantity)}
                 {unit !== "عدد" ? ` ${unit}` : ""}
               </span>
-              <Money value={lineCost(item.quantity, item.material_unit_cost)} />
+              <Money value={lineCost(item.quantity, item.material_unit_cost, item.material_cost_per)} />
             </span>
           )
         })}

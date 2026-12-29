@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from config.store_info import APP_TITLE
 from api.access import dev_origins
-from api.auth import CSRF_HEADER, RequireLogin
+from api.auth import CSRF_HEADER, SCREENS_HEADER, RequireLogin
 from api.deps import get_db
 from api.logsetup import sanitized_traceback
 from api.startup import service_lifespan
@@ -150,8 +150,13 @@ def handle_conflict_error(request: Request, exc: ConflictError) -> JSONResponse:
 
 
 def _refuse(exc: AppError, request: Request) -> JSONResponse:
-    """A request that may not go on (api/auth.py): 401 log in, 429 wait, 403 not you."""
-    status = 401 if isinstance(exc, LoginError) else 429 if isinstance(exc, LoginLockedError) else 403
+    """A request that may not go on (api/auth.py): 401 log in, 429 wait, 409 reload the page, 403 not you."""
+    status = (
+        401 if isinstance(exc, LoginError)
+        else 429 if isinstance(exc, LoginLockedError)
+        else 409 if isinstance(exc, ConflictError)
+        else 403
+    )
     return _error_response(status, exc, request)
 
 
@@ -172,7 +177,7 @@ app.add_middleware(RequireLogin, refuse=_refuse)
 if dev_origins():
     app.add_middleware(
         CORSMiddleware, allow_origins=dev_origins(), allow_credentials=True, allow_methods=["*"],
-        allow_headers=["content-type", CSRF_HEADER, "x-take-waiting-stock"],
+        allow_headers=["content-type", CSRF_HEADER, SCREENS_HEADER, "x-take-waiting-stock"],
     )
 
 

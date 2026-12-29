@@ -1,5 +1,8 @@
 """Exact money arithmetic for costs. `blend_unit_cost`: weighted-average unit cost when stock comes in (accounting rules section 2), exact and rounded half-even once at the end; with no prior stock or cost (for a material, also a cost of 0: "not entered"), the incoming value ÷ quantity.
-`recipe_batch_total` (sections 3 and 13: Σ needed × unit cost, rounded once) and `per_unit_cost` (a total ÷ a quantity) are the shared recipe and purchase formulas. `exact_quantity` reads a stored REAL quantity as the decimal it was entered as; `round_half_even` rounds an exact value to the Rial (and refuses a result over MAX_MONEY, so every computed amount is bounded). `check_money` is the bound itself. Money never goes through float."""
+`recipe_batch_total` (sections 3 and 13: Σ needed × unit cost, rounded once) and `per_unit_cost` (a total ÷ a quantity) are the shared recipe and purchase formulas. `exact_quantity` reads a stored REAL quantity as the decimal it was entered as; `round_half_even` rounds an exact value to the Rial (and refuses a result over MAX_MONEY, so every computed amount is bounded). `check_money` is the bound itself. Money never goes through float.
+A material's cost is the price of `materials.cost_per` units (1, or 1000 for one counted in ml or grams; accounting rules section 28): money = quantity × `per_unit(cost, cost_per)`, and a cost made from money (`per_unit_cost`, a blend of a money value) is made per `cost_per` too. Two costs of the same material are always per the same `cost_per`, so averaging them needs nothing."""
+
+import sqlite3
 
 from decimal import Decimal
 from fractions import Fraction
@@ -57,6 +60,18 @@ def round_half_even(value: Fraction | int) -> int:
     return check_money(round(Fraction(value)))
 
 
+def per_unit(cost: int, cost_per: int = 1) -> Fraction:
+    """The exact price of ONE unit from a stored cost, which is the price of `cost_per` units (section 28)."""
+    return Fraction(cost, cost_per)
+
+
+def cost_per_sql(conn: sqlite3.Connection, alias: str = "materials") -> str:
+    """`cost_per` as SQL over the table (or alias) of materials; 1 on a database before migration 023 (the updater and
+    the integrity check read those too)."""
+    known = any(row["name"] == "cost_per" for row in conn.execute("PRAGMA table_info(materials)"))
+    return f"{alias}.cost_per" if known else "1"
+
+
 def blend_unit_cost(
     stock_before: float | None,
     cost_before: int | None,
@@ -86,15 +101,15 @@ def blend_unit_cost_exact(
     return round_half_even((before * cost_before + value_in) / (before + qty))
 
 
-def per_unit_cost(total: int, quantity: float) -> int:
-    """A money total ÷ a quantity, exact, rounded half-even to the Rial."""
-    return round_half_even(Fraction(total) / exact_quantity(quantity))
+def per_unit_cost(total: int, quantity: float, cost_per: int = 1) -> int:
+    """A money total ÷ a quantity, as the price of `cost_per` units, exact, rounded half-even to the Rial."""
+    return round_half_even(Fraction(total) * cost_per / exact_quantity(quantity))
 
 
 def recipe_batch_total(lines, batch_qty: float) -> int:
     """Σ needed × unit_cost over recipe lines, exact, rounded half-even once.
 
-    `lines` are (quantity_needed, cost_basis, unit_cost) tuples: a PER_UNIT line
+    `lines` are (quantity_needed, cost_basis, unit_cost) tuples (unit_cost the price of one unit: `per_unit`): a PER_UNIT line
     needs quantity_needed × batch_qty, a PER_BATCH line quantity_needed once.
     """
     batch = exact_quantity(batch_qty)

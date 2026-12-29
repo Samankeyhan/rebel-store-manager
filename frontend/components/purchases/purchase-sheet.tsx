@@ -9,7 +9,7 @@ import { getPurchase, type Material, type Product, type PurchaseDetail, type Sup
 import { formatJalaliDateTime } from "@/lib/jalali"
 import { formatQuantity } from "@/lib/persian-numbers"
 import { unitLabel } from "@/components/products/figures"
-import { formatMoney } from "@/lib/money"
+import { formatMoney, formatUnitCost } from "@/lib/money"
 import { canChange } from "@/lib/purchase-correction"
 import { C, METHOD_LABELS, U } from "./copy"
 import { PayStatusTag } from "./pay-status-tag"
@@ -189,7 +189,8 @@ export function PurchaseSheet({
                         <TypeTag type={line.item_type} />
                       </span>
                       <span className="text-xs text-text-3 tabular-nums">
-                        {formatQuantity(line.quantity_bought)} {line.unit ? unitLabel(line.unit) : "عدد"} · {U.detailUnit}: {formatMoney(line.unit_cost)}
+                        {formatQuantity(line.quantity_bought)} {line.unit ? unitLabel(line.unit) : "عدد"} · {U.detailUnit}:{" "}
+                        {formatUnitCost(line.unit_cost, line.cost_per, line.unit ? unitLabel(line.unit) : undefined)}
                       </span>
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums">{formatMoney(line.total_paid)}</span>

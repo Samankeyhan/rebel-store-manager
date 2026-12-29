@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
 import { Btn, MoneyInput, btnClass } from "@/components/record-sale/primitives"
-import { Money } from "@/components/common/money"
+import { UnitCost } from "@/components/common/money"
 import { ApiError, createMaterial, updateMaterial, type CategoryTree, type Material, type MaterialUpdate } from "@/lib/api"
 import { categoryPath } from "@/lib/category-path"
 import { minStockChanged, parseMinStock } from "@/lib/min-stock"
@@ -26,7 +26,7 @@ import { CategoryPicker } from "./category-picker"
 import { DrawerShell, FieldError, SaveError, textInputClass } from "./drawer-shell"
 import { nameDuplicateMessage } from "@/components/common/copy"
 import { duplicateEntity, isNameDuplicate } from "@/lib/error-codes"
-import { DEFAULT_UNIT, UNITS, unitLabel } from "./figures"
+import { costPerOf, DEFAULT_UNIT, repricedFor, unitLabel, UNITS } from "./figures"
 import { canSetMaterialCost } from "@/lib/set-cost"
 import { CorrectCostButton, SetCostField } from "./set-cost"
 
@@ -109,6 +109,8 @@ export function MaterialDrawer({
     }
   }
 
+  /** The typed price is always of one unit; the stored cost of one counted in ml or grams is per 1000. */
+  const costPer = costPerOf(type, unit)
   const isStock = editing ? material.type === "STOCK" : type === "STOCK"
   const shownUnit = editing ? unitLabel(material.unit) : unit
   const stock = stockText.trim() === "" ? 0 : parseDecimal(stockText)
@@ -174,6 +176,7 @@ export function MaterialDrawer({
         type,
         unit,
         unit_cost: unitCost,
+        cost_per: costPer === 1000 ? 1000 : 1,
         // SERVICE materials hold no stock; the API rejects any initial_stock or min_stock.
         initial_stock: type === "SERVICE" ? null : stock,
         min_stock: type === "SERVICE" || !minParse.ok ? null : minParse.value,
@@ -279,14 +282,14 @@ export function MaterialDrawer({
             </div>
             <ReadOnly label={P.fieldUnit}>{shownUnit}</ReadOnly>
             <ReadOnly label={P.fieldUnitCost}>
-              <Money value={material.unit_cost} />
+              <UnitCost value={material.unit_cost} costPer={material.cost_per} unit={shownUnit} />
             </ReadOnly>
           </div>
           {!!material.unit_cost && (
             <CorrectCostButton
               key={material.id}
               mobile={mobile}
-              item={{ kind: "material", id: material.id, name: material.name, type: material.type, unit: shownUnit, current_stock: material.current_stock }}
+              item={{ kind: "material", id: material.id, name: material.name, type: material.type, unit: shownUnit, current_stock: material.current_stock, costPer: material.cost_per }}
               current={material.unit_cost}
               onSave={(cost, expected) => onCorrectCost(material, cost, expected)}
             />
@@ -296,7 +299,7 @@ export function MaterialDrawer({
               <span className="text-[13px] font-semibold">{P.setCost}</span>
               <SetCostField
                 mobile={mobile}
-                item={{ kind: "material", id: material.id, name: material.name, type: material.type, unit: shownUnit, current_stock: material.current_stock }}
+                item={{ kind: "material", id: material.id, name: material.name, type: material.type, unit: shownUnit, current_stock: material.current_stock, costPer: material.cost_per }}
                 onSave={(cost) => onSetCost(material, cost)}
                 onAlreadySet={onCostAlreadySet}
               />
@@ -378,7 +381,10 @@ export function MaterialDrawer({
                   type="button"
                   role="radio"
                   aria-checked={type === t}
-                  onClick={() => setType(t)}
+                  onClick={() => {
+                    setUnitCost(repricedFor(unitCost, costPer, costPerOf(t, unit)))
+                    setType(t)
+                  }}
                   className={cn(
                     "grow cursor-pointer rounded-[7px] px-2 text-[13px] font-semibold text-text-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
                     mobile ? "h-10" : "h-[34px]",
@@ -403,7 +409,13 @@ export function MaterialDrawer({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
-                  <DropdownMenuRadioGroup value={unit} onValueChange={setUnit}>
+                  <DropdownMenuRadioGroup
+                    value={unit}
+                    onValueChange={(u) => {
+                      setUnitCost(repricedFor(unitCost, costPer, costPerOf(type, u)))
+                      setUnit(u)
+                    }}
+                  >
                     {UNITS.map((u) => (
                       <DropdownMenuRadioItem key={u} value={u}>
                         {u}
@@ -417,8 +429,8 @@ export function MaterialDrawer({
               <label htmlFor="mf-cost" className="text-[13px] font-semibold">
                 {P.fieldUnitCost}
               </label>
-              <MoneyInput id="mf-cost" value={unitCost} onValue={(v) => setUnitCost(v ?? null)} className={mobile ? "h-11" : undefined} />
-              {unitCost !== null && <span className="text-xs text-text-3">{P.unitCostHelp}</span>}
+              <MoneyInput id="mf-cost" value={unitCost} costPer={costPer} onValue={(v) => setUnitCost(v ?? null)} className={mobile ? "h-11" : undefined} />
+              {unitCost !== null && <span className="text-xs text-text-3">{costPer === 1 ? P.unitCostHelp : P.setCostPer(unit)}</span>}
             </div>
           </div>
 

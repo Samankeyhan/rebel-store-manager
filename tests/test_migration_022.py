@@ -41,9 +41,11 @@ def test_the_upgrade_adds_three_empty_tables_and_changes_nothing_else(db_at_021)
     init_db(db_at_021)
     after = _everything(db_at_021)
     assert set(after) - set(before) == NEW_TABLES
+    # 023 adds `cost_per` (1) to every material, the last column
+    before["materials"] = [(*row, 1) for row in before["materials"]]
     assert {t: rows for t, rows in after.items() if t not in NEW_TABLES} == before
     assert all(after[t] == [] for t in NEW_TABLES)
-    failures, _ = compare(figures, collect(db_at_021), ["022_users.sql"])
+    failures, _ = compare(figures, collect(db_at_021), ["022_users.sql", "023_material_units.sql"])
     assert failures == []
 
 

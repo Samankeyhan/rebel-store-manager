@@ -132,6 +132,7 @@ export const ERROR_CODES: Record<ErrorCode, true> = {
   PASSWORD_CHANGE_REQUIRED: true,
   ROLE_NOT_ALLOWED: true,
   CSRF_FAILED: true,
+  SCREENS_OUTDATED: true,
   HOST_NOT_ALLOWED: true,
   USERNAME_TAKEN: true,
   USERNAME_INVALID: true,

@@ -433,6 +433,7 @@ def _order_figures(conn: sqlite3.Connection, order_id: int) -> dict:
             "unit": material["unit"],
             "quantity": -m["quantity_change"],
             "unit_cost": m["unit_cost_at_time"],
+            "cost_per": material["cost_per"],
             "reason": m["reason"],
         })
     return {

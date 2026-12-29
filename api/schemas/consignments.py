@@ -263,6 +263,8 @@ class HandoverPreviewMaterialOut(BaseModel):
     unit: str
     quantity: float
     unit_cost: Rial
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int
     stock: float
 
 
@@ -292,6 +294,8 @@ class CancelItemOut(BaseModel):
     unit: str | None = None
     unit_cost_before: Rial | None
     unit_cost_after: Rial | None
+    # how many units a cost of this material is the price of: 1, or 1000 (accounting rules section 28)
+    cost_per: int = 1
 
 
 class HandoverCancelPreviewOut(BaseModel):
