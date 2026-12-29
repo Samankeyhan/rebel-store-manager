@@ -38,6 +38,21 @@ ORDERS = [order(1), order(2, "zarinpal", ""), order(3, "cardtocardpayment", "adv
           order(5, "zarinpal", "", raw=2000)]
 
 
+def _changed(number, final, paid, adjusted=0, **more):
+    """Edited after payment: the lines and the total moved, the payment did not."""
+    one = order(number, "zarinpal", "", price=final, raw=0)
+    one["invoice"].update(payment_pricing_adjustment_amount=adjusted)
+    one["invoice"]["receipts"][0]["payment"]["payment_amount"] = paid
+    one.update(has_editions=True, editions=[{"editor": PERSON[0], "reason": PERSON[9], "user": one["user"], "before": {"final_total": paid}}], **more)
+    return one
+
+
+CREDIT = order(6, "zarinpal", "")
+CREDIT["invoice"].update(credit_total=100, final_total=900, credit_usage={"type": 1, "status": 2, "amount": 100})
+CREDIT["invoice"]["receipts"][0]["payment"]["payment_amount"] = 900
+ORDERS += [CREDIT, _changed(7, 1000, 1000), _changed(8, 1500, 1000, adjusted=500), order(9, "zarinpal", "") | {"status": "cancelled"}]
+
+
 def fake_get(calls, orders=ORDERS):
     def get(path, params):
         calls.append(path)
@@ -51,7 +66,7 @@ def test_what_is_written_holds_no_person_and_no_key(tmp_path):
     result = samples.write(tmp_path / "out", orders, seen, KEY)
     assert set(result.values()) == {"saved"}
     written = {f.name: f.read_text(encoding="utf-8") for f in (tmp_path / "out").iterdir()}
-    assert set(written) == {f"{kind}.json" for kind in samples.KINDS} | {"summary.json"}
+    assert set(written) == {f"{kind}.json" for kind in samples.KINDS} | {"summary.json", "changed-7.json", "changed-8.json"}
     for name, text in written.items():
         assert [p for p in PERSON if p in text] == [], name
         assert "1990" not in text and KEY not in text
@@ -71,14 +86,24 @@ def test_a_field_nobody_listed_is_hidden():
 
 
 def test_each_kind_gets_its_own_order():
-    assert [o["id"] for o in samples.choose(ORDERS).values()] == [1, 2, 3, 4, 5]
+    assert [o["id"] for o in samples.choose(ORDERS).values()] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 
 def test_the_summary_answers_the_three_questions():
     counts = samples.summarize(ORDERS)["counts"]
     assert "digipay | پرداخت | sub_type=BNPL_XPAY" in counts["payment"]
     assert any("payment_sub_type: BNPL" in line for line in counts["digipay_type_words"])
-    assert counts["shipping_price"] == {"پست = 180000": 5} and counts["city_shape"] == {"{id, name}": 5}
+    assert counts["shipping_price"] == {"پست = 180000": 9} and counts["city_shape"] == {"{id, name}": 9}
+
+
+def test_changed_orders_are_compared():
+    summary = samples.summarize(ORDERS)
+    same, dearer = summary["changed_orders"]
+    assert (same["adjustment"], same["adjustment = final - paid"]) == (0, True)
+    assert (dearer["paid"], dearer["final_total"], dearer["sum_of_lines"], dearer["adjustment"]) == (1000, 1500, 1500, 500)
+    assert dearer["adjustment = final - paid"] and not dearer["adjustment = paid - final"] and not dearer["adjustment = final - parts"]
+    assert summary["counts"]["credit_usage"] == {"type=1, status=2, amount same as credit_total": 1}
+    assert summary["other"]["final = net - discount - credit + shipping + vat"] == len(ORDERS)
 
 
 def test_the_key_is_proved_on_the_list_that_can_refuse():

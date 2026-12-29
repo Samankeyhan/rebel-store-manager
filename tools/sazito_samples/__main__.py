@@ -7,8 +7,9 @@ the shop's database, and it runs on the owner's PC.
   that could hold it, and nothing is written if the key is found in what would be written.
 - Personal data is taken out BEFORE anything is written: a text is kept only under a name listed here; every other one becomes
   "<text, 12 characters>". Names, phones, emails, addresses, places on the map, notes and order identifiers never reach the disk.
-- It writes one order of each kind (Digipay, Zarinpal, card to card, a discount code, a sale price) and `summary.json`, which counts
-  what all the orders it read look like. The folder must be outside the repo (which is public).
+- It writes one order of each kind (`KINDS`), every order whose money changed after it was placed (`changed-<order number>.json`:
+  edited, paid another amount than its total, or with a payment adjustment), and `summary.json`, which counts what all the orders it
+  read look like and compares the figures of the changed ones. The folder must be outside the repo (which is public).
 Exit codes: 0 done; 1 refused, or Sazito did not answer as expected; 2 could not run."""
 
 import argparse
@@ -151,12 +152,48 @@ def has_sale_price(order: dict) -> bool:
     return any((item.get("single_item_raw_price") or 0) > (item.get("single_item_price") or 0) for item in items)
 
 
+def paid_amount(order: dict) -> int:
+    return sum(payment.get("payment_amount") or 0 for payment in payments_of(order))
+
+
+def final_total(order: dict) -> int:
+    return _dict(order.get("invoice")).get("final_total") or 0
+
+
+def adjustment(order: dict) -> int:
+    return _dict(order.get("invoice")).get("payment_pricing_adjustment_amount") or 0
+
+
+def money_changed(order: dict) -> bool:
+    return bool(order.get("has_editions") or order.get("editions") or adjustment(order) or paid_amount(order) != final_total(order))
+
+
+def compare(order: dict) -> dict:
+    """The figures of one changed order side by side, and which reading of the adjustment fits them."""
+    invoice, paid, final, adjusted = _dict(order.get("invoice")), paid_amount(order), final_total(order), adjustment(order)
+    lines = [(i.get("no_of_items") or 0) * (i.get("single_item_price") or 0) for i in _dicts(invoice.get("invoice_items"))]
+    from_parts = sum(sign * (invoice.get(name) or 0) for name, sign in (
+        ("net_total", 1), ("discount_total", -1), ("credit_total", -1), ("shipping_total", 1), ("vat", 1)))
+    return {
+        "order_number": order.get("order_number"), "status": order.get("status"), "has_editions": order.get("has_editions"),
+        "editions": len(_dicts(order.get("editions"))), "payment_statuses": [p.get("payment_status") for p in payments_of(order)],
+        "sum_of_lines": sum(lines), "net_total": invoice.get("net_total"), "total_from_parts": from_parts, "final_total": final,
+        "paid": paid, "adjustment": adjusted,
+        "adjustment = final - paid": adjusted == final - paid, "adjustment = paid - final": adjusted == paid - final,
+        "adjustment = final - parts": adjusted == final - from_parts,
+    }
+
+
 KINDS = {
     "digipay": lambda order: re.search(r"digi|دیجی", _payment_words(order)),
     "zarinpal": lambda order: re.search(r"zarin|زرین", _payment_words(order)),
     "card-to-card": lambda order: re.search(r"card.?to.?card|کارت به کارت", _payment_words(order)),
     "discount-code": lambda order: bool(codes_of(order)),
     "sale-price": has_sale_price,
+    "credit": lambda order: (_dict(order.get("invoice")).get("credit_total") or 0) > 0,
+    "edited": lambda order: bool(order.get("has_editions")),
+    "paid-differently": lambda order: paid_amount(order) != final_total(order),
+    "cancelled": lambda order: order.get("status") == "cancelled",
 }
 
 
@@ -199,9 +236,9 @@ def summarize(orders: list[dict]) -> dict:
     count = {name: Counter() for name in (
         "status", "payment", "receipts_per_order", "payment_status", "shipping_price", "shipping_total", "discount_codes", "codes_per_order",
         "city_shape", "region_shape", "cities", "regions", "variant_shape", "has_raw_price", "digipay_payment_fields", "digipay_type_words",
-        "third_party_name")}
+        "third_party_name", "cancelled_payment_status", "credit_usage", "adjustment")}
     money: dict[str, dict] = {}
-    others = Counter()
+    others: Counter = Counter()
     for order in orders:
         invoice = _dict(order.get("invoice"))
         address = _dict(invoice.get("shipping_address"))
@@ -212,6 +249,13 @@ def summarize(orders: list[dict]) -> dict:
         count["codes_per_order"][str(len(codes_of(order)))] += 1
         count["shipping_total"][str(invoice.get("shipping_total"))] += 1
         count["discount_codes"].update(codes_of(order))
+        count["adjustment"]["zero" if not adjustment(order) else "not zero"] += 1
+        if (invoice.get("credit_total") or 0) > 0:
+            usage = _dict(invoice.get("credit_usage"))
+            same = "same as" if usage.get("amount") == invoice.get("credit_total") else "not"
+            count["credit_usage"][f"type={usage.get('type')}, status={usage.get('status')}, amount {same} credit_total"] += 1
+        if order.get("status") == "cancelled":
+            count["cancelled_payment_status"][" + ".join(str(p.get("payment_status")) for p in payments) or "no payment"] += 1
         for payment in payments:
             kind = _dict(payment.get("payment_type"))
             count["payment"][" | ".join(str(kind.get(k)) for k in ("reference_code", "title_fa")) + f" | sub_type={payment.get('payment_sub_type')}"] += 1
@@ -243,12 +287,12 @@ def summarize(orders: list[dict]) -> dict:
         entry["orders"] += 1
         others["edited (has_editions)"] += bool(order.get("has_editions"))
         others["paid amount = final_total"] += sum(p or 0 for p in paid) == (invoice.get("final_total") or 0)
-        others["final = net - discount + shipping + vat"] += (invoice.get("final_total") or 0) == sum(
-            sign * (invoice.get(name) or 0) for name, sign in (("net_total", 1), ("discount_total", -1), ("shipping_total", 1), ("vat", 1)))
+        others["final = net - discount - credit + shipping + vat"] += compare(order)["total_from_parts"] == final_total(order)
     dates = sorted(str(order.get("created_at")) for order in orders)
     return {
         "orders_read": len(orders), "oldest": dates[0] if dates else None, "newest": dates[-1] if dates else None,
         "counts": {name: dict(counter.most_common(40)) for name, counter in count.items()}, "other": dict(others), "money": money,
+        "changed_orders": [compare(order) for order in orders if money_changed(order)],
     }
 
 
@@ -279,6 +323,9 @@ def output_folder(text) -> Path:
 def write(folder: Path, orders: list[dict], seen: dict, key: str) -> dict[str, str]:
     chosen = choose(orders)
     files = {f"{kind}.json": json.dumps(scrub(order), ensure_ascii=False, indent=2) for kind, order in chosen.items()}
+    for order in orders:
+        if money_changed(order):
+            files[f"changed-{int(order['id'])}.json"] = json.dumps(scrub(order), ensure_ascii=False, indent=2)
     files["summary.json"] = json.dumps({**summarize(orders), "seen_counters": seen}, ensure_ascii=False, indent=2)
     if any(key in text for text in files.values()):
         raise Refused("The key appeared in Sazito's answer. Nothing was written.")
@@ -316,6 +363,7 @@ def main(argv=None) -> int:
         return 1
     for kind, state in result.items():
         print(f"  {kind}: {state}")
+    print(f"  orders whose money changed after they were placed: {sum(map(money_changed, orders))}")
     print(f"DONE. {len(orders)} orders read; the samples, without personal data, are in {folder}")
     return 0
 
