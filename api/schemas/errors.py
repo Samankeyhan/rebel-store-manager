@@ -600,6 +600,14 @@ class SazitoLinkRefusedDetails(_Details):
     reason: Literal["channel", "status", "has_number"]
 
 
+class SazitoPullTooSoonDetails(_Details):
+    retry_after_seconds: int
+
+
+class SazitoNotConnectedDetails(_Details):
+    reason: Literal["not_set_up", "no_start"]
+
+
 ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     **{code: NoDetails for code in (
         C.APP_ERROR, C.NOT_FOUND, C.CONFLICT,
@@ -708,6 +716,8 @@ ERROR_DETAILS: dict[ErrorCode, type[_Details]] = {
     C.SAZITO_ORDER_WRONG_STATE: SazitoOrderWrongStateDetails,
     C.SAZITO_ORDER_BLOCKED: SazitoOrderBlockedDetails,
     C.SAZITO_LINK_REFUSED: SazitoLinkRefusedDetails,
+    C.SAZITO_NOT_CONNECTED: SazitoNotConnectedDetails,
+    C.SAZITO_PULL_TOO_SOON: SazitoPullTooSoonDetails,
     C.AUTH_REQUIRED: AuthRequiredDetails,
     C.LOGIN_FAILED: NoDetails,
     C.LOGIN_LOCKED: LoginLockedDetails,

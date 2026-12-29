@@ -43,6 +43,7 @@ from api.routers import (
     purchases,
     recipes,
     reports,
+    sazito,
     settings,
     settlements,
     stocktake,
@@ -217,6 +218,7 @@ app.include_router(materials.router)
 app.include_router(production.router)
 app.include_router(orders.router)
 app.include_router(discount_reasons.router)
+app.include_router(sazito.router)
 app.include_router(suppliers.router)
 app.include_router(purchases.router)
 app.include_router(supplier_payments.router)

@@ -12,7 +12,7 @@ from db.errors import NotFoundError, ValidationError
 from db.names import name_key
 from db.payment_methods import get_payment_method
 from db.products import get_product
-from db.timeutil import normalize_record_date
+from db.timeutil import normalize_record_date, now_utc
 
 _UNSET = object()
 
@@ -150,3 +150,20 @@ def set_link_settings(conn: sqlite3.Connection, import_from=_UNSET, credit_reaso
     if updates:
         with transaction(conn):
             conn.execute(f"UPDATE sazito_link SET {', '.join(f'{c} = ?' for c in updates)} WHERE id = 1", [*updates.values()])
+
+
+@audited()
+def note_webhook(conn: sqlite3.Connection) -> None:
+    """Sazito's webhook came just now."""
+    with transaction(conn):
+        conn.execute("UPDATE sazito_link SET last_webhook_at = ? WHERE id = 1", (now_utc(),))
+
+
+@audited()
+def note_read(conn: sqlite3.Connection, error: str | None = None) -> None:
+    """A read of Sazito ended just now: well (the last error is over), or with this error code."""
+    with transaction(conn):
+        if error is None:
+            conn.execute("UPDATE sazito_link SET last_read_at = ?, last_error_at = NULL, last_error = NULL WHERE id = 1", (now_utc(),))
+        else:
+            conn.execute("UPDATE sazito_link SET last_error_at = ?, last_error = ? WHERE id = 1", (now_utc(), error))

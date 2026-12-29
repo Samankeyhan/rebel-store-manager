@@ -23,7 +23,7 @@ from db.order_discount import customer_total_sql
 from db.orders import record_order
 from db.products import get_product
 from db.sazito_mapping import _products_by_name, get_link, remember, suggest_product
-from db.sazito_snapshot import FAILED, STATUSES, adds_up, changes, dump, fingerprint, read_order
+from db.sazito_snapshot import FAILED, STATUSES, adds_up, changes, dump, fingerprint, read_order, shown
 from db.timeutil import local_day, local_minute, now_utc
 
 BLOCK, ACCEPT, CHOOSE = "BLOCK", "ACCEPT", "CHOOSE"
@@ -314,7 +314,7 @@ def get_sazito_order(conn: sqlite3.Connection, sazito_id: int) -> dict:
     snapshot = json.loads(row["snapshot"])
     return {
         **{name: row[name] for name in _COLUMNS},
-        "snapshot": snapshot,
+        "snapshot": shown(snapshot),
         "draft": draft(conn, snapshot) if row["state"] == "NEW" else None,
         "changes": changes(json.loads(row["decided_snapshot"]), snapshot) if row["state"] != "NEW" else [],
     }

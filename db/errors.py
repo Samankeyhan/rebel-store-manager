@@ -171,6 +171,8 @@ class ErrorCode(StrEnum):
     SAZITO_ORDER_WRONG_STATE         sazito_id, state (NEW | CONFIRMED | IGNORED), order_id (None without one): it was already
                                      confirmed or ignored (a double click, someone else), or it is not in the state this needs
     SAZITO_ORDER_BLOCKED             sazito_id, issues: the codes of `sazito_orders.ISSUES` that still stop the confirmation
+    SAZITO_NOT_CONNECTED             reason (not_set_up: the server has no key | no_start: the start moment is not set or has not come)
+    SAZITO_PULL_TOO_SOON             retry_after_seconds: Sazito was read a moment ago, or asked to be left alone
     SAZITO_LINK_REFUSED              order_id, reason (channel | status | has_number): not an order this one can be linked to
     AUTH_REQUIRED                    no_users (true: nobody can log in yet, the first «مدیر» is made on the machine with
                                      tools/users): no session, or it ended (401)
@@ -278,6 +280,8 @@ class ErrorCode(StrEnum):
     SAZITO_ORDER_WRONG_STATE = "SAZITO_ORDER_WRONG_STATE"
     SAZITO_ORDER_BLOCKED = "SAZITO_ORDER_BLOCKED"
     SAZITO_LINK_REFUSED = "SAZITO_LINK_REFUSED"
+    SAZITO_NOT_CONNECTED = "SAZITO_NOT_CONNECTED"
+    SAZITO_PULL_TOO_SOON = "SAZITO_PULL_TOO_SOON"
 
     # Stocktake
     STOCKTAKE_STALE = "STOCKTAKE_STALE"

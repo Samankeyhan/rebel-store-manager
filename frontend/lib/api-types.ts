@@ -1026,6 +1026,253 @@ export interface paths {
         patch: operations["patch_discount_reason_discount_reasons__reason_id__patch"];
         trace?: never;
     };
+    "/sazito/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Status */
+        get: operations["read_status_sazito_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pull Now
+         * @description «دریافت الآن»: starts reading the last 3 days and answers at once with `running` 1; `GET /sazito/status` tells when it ended.
+         *     409 SAZITO_NOT_CONNECTED, SAZITO_PULL_TOO_SOON.
+         */
+        post: operations["pull_now_sazito_pull_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Settings */
+        patch: operations["patch_settings_sazito_settings_patch"];
+        trace?: never;
+    };
+    "/sazito/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Orders
+         * @description One view of the inbox, newest first. attention: changed on Sazito after the decision.
+         */
+        get: operations["read_orders_sazito_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/orders/{sazito_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Order */
+        get: operations["read_order_sazito_orders__sazito_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/orders/{sazito_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Record the sale; `order_id` of the answer is the new order. 409 SAZITO_ORDER_CHANGED, SAZITO_ORDER_WRONG_STATE,
+         *     SAZITO_ORDER_BLOCKED, and every refusal of a normal sale.
+         */
+        post: operations["confirm_sazito_orders__sazito_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/orders/{sazito_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link
+         * @description It was already typed by hand as this order. 409 SAZITO_LINK_REFUSED.
+         */
+        post: operations["link_sazito_orders__sazito_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/orders/{sazito_id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ignore */
+        post: operations["ignore_sazito_orders__sazito_id__ignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/orders/{sazito_id}/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put Back
+         * @description An ignored one, or one whose order was voided, waits for a decision again.
+         */
+        post: operations["put_back_sazito_orders__sazito_id__put_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/orders/{sazito_id}/mark-handled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Handled
+         * @description The later change on Sazito was dealt with by hand; the order in the app is not touched.
+         */
+        post: operations["mark_handled_sazito_orders__sazito_id__mark_handled_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Variants */
+        get: operations["read_variants_sazito_variants_get"];
+        /**
+         * Put Variants
+         * @description Only the variants sent change, all or none; `product_id` null takes a choice back.
+         */
+        put: operations["put_variants_sazito_variants_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/discount-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Discount Codes */
+        get: operations["read_discount_codes_sazito_discount_codes_get"];
+        /** Put Discount Code */
+        put: operations["put_discount_code_sazito_discount_codes_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sazito/payment-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Payment Types */
+        get: operations["read_payment_types_sazito_payment_types_get"];
+        /** Put Payment Type */
+        put: operations["put_payment_type_sazito_payment_types_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers": {
         parameters: {
             query?: never;
@@ -3430,7 +3677,7 @@ export interface components {
             } | null;
             /**
              * Actor
-             * @description Who did it: a username, or cli:<tool> for a command-line tool; null on rows from before there were users
+             * @description Who did it: a username, or cli:<tool> for a command-line tool, auto:sazito for the reading of Sazito; null on rows from before there were users
              */
             actor: string | null;
             /**
@@ -4161,6 +4408,18 @@ export interface components {
             name?: string | null;
             /** Is Active */
             is_active?: boolean | null;
+        };
+        /**
+         * ChangeOut
+         * @description One thing that differs from the version the manager decided on; `lines` holds both lists.
+         */
+        ChangeOut: {
+            /** Field */
+            field: string;
+            /** Before */
+            before: number | string | string[] | components["schemas"]["SnapshotLineOut"][] | null;
+            /** After */
+            after: number | string | string[] | components["schemas"]["SnapshotLineOut"][] | null;
         };
         /** ChannelBreakdownOut */
         ChannelBreakdownOut: {
@@ -4924,6 +5183,22 @@ export interface components {
             /** Day */
             day: string | null;
         };
+        /** DiscountCodeChoice */
+        DiscountCodeChoice: {
+            /** Code */
+            code: string;
+            /** Reason Id */
+            reason_id: number | null;
+        };
+        /** DiscountCodeOut */
+        DiscountCodeOut: {
+            /** Code */
+            code: string;
+            /** Reason Id */
+            reason_id: number | null;
+            /** Reason Name */
+            reason_name: string | null;
+        };
         /** DiscountMonthOut */
         DiscountMonthOut: {
             /**
@@ -5149,6 +5424,131 @@ export interface components {
             amount: number;
             /** Partner Name */
             partner_name: string;
+        };
+        /** DraftDiscountOut */
+        DraftDiscountOut: {
+            /** Label */
+            label: string;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Reason Id */
+            reason_id: number | null;
+        };
+        /** DraftItemOut */
+        DraftItemOut: {
+            /** Product Id */
+            product_id: number;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Unit Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            unit_price: number;
+            /**
+             * Discount Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            discount_amount: number;
+            /** Discount Reason Id */
+            discount_reason_id: number | null;
+        };
+        /** DraftLineOut */
+        DraftLineOut: {
+            /** Variant Id */
+            variant_id: number | null;
+            /** Sazito Product Id */
+            sazito_product_id: number | null;
+            /** Sku */
+            sku: string | null;
+            /** Title */
+            title: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            price: number;
+            /**
+             * Raw Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            raw_price: number;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+            /** Product Id */
+            product_id: number | null;
+            /** Product Name */
+            product_name: string | null;
+            /** Suggested Product Id */
+            suggested_product_id: number | null;
+        };
+        /** DraftOrderDiscountOut */
+        DraftOrderDiscountOut: {
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** Reason Id */
+            reason_id: number | null;
+        };
+        /**
+         * DraftOut
+         * @description The sale a confirmation would record, and what still stops it.
+         */
+        DraftOut: {
+            /** Issues */
+            issues: components["schemas"]["IssueOut"][];
+            sale: components["schemas"]["DraftSaleOut"];
+            /** Lines */
+            lines: components["schemas"]["DraftLineOut"][];
+            /** Discounts */
+            discounts: components["schemas"]["DraftDiscountOut"][];
+            /** Typed By Hand */
+            typed_by_hand: components["schemas"]["TypedByHandOut"][];
+            /**
+             * Customer Owes
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            customer_owes: number;
+        };
+        /**
+         * DraftSaleOut
+         * @description order_date: local "YYYY-MM-DD HH:MM"; paid_date: a local day.
+         */
+        DraftSaleOut: {
+            /** Order Date */
+            order_date: string;
+            /** Paid Date */
+            paid_date: string;
+            /** Customer Name */
+            customer_name: string | null;
+            /** Customer Phone */
+            customer_phone: string | null;
+            /** Customer City */
+            customer_city: string | null;
+            /** Customer Province */
+            customer_province: string | null;
+            /** Items */
+            items: components["schemas"]["DraftItemOut"][];
+            /**
+             * Shipping Charge
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            shipping_charge: number;
+            /** Payment Method Id */
+            payment_method_id: number | null;
+            /** Notes */
+            notes: string | null;
+            order_discount: components["schemas"]["DraftOrderDiscountOut"] | null;
         };
         /** DueSoonOut */
         DueSoonOut: {
@@ -6325,6 +6725,21 @@ export interface components {
             code: "SAZITO_LINK_REFUSED";
             details: components["schemas"]["SazitoLinkRefusedDetails"];
         };
+        /** ErrorBodySazitoNotConnected */
+        ErrorBodySazitoNotConnected: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "SAZITO_NOT_CONNECTED";
+            details: components["schemas"]["SazitoNotConnectedDetails"];
+        };
         /** ErrorBodySazitoOrderBlocked */
         ErrorBodySazitoOrderBlocked: {
             /** Type */
@@ -6369,6 +6784,21 @@ export interface components {
              */
             code: "SAZITO_ORDER_WRONG_STATE";
             details: components["schemas"]["SazitoOrderWrongStateDetails"];
+        };
+        /** ErrorBodySazitoPullTooSoon */
+        ErrorBodySazitoPullTooSoon: {
+            /** Type */
+            type: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "SAZITO_PULL_TOO_SOON";
+            details: components["schemas"]["SazitoPullTooSoonDetails"];
         };
         /** ErrorBodyServicePurchaseNeedsTotal */
         ErrorBodyServicePurchaseNeedsTotal: {
@@ -6583,7 +7013,7 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Error */
-            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodySazitoOrderRef"] | components["schemas"]["ErrorBodySazitoOrderWrongState"] | components["schemas"]["ErrorBodySazitoOrderBlocked"] | components["schemas"]["ErrorBodySazitoLinkRefused"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyStockWantedByWaiting"] | components["schemas"]["ErrorBodyOrderDiscountTooLarge"] | components["schemas"]["ErrorBodyDiscountReasonNotFound"] | components["schemas"]["ErrorBodyDiscountReasonInactive"] | components["schemas"]["ErrorBodyBackupFailed"] | components["schemas"]["ErrorBodyAuthRequired"] | components["schemas"]["ErrorBodyLoginLocked"] | components["schemas"]["ErrorBodyRoleNotAllowed"] | components["schemas"]["ErrorBodyPasswordWeak"];
+            error: components["schemas"]["ErrorBodyEmpty"] | components["schemas"]["ErrorBodyValidationFailed"] | components["schemas"]["ErrorBodyInsufficientStock"] | components["schemas"]["ErrorBodyMonthSettled"] | components["schemas"]["ErrorBodyOrderNotPaid"] | components["schemas"]["ErrorBodyOrderSettled"] | components["schemas"]["ErrorBodyDateInFuture"] | components["schemas"]["ErrorBodyPaymentMethodRef"] | components["schemas"]["ErrorBodyRulePending"] | components["schemas"]["ErrorBodyNameDuplicate"] | components["schemas"]["ErrorBodyMonthEnd"] | components["schemas"]["ErrorBodyJalaliMonth"] | components["schemas"]["ErrorBodyLatestPaid"] | components["schemas"]["ErrorBodyOrderRef"] | components["schemas"]["ErrorBodyPeriodClosed"] | components["schemas"]["ErrorBodyShareSum"] | components["schemas"]["ErrorBodyShareSetRef"] | components["schemas"]["ErrorBodyPartnerRef"] | components["schemas"]["ErrorBodyPartnerMovement"] | components["schemas"]["ErrorBodyClosingEnd"] | components["schemas"]["ErrorBodyClosingNotLatest"] | components["schemas"]["ErrorBodyClosingRef"] | components["schemas"]["ErrorBodyLoanRef"] | components["schemas"]["ErrorBodyLoanHasPayments"] | components["schemas"]["ErrorBodyLoanPrincipalExceeded"] | components["schemas"]["ErrorBodyLoanReceived"] | components["schemas"]["ErrorBodyCategoryInUse"] | components["schemas"]["ErrorBodyProductRef"] | components["schemas"]["ErrorBodyCostRef"] | components["schemas"]["ErrorBodyCostChanged"] | components["schemas"]["ErrorBodyMaterialRef"] | components["schemas"]["ErrorBodySupplierRef"] | components["schemas"]["ErrorBodyAmountTooLarge"] | components["schemas"]["ErrorBodyQuantityOutOfRange"] | components["schemas"]["ErrorBodyKitRef"] | components["schemas"]["ErrorBodySazitoOrderRef"] | components["schemas"]["ErrorBodySazitoOrderWrongState"] | components["schemas"]["ErrorBodySazitoOrderBlocked"] | components["schemas"]["ErrorBodySazitoLinkRefused"] | components["schemas"]["ErrorBodySazitoNotConnected"] | components["schemas"]["ErrorBodySazitoPullTooSoon"] | components["schemas"]["ErrorBodyStocktakeStale"] | components["schemas"]["ErrorBodyOrderVoided"] | components["schemas"]["ErrorBodyStocktakeAfterSale"] | components["schemas"]["ErrorBodyOrderBulkNotEligible"] | components["schemas"]["ErrorBodyOrderEditNotAllowed"] | components["schemas"]["ErrorBodyOrderDuplicateItem"] | components["schemas"]["ErrorBodyRecipeChangedSinceSale"] | components["schemas"]["ErrorBodyProductInactive"] | components["schemas"]["ErrorBodyOrderReturnNotAllowed"] | components["schemas"]["ErrorBodySupplierRequiredForCredit"] | components["schemas"]["ErrorBodyPurchaseDue"] | components["schemas"]["ErrorBodySupplierBalance"] | components["schemas"]["ErrorBodyPurchaseSupplier"] | components["schemas"]["ErrorBodyAllocationMismatch"] | components["schemas"]["ErrorBodyPaymentBeforePurchase"] | components["schemas"]["ErrorBodySupplierPaymentRef"] | components["schemas"]["ErrorBodyPurchaseRef"] | components["schemas"]["ErrorBodyPurchaseDuplicateItem"] | components["schemas"]["ErrorBodyServicePurchaseNeedsTotal"] | components["schemas"]["ErrorBodyPurchaseAlreadyCancelled"] | components["schemas"]["ErrorBodyPurchaseHasPayments"] | components["schemas"]["ErrorBodyPurchaseStockUsed"] | components["schemas"]["ErrorBodyStocktakeAfterPurchase"] | components["schemas"]["ErrorBodyStocktakeAfterWaste"] | components["schemas"]["ErrorBodyPurchaseCostChanged"] | components["schemas"]["ErrorBodyPurchaseLine"] | components["schemas"]["ErrorBodyPurchaseCorrectionBelowPaid"] | components["schemas"]["ErrorBodyConsigneeInactive"] | components["schemas"]["ErrorBodyConsignmentDuplicateItem"] | components["schemas"]["ErrorBodyConsignmentAlreadyCancelled"] | components["schemas"]["ErrorBodyConsignmentHasActivity"] | components["schemas"]["ErrorBodyStocktakeAfterHandover"] | components["schemas"]["ErrorBodyConsignmentLineMismatch"] | components["schemas"]["ErrorBodyConsignmentQuantityExceedsOut"] | components["schemas"]["ErrorBodyConsignmentDateBeforeHandover"] | components["schemas"]["ErrorBodyConsignmentOrderLocked"] | components["schemas"]["ErrorBodyConsignmentSaleHasPayments"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsBalance"] | components["schemas"]["ErrorBodyConsigneePaymentExceedsDue"] | components["schemas"]["ErrorBodyConsigneePaymentAllocationMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentOrderMismatch"] | components["schemas"]["ErrorBodyConsigneePaymentBeforeSale"] | components["schemas"]["ErrorBodyOrderAwaitingMaterials"] | components["schemas"]["ErrorBodyOrderNotAwaiting"] | components["schemas"]["ErrorBodyFulfilStockShort"] | components["schemas"]["ErrorBodyFulfilDateBeforeOrder"] | components["schemas"]["ErrorBodyStockWantedByWaiting"] | components["schemas"]["ErrorBodyOrderDiscountTooLarge"] | components["schemas"]["ErrorBodyDiscountReasonNotFound"] | components["schemas"]["ErrorBodyDiscountReasonInactive"] | components["schemas"]["ErrorBodyBackupFailed"] | components["schemas"]["ErrorBodyAuthRequired"] | components["schemas"]["ErrorBodyLoginLocked"] | components["schemas"]["ErrorBodyRoleNotAllowed"] | components["schemas"]["ErrorBodyPasswordWeak"];
         };
         /**
          * ErrorItem
@@ -7349,6 +7779,22 @@ export interface components {
             unfinished_checks: string[];
             /** Checked At */
             checked_at: string | null;
+        };
+        /**
+         * IssueOut
+         * @description BLOCK: solved elsewhere. ACCEPT: the manager says yes (`accept`). CHOOSE: the manager gives the value.
+         */
+        IssueOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "CANCELLED" | "NOT_PAID" | "UNKNOWN_STATUS" | "TOTALS" | "VAT" | "DISCOUNT_TOO_LARGE" | "PRODUCT_UNMAPPED" | "PRODUCT_INACTIVE" | "PAID_DIFFERENT" | "ADJUSTMENT" | "MAYBE_TYPED" | "PAYMENT_METHOD" | "DISCOUNT_REASON";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "BLOCK" | "ACCEPT" | "CHOOSE";
         };
         /** JalaliMonthDetails */
         JalaliMonthDetails: {
@@ -9684,6 +10130,24 @@ export interface components {
              */
             remaining_after: number;
         };
+        /** PaymentTypeChoice */
+        PaymentTypeChoice: {
+            /** Code */
+            code: string;
+            /** Payment Method Id */
+            payment_method_id: number | null;
+        };
+        /** PaymentTypeOut */
+        PaymentTypeOut: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string | null;
+            /** Payment Method Id */
+            payment_method_id: number | null;
+            /** Payment Method Name */
+            payment_method_name: string | null;
+        };
         /** PaymentUpdate */
         PaymentUpdate: {
             /** Payment Day */
@@ -11193,6 +11657,45 @@ export interface components {
              */
             profit: number;
         };
+        /**
+         * SazitoConfirm
+         * @description Only the manager's choices: everything else of the sale comes from the stored order. packaging_kit_id must be sent; null = no
+         *     packaging. payment_method_id / order_discount_reason_id: in place of what the mappings say. accept: the ACCEPT issues agreed to.
+         */
+        SazitoConfirm: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Packaging Kit Id */
+            packaging_kit_id: number | null;
+            /** Payment Method Id */
+            payment_method_id?: number | null;
+            /** Order Discount Reason Id */
+            order_discount_reason_id?: number | null;
+            /**
+             * Accept
+             * @default []
+             */
+            accept?: ("CANCELLED" | "NOT_PAID" | "UNKNOWN_STATUS" | "TOTALS" | "VAT" | "DISCOUNT_TOO_LARGE" | "PRODUCT_UNMAPPED" | "PRODUCT_INACTIVE" | "PAID_DIFFERENT" | "ADJUSTMENT" | "MAYBE_TYPED" | "PAYMENT_METHOD" | "DISCOUNT_REASON")[];
+            /**
+             * Awaiting Materials
+             * @default false
+             */
+            awaiting_materials?: boolean;
+        };
+        /** SazitoIgnore */
+        SazitoIgnore: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Reason */
+            reason: string;
+        };
+        /** SazitoLinkOrder */
+        SazitoLinkOrder: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Order Id */
+            order_id: number;
+        };
         /** SazitoLinkRefusedDetails */
         SazitoLinkRefusedDetails: {
             /** Order Id */
@@ -11203,6 +11706,14 @@ export interface components {
              */
             reason: "channel" | "status" | "has_number";
         };
+        /** SazitoNotConnectedDetails */
+        SazitoNotConnectedDetails: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_set_up" | "no_start";
+        };
         /** SazitoOrderBlockedDetails */
         SazitoOrderBlockedDetails: {
             /** Sazito Id */
@@ -11210,10 +11721,104 @@ export interface components {
             /** Issues */
             issues: string[];
         };
+        /** SazitoOrderOut */
+        SazitoOrderOut: {
+            /** Sazito Id */
+            sazito_id: number;
+            /** Order Number */
+            order_number: string;
+            /** Placed At */
+            placed_at: string;
+            /** Sazito Status */
+            sazito_status: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "NEW" | "CONFIRMED" | "IGNORED";
+            /** Order Id */
+            order_id: number | null;
+            /** Is Linked */
+            is_linked: number;
+            /** Ignore Reason */
+            ignore_reason: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Received At */
+            received_at: string;
+            /** Refreshed At */
+            refreshed_at: string;
+            /** Needs Attention */
+            needs_attention: number;
+            /** Fingerprint */
+            fingerprint: string;
+            snapshot: components["schemas"]["SnapshotOut"];
+            draft: components["schemas"]["DraftOut"] | null;
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
+        };
         /** SazitoOrderRefDetails */
         SazitoOrderRefDetails: {
             /** Sazito Id */
             sazito_id: number;
+        };
+        /** SazitoOrderRowOut */
+        SazitoOrderRowOut: {
+            /** Sazito Id */
+            sazito_id: number;
+            /** Order Number */
+            order_number: string;
+            /** Placed At */
+            placed_at: string;
+            /** Sazito Status */
+            sazito_status: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "NEW" | "CONFIRMED" | "IGNORED";
+            /** Order Id */
+            order_id: number | null;
+            /** Is Linked */
+            is_linked: number;
+            /** Ignore Reason */
+            ignore_reason: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Received At */
+            received_at: string;
+            /** Refreshed At */
+            refreshed_at: string;
+            /** Needs Attention */
+            needs_attention: number;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Customer Name */
+            customer_name: string | null;
+            /** City */
+            city: string | null;
+            /** Province */
+            province: string | null;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+            /**
+             * Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            paid: number;
+            /** Edits */
+            edits: number;
+            /** Units */
+            units: number;
+            /** Issues */
+            issues: components["schemas"]["IssueOut"][];
         };
         /** SazitoOrderWrongStateDetails */
         SazitoOrderWrongStateDetails: {
@@ -11226,6 +11831,66 @@ export interface components {
             state: "NEW" | "CONFIRMED" | "IGNORED";
             /** Order Id */
             order_id: number | null;
+        };
+        /** SazitoPullTooSoonDetails */
+        SazitoPullTooSoonDetails: {
+            /** Retry After Seconds */
+            retry_after_seconds: number;
+        };
+        /**
+         * SazitoSettingsUpdate
+         * @description import_from: local "YYYY-MM-DD HH:MM" or a day (its midnight); null = take nothing. Omitted = unchanged.
+         */
+        SazitoSettingsUpdate: {
+            /** Import From */
+            import_from?: string | null;
+            /** Credit Reason Id */
+            credit_reason_id?: number | null;
+            /** Sale Reason Id */
+            sale_reason_id?: number | null;
+        };
+        /**
+         * SazitoStatusOut
+         * @description The connection. `is_set_up` 0: this computer was given no key (every PC). last_error is a code: KEY_REFUSED, RATE_LIMITED,
+         *     UNREACHABLE, BAD_ANSWER or HTTP_<status>; None once a read went well again.
+         */
+        SazitoStatusOut: {
+            /** Is Set Up */
+            is_set_up: number;
+            /** Webhook Ready */
+            webhook_ready: number;
+            /** Running */
+            running: number;
+            /** Next Read In Seconds */
+            next_read_in_seconds: number | null;
+            /** Unreadable Orders */
+            unreadable_orders: number[];
+            /** Import From */
+            import_from: string | null;
+            /** Credit Reason Id */
+            credit_reason_id: number | null;
+            /** Sale Reason Id */
+            sale_reason_id: number | null;
+            /** Last Webhook At */
+            last_webhook_at: string | null;
+            /** Last Read At */
+            last_read_at: string | null;
+            /** Last Error At */
+            last_error_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** New Count */
+            new_count: number;
+            /** Attention Count */
+            attention_count: number;
+        };
+        /**
+         * Seen
+         * @description The version the screen showed; another one is 409 SAZITO_ORDER_CHANGED.
+         */
+        Seen: {
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** ServicePurchaseNeedsTotalDetails */
         ServicePurchaseNeedsTotalDetails: {
@@ -11664,6 +12329,139 @@ export interface components {
             /** Sources */
             sources: string[];
         };
+        /** SnapshotLineOut */
+        SnapshotLineOut: {
+            /** Variant Id */
+            variant_id: number | null;
+            /** Sazito Product Id */
+            sazito_product_id: number | null;
+            /** Sku */
+            sku: string | null;
+            /** Title */
+            title: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            price: number;
+            /**
+             * Raw Price
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            raw_price: number;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+        };
+        /**
+         * SnapshotOut
+         * @description What Sazito said, as it was kept.
+         */
+        SnapshotOut: {
+            /** Sazito Id */
+            sazito_id: number;
+            /** Order Number */
+            order_number: string;
+            /** Status */
+            status: string;
+            /** Placed At */
+            placed_at: string;
+            /** Sazito Updated At */
+            sazito_updated_at: string;
+            /** Customer Name */
+            customer_name: string | null;
+            /** Phone */
+            phone: string | null;
+            /** City */
+            city: string | null;
+            /** Province */
+            province: string | null;
+            /** Comment */
+            comment: string | null;
+            /** Shop Note */
+            shop_note: string | null;
+            /** Edits */
+            edits: number;
+            /** Codes */
+            codes: string[];
+            /**
+             * Net
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            net: number;
+            /**
+             * Discount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            discount: number;
+            /**
+             * Credit
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            credit: number;
+            /**
+             * Coupon
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            coupon: number;
+            /**
+             * Shipping
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            shipping: number;
+            /**
+             * Vat
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            vat: number;
+            /**
+             * Adjustment
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            adjustment: number;
+            /**
+             * Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            total: number;
+            /**
+             * Paid
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            paid: number;
+            /** Is Paid */
+            is_paid: number;
+            /** Is Cancelled */
+            is_cancelled: number;
+            /** Payment Codes */
+            payment_codes: string[];
+            /** Payments */
+            payments: components["schemas"]["SnapshotPaymentOut"][];
+            /** Lines */
+            lines: components["schemas"]["SnapshotLineOut"][];
+        };
+        /** SnapshotPaymentOut */
+        SnapshotPaymentOut: {
+            /** Code */
+            code: string | null;
+            /** Title */
+            title: string | null;
+            /** Sub Type */
+            sub_type: string | null;
+            /** Status */
+            status: string | null;
+            /**
+             * Amount
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            amount: number;
+            /** At */
+            at: string;
+        };
         /**
          * StaleItem
          * @description An item whose live stock differs from the quantity the count was made against.
@@ -12065,6 +12863,22 @@ export interface components {
              */
             unknown_profit_cash: number;
         };
+        /** TypedByHandOut */
+        TypedByHandOut: {
+            /** Order Id */
+            order_id: number;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Order Day */
+            order_day: string;
+            /**
+             * Customer Total
+             * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
+             */
+            customer_total: number;
+            /** Same Total */
+            same_total: number;
+        };
         /** UndistributedProfitOut */
         UndistributedProfitOut: {
             /**
@@ -12189,6 +13003,37 @@ export interface components {
         ValidationFailedDetails: {
             /** Errors */
             errors?: components["schemas"]["ErrorItem"][] | null;
+        };
+        /** VariantChoice */
+        VariantChoice: {
+            /** Variant Id */
+            variant_id: number;
+            /** Product Id */
+            product_id: number | null;
+        };
+        /** VariantChoices */
+        VariantChoices: {
+            /** Choices */
+            choices: components["schemas"]["VariantChoice"][];
+        };
+        /** VariantOut */
+        VariantOut: {
+            /** Variant Id */
+            variant_id: number;
+            /** Sazito Product Id */
+            sazito_product_id: number | null;
+            /** Sku */
+            sku: string | null;
+            /** Title */
+            title: string;
+            /** Product Id */
+            product_id: number | null;
+            /** Product Name */
+            product_name: string | null;
+            /** Product Is Active */
+            product_is_active: number | null;
+            /** Suggested Product Id */
+            suggested_product_id: number | null;
         };
         /**
          * VoidBlockerOut
@@ -12499,6 +13344,8 @@ export interface components {
          *     SAZITO_ORDER_WRONG_STATE         sazito_id, state (NEW | CONFIRMED | IGNORED), order_id (None without one): it was already
          *                                      confirmed or ignored (a double click, someone else), or it is not in the state this needs
          *     SAZITO_ORDER_BLOCKED             sazito_id, issues: the codes of `sazito_orders.ISSUES` that still stop the confirmation
+         *     SAZITO_NOT_CONNECTED             reason (not_set_up: the server has no key | no_start: the start moment is not set or has not come)
+         *     SAZITO_PULL_TOO_SOON             retry_after_seconds: Sazito was read a moment ago, or asked to be left alone
          *     SAZITO_LINK_REFUSED              order_id, reason (channel | status | has_number): not an order this one can be linked to
          *     AUTH_REQUIRED                    no_users (true: nobody can log in yet, the first «مدیر» is made on the machine with
          *                                      tools/users): no session, or it ended (401)
@@ -12525,7 +13372,7 @@ export interface components {
          *     item_name, needed, available.
          * @enum {string}
          */
-        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "SAZITO_ORDER_CHANGED" | "SAZITO_ORDER_WRONG_STATE" | "SAZITO_ORDER_BLOCKED" | "SAZITO_LINK_REFUSED" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "ORDER_DISCOUNT_TOO_LARGE" | "DISCOUNT_REASON_NOT_FOUND" | "DISCOUNT_REASON_INACTIVE" | "BACKUP_FAILED" | "AUTH_REQUIRED" | "LOGIN_FAILED" | "LOGIN_LOCKED" | "ONE_TIME_PASSWORD_EXPIRED" | "NO_USERS_YET" | "PASSWORD_CHANGE_REQUIRED" | "ROLE_NOT_ALLOWED" | "CSRF_FAILED" | "SCREENS_OUTDATED" | "HOST_NOT_ALLOWED" | "USERNAME_TAKEN" | "USERNAME_INVALID" | "MOBILE_INVALID" | "PASSWORD_WEAK" | "PASSWORD_UNCHANGED" | "CURRENT_PASSWORD_WRONG" | "LAST_MANAGER";
+        ErrorCode: "APP_ERROR" | "NOT_FOUND" | "VALIDATION_FAILED" | "CONFLICT" | "INSUFFICIENT_STOCK" | "MONTH_ALREADY_SETTLED" | "ORDER_NOT_PAID" | "ORDER_ALREADY_SETTLED" | "DATE_IN_FUTURE" | "PAYMENT_METHOD_INACTIVE" | "PAYMENT_METHOD_REQUIRED" | "PAYMENT_METHOD_NOT_FOUND" | "PAYMENT_METHOD_RULE_PENDING" | "PAYMENT_METHOD_DUPLICATE_NAME" | "SETTLEMENT_MONTH_NOT_ENDED" | "SETTLEMENT_NOTHING_PENDING" | "SETTLEMENT_RACED" | "SETTLEMENT_CONFLICT" | "SETTLEMENT_DATE_BEFORE_MONTH_END" | "SETTLEMENT_DATE_BEFORE_PAID" | "SETTLEMENT_WHOLE_MONTHS_ONLY" | "SETTLEMENT_ORDER_WRONG_METHOD" | "SETTLEMENT_NOT_MONTHLY" | "PERIOD_CLOSED" | "SHARE_SUM" | "SHARE_MONTH_PAST" | "SHARE_SET_NOT_DELETABLE" | "PARTNER_HAS_SHARE" | "PARTNER_MOVEMENT_FROM_PAYOUT" | "CLOSING_NOT_AFTER_LAST" | "CLOSING_NOT_LATEST" | "CLOSING_ALREADY_REOPENED" | "BANK_MONTH_NOT_ENDED" | "EXPENSE_FROM_LOAN" | "LOAN_HAS_PAYMENTS" | "LOAN_PRINCIPAL_EXCEEDED" | "LOAN_PAYMENT_BEFORE_RECEIVED" | "CATEGORY_IN_USE" | "CATEGORY_HAS_SUBCATEGORIES" | "CATEGORY_PARENT_INACTIVE" | "CATEGORY_DUPLICATE_NAME" | "PRODUCT_NO_RECIPE" | "PRODUCT_NO_UNIT_COST" | "COST_ALREADY_SET" | "COST_CHANGED" | "MATERIAL_NO_UNIT_COST" | "SUPPLIER_NOT_FOUND" | "NAME_DUPLICATE" | "AMOUNT_TOO_LARGE" | "QUANTITY_NOT_WHOLE" | "QUANTITY_OUT_OF_RANGE" | "PAID_DATE_NOT_ALLOWED" | "PACKAGING_KIT_NOT_FOUND" | "PACKAGING_KIT_INACTIVE" | "SAZITO_ORDER_CHANGED" | "SAZITO_ORDER_WRONG_STATE" | "SAZITO_ORDER_BLOCKED" | "SAZITO_LINK_REFUSED" | "SAZITO_NOT_CONNECTED" | "SAZITO_PULL_TOO_SOON" | "STOCKTAKE_STALE" | "ORDER_ALREADY_VOIDED" | "ORDER_HAS_RETURN" | "ORDER_NOT_COMMITTED" | "STOCKTAKE_AFTER_SALE" | "VOID_REASON_REQUIRED" | "ORDER_BULK_NOT_ELIGIBLE" | "ORDER_EDIT_NOT_ALLOWED" | "ORDER_DUPLICATE_ITEM" | "RECIPE_CHANGED_SINCE_SALE" | "PRODUCT_INACTIVE" | "ORDER_RETURN_NOT_ALLOWED" | "SUPPLIER_REQUIRED_FOR_CREDIT" | "SUPPLIER_PAYMENT_EXCEEDS_DUE" | "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" | "SUPPLIER_PAYMENT_SUPPLIER_MISMATCH" | "SUPPLIER_PAYMENT_ALLOCATION_MISMATCH" | "SUPPLIER_PAYMENT_BEFORE_PURCHASE" | "SUPPLIER_PAYMENT_NOT_FOUND" | "PURCHASE_NOT_FOUND" | "PURCHASE_DUPLICATE_ITEM" | "SERVICE_PURCHASE_NEEDS_TOTAL" | "PURCHASE_ALREADY_CANCELLED" | "PURCHASE_HAS_PAYMENTS" | "PURCHASE_STOCK_USED" | "STOCKTAKE_AFTER_PURCHASE" | "STOCKTAKE_AFTER_WASTE" | "PURCHASE_COST_CHANGED_SINCE" | "PURCHASE_COST_HISTORY_UNKNOWN" | "PURCHASE_CORRECTION_BELOW_PAID" | "CONSIGNEE_INACTIVE" | "CONSIGNMENT_DUPLICATE_ITEM" | "CONSIGNMENT_ALREADY_CANCELLED" | "CONSIGNMENT_HAS_ACTIVITY" | "STOCKTAKE_AFTER_HANDOVER" | "CONSIGNMENT_LINE_MISMATCH" | "CONSIGNMENT_QUANTITY_EXCEEDS_OUT" | "CONSIGNMENT_DATE_BEFORE_HANDOVER" | "CONSIGNMENT_ORDER_LOCKED" | "CONSIGNMENT_SALE_HAS_PAYMENTS" | "CONSIGNEE_PAYMENT_EXCEEDS_BALANCE" | "CONSIGNEE_PAYMENT_EXCEEDS_DUE" | "CONSIGNEE_PAYMENT_ALLOCATION_MISMATCH" | "CONSIGNEE_PAYMENT_ORDER_MISMATCH" | "CONSIGNEE_PAYMENT_BEFORE_SALE" | "ORDER_NOT_SHORT" | "ORDER_AWAITING_MATERIALS" | "ORDER_NOT_AWAITING" | "FULFIL_STOCK_SHORT" | "FULFIL_DATE_BEFORE_ORDER" | "STOCK_WANTED_BY_WAITING" | "ORDER_DISCOUNT_TOO_LARGE" | "DISCOUNT_REASON_NOT_FOUND" | "DISCOUNT_REASON_INACTIVE" | "BACKUP_FAILED" | "AUTH_REQUIRED" | "LOGIN_FAILED" | "LOGIN_LOCKED" | "ONE_TIME_PASSWORD_EXPIRED" | "NO_USERS_YET" | "PASSWORD_CHANGE_REQUIRED" | "ROLE_NOT_ALLOWED" | "CSRF_FAILED" | "SCREENS_OUTDATED" | "HOST_NOT_ALLOWED" | "USERNAME_TAKEN" | "USERNAME_INVALID" | "MOBILE_INVALID" | "PASSWORD_WEAK" | "PASSWORD_UNCHANGED" | "CURRENT_PASSWORD_WRONG" | "LAST_MANAGER";
     };
     responses: never;
     parameters: never;
@@ -16086,6 +16933,952 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscountReasonOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_status_sazito_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoStatusOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    pull_now_sazito_pull_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoStatusOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_settings_sazito_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SazitoSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoStatusOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_orders_sazito_orders_get: {
+        parameters: {
+            query?: {
+                view?: "new" | "attention" | "confirmed" | "ignored";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoOrderRowOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_order_sazito_orders__sazito_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sazito_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoOrderOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_sazito_orders__sazito_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sazito_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SazitoConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoOrderOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    link_sazito_orders__sazito_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sazito_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SazitoLinkOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoOrderOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ignore_sazito_orders__sazito_id__ignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sazito_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SazitoIgnore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoOrderOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_back_sazito_orders__sazito_id__put_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sazito_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoOrderOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    mark_handled_sazito_orders__sazito_id__mark_handled_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sazito_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SazitoOrderOut"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_variants_sazito_variants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_variants_sazito_variants_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantChoices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_discount_codes_sazito_discount_codes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountCodeOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_discount_code_sazito_discount_codes_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountCodeChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountCodeOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_payment_types_sazito_payment_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTypeOut"][];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description App error (see ErrorBody.code) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_payment_type_sazito_payment_types_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentTypeChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTypeOut"][];
                 };
             };
             /** @description App error (see ErrorBody.code) */

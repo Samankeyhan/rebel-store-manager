@@ -154,6 +154,16 @@ export const REFUSAL_TEXTS: Record<Exclude<ErrorCode, "APP_ERROR">, Text> = {
   SAZITO_ORDER_BLOCKED: "این سفارش سازیتو هنوز قابل تأیید نیست؛ موردهای مانده را روشن کنید.", // NEW
   SAZITO_LINK_REFUSED: "این سفارش را نمی‌شود به سفارش سازیتو وصل کرد.", // NEW
 
+  SAZITO_NOT_CONNECTED: (d) =>
+    d.reason === "no_start"
+      ? "زمان شروع دریافت سفارش‌های سازیتو هنوز تعیین نشده یا نرسیده است." // NEW
+      : "اتصال به سازیتو هنوز روی سرور راه‌اندازی نشده است.", // NEW
+  SAZITO_PULL_TOO_SOON: (d) => {
+    const seconds = typeof d.retry_after_seconds === "number" ? d.retry_after_seconds : 0
+    const wait = seconds > 90 ? `${toPersianDigits(Math.ceil(seconds / 60))} دقیقهٔ دیگر` : "کمی بعد"
+    return `سازیتو همین تازگی خوانده شده یا خواسته کمی صبر کنیم. ${wait} دوباره امتحان کنید.` // NEW
+  },
+
   BACKUP_FAILED: "پشتیبان‌گیری انجام نشد.", // NEW
 
   AUTH_REQUIRED: "نشست شما تمام شده است؛ دوباره وارد شوید.", // NEW

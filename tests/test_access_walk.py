@@ -8,7 +8,7 @@ import pytest
 from fastapi.routing import APIRoute
 from starlette.routing import Mount
 
-from api.auth import OPEN, OWN_ACCOUNT
+from api.auth import OPEN, OWN_ACCOUNT, TOKEN_ONLY
 from api.main import app
 from api.serve import create_app
 from db.connection import get_connection
@@ -82,7 +82,8 @@ def test_the_viewer_can_write_nothing():
     client = log_in(browser(app), "sara")
     allowed = {r for r in OWN_ACCOUNT | OPEN if r[0] not in READS}
     assert allowed == {("POST", "/auth/login"), ("POST", "/auth/logout"), ("POST", "/auth/password"), ("PATCH", "/auth/me")}
-    writes = [r for r in ROUTES if r[0] not in READS and r not in allowed]
+    assert TOKEN_ONLY == {("POST", "/hooks/sazito")}  # no login helps there (tests/test_sazito_api.py)
+    writes = [r for r in ROUTES if r[0] not in READS and r not in allowed | TOKEN_ONLY]
     assert len(writes) > 90
     for method, path in writes:
         refusal = error(client.request(method, _url(path), json={}), 403)
@@ -123,7 +124,7 @@ def test_a_role_the_code_does_not_know_may_do_nothing():
     client.headers["x-csrf-token"] = response.json()["csrf_token"]
     assert response.json()["permissions"] == []
     for method, route in ROUTES:
-        if (method, route) not in OWN_ACCOUNT | OPEN:
+        if (method, route) not in OWN_ACCOUNT | OPEN | TOKEN_ONLY:
             assert client.request(method, _url(route)).status_code == 403, (method, route)
 
 

@@ -41,13 +41,14 @@ UNAUDITED_COLUMNS = frozenset({
 
 _ACTIONS = ("INSERT", "UPDATE", "DELETE")
 
-# Who does the write: a username (api/auth.py sets it for every request), or `cli:<tool>` (`set_cli_actor`). None only in
+# Who does the write: a username (api/auth.py sets it for every request), `cli:<tool>` (`set_cli_actor`) or `auto:<what>`. None only in
 # code run by neither, and on the rows written before there were users.
 current_actor: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "audit_actor", default=None
 )
 
 CLI_ACTOR_PREFIX = "cli:"  # a username has no colon, so a tool can never be taken for a person
+AUTO_ACTOR_PREFIX = "auto:"  # what the running app does by itself (api/sazito_pull.py: `auto:sazito`)
 
 MAX_PAGE_SIZE = 500
 DEFAULT_PAGE_SIZE = 50

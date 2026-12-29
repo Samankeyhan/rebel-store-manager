@@ -28,7 +28,7 @@ It gets pasted into the planning chat, so keep it to short bullets, no prose or 
 - **Schema changes:** new `migrations/NNN_*.sql` numbered after the highest. Never edit an existing one (hash-checked). Backfills must not touch `updated_at`.
 - **Tests:** every `db/` or `pdf/` change has tests; `python -m pytest -v` in `.venv` passes before finishing.
 - **Invoice** (`pdf/invoice.py`) shows only what the customer pays: item prices, line discounts, the order discount, shipping charge, total. Never postage, packaging, fees, unit cost or COGS.
-- **Login:** nothing but `GET /health` and `POST /auth/login` answers without a session, and a «بازدیدکننده» can write nothing; `api/auth.py` decides it for every route, and `tests/test_access_walk.py` walks them all. No default password anywhere; never print, log or commit one.
+- **Login:** nothing but `GET /health` and `POST /auth/login` answers without a session (Sazito's webhook, `POST /hooks/sazito`, takes a secret token instead and shows nothing), and a «بازدیدکننده» can write nothing; `api/auth.py` decides it for every route, and `tests/test_access_walk.py` walks them all. No default password anywhere; never print, log or commit one.
 - **Names of the shop** live only in `frontend/branding/` (its README; `tests/test_branding.py`). Internal names (`REBEL_DB`, `start-rebel.cmd`, storage keys) stay.
 - **Persian terms, everywhere (UI, invoice, copy):** «متریال», never «ماده» or «مواد». Products area: «محصولات و متریال»; tabs «محصولات»، «متریال»، «دسته‌ها».
 - **Public repo:** no secrets, no invoice PDFs (`invoices/*.pdf` is gitignored; keep it that way), no real personal data; fictional test data only.

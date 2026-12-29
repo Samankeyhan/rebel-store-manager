@@ -182,9 +182,18 @@ def dump(value: dict) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def _shown(value):
+    """Yes and no are 1 and 0 in what the app answers."""
+    return int(value) if isinstance(value, bool) else value
+
+
+def shown(snapshot: dict) -> dict:
+    return {name: _shown(value) for name, value in snapshot.items()}
+
+
 def changes(before: dict, after: dict) -> list[dict]:
     """What differs between two versions of an order: [{field, before, after}]; `lines` once, with both lists."""
-    found = [{"field": name, "before": before[name], "after": after[name]} for name in COMPARED if before[name] != after[name]]
+    found = [{"field": name, "before": _shown(before[name]), "after": _shown(after[name])} for name in COMPARED if before[name] != after[name]]
     if _compared_lines(before) != _compared_lines(after):
         found.append({"field": "lines", "before": before["lines"], "after": after["lines"]})
     return found

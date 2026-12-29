@@ -15,6 +15,7 @@ from api.access import public_origin
 from api.deps import db_path
 from api.integrity import StartupCheck, start_delay
 from api.logsetup import remove_logging, setup_logging
+from api.sazito_pull import start_puller, stop_puller
 from db.backup import absolute_db_path, backup_if_none_today
 from db.connection import init_db
 
@@ -110,9 +111,11 @@ async def service_lifespan(app: FastAPI):
     checker.start()
     integrity = StartupCheck(path, start_delay())  # runs after the app is up; startup does not wait for it
     integrity.start()
+    start_puller(path)  # only on a server that was given the settings
     try:
         yield
     finally:
+        stop_puller()
         integrity.stop()
         checker.stop()
         app_log.info("stopped")

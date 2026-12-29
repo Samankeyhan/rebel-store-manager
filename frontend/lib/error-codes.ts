@@ -128,6 +128,8 @@ export const ERROR_CODES: Record<ErrorCode, true> = {
   SAZITO_ORDER_WRONG_STATE: true,
   SAZITO_ORDER_BLOCKED: true,
   SAZITO_LINK_REFUSED: true,
+  SAZITO_NOT_CONNECTED: true,
+  SAZITO_PULL_TOO_SOON: true,
   AUTH_REQUIRED: true,
   LOGIN_FAILED: true,
   LOGIN_LOCKED: true,

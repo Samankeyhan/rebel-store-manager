@@ -5,6 +5,7 @@ logged in, and a write is closed to a role without `write`, without the route do
 header of a write, a one-time password (opens only the change of password), the role (db/users.py ROLES), and for a write
 the version of the screens it comes from (SCREENS_VERSION):
   GET / HEAD       `read`           anything else  `write`          /users...  `manage_users`
+TOKEN_ONLY is Sazito's webhook: a program, with a secret token of its own instead of a session (and no Origin, as no page sends it).
 OPEN needs no session. OWN_ACCOUNT is every logged-in user's own business, whatever the role.
 The user's name becomes the audit actor of everything the request writes (`db.audit.current_actor`).
 A GET cannot write even by mistake: `api.deps.get_db` hands it a read-only connection."""
@@ -21,6 +22,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api.access import SAFE_METHODS, cookie_name, host_allowed, origin_allowed, route_path
 from api.deps import db_path
+from api.sazito_pull import webhook_token_ok
 from db import users
 from db.audit import current_actor
 from db.connection import get_connection
@@ -42,6 +44,8 @@ SCREENS_OUTDATED_MESSAGE = "برنامه به‌روز شده است و این �
 HEALTH = ("GET", "/health")
 LOGIN = ("POST", "/auth/login")
 OPEN = frozenset({HEALTH, LOGIN})
+TOKEN_ONLY = frozenset({("POST", "/hooks/sazito")})
+WEBHOOK_HEADER = "webhook-token"
 WITH_ONE_TIME_PASSWORD = frozenset({("GET", "/auth/me"), ("POST", "/auth/logout"), ("POST", "/auth/password")})
 OWN_ACCOUNT = WITH_ONE_TIME_PASSWORD | {("PATCH", "/auth/me")}
 
@@ -73,6 +77,10 @@ async def authorize(request: Request) -> dict | None:
         return None
     if not host_allowed(headers):
         raise NotAllowedError("The app is not served at this address", code=ErrorCode.HOST_NOT_ALLOWED)
+    if (method, path) in TOKEN_ONLY:
+        if not webhook_token_ok(headers.get(WEBHOOK_HEADER)):
+            raise LoginError("The token is missing or wrong", code=ErrorCode.AUTH_REQUIRED, details={"no_users": False})
+        return None
     writes = method not in SAFE_METHODS
     if writes and not origin_allowed(headers):
         raise NotAllowedError("A write must come from the app's own screens", code=ErrorCode.CSRF_FAILED)
