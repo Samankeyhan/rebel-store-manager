@@ -4,9 +4,10 @@ Multiplies the amount of one material in every recipe by one factor (db/recipe_s
 a real amount replaces a guess. Only recipes change: stock, costs, past sales and past production stay as recorded.
 `--db` is required (there is no default database). `--preview` rehearses everything, integrity checks included, on an in-memory
 copy and prints every recipe line before -> after, the new recipe costs and what it does to the orders waiting for materials; the
-file is not written. `--apply` prints the same, refuses while the app runs on that database or the file is locked, makes its own
-verified backup (`pre-scale-recipe-<time>.db`, next to the other backups), then writes in ONE audited transaction: if anything but
-those amounts differs, or an integrity check fails, everything is rolled back. A factor outside 0.1 to 10 is refused, and so is the
+file is not written. `--apply` prints the same, makes its own verified backup (`pre-scale-recipe-<time>.db`, next to the other
+backups), then writes in ONE audited transaction: if anything but those amounts differs, or an integrity check fails, everything is
+rolled back. Both run while the app is open: to the app it is one more save, and the others wait for it (db/connection.py). When
+something else holds the database for longer than that wait, it is refused. A factor outside 0.1 to 10 is refused, and so is the
 same factor on the same material a second time (`--again` allows it).
 Exit codes: 0 done, or a preview that would work; 1 refused, aborted or rolled back (the database is as it was); 2 could not run."""
 
@@ -24,7 +25,7 @@ from db.errors import AppError, BackupError
 from db.recipe_scaling import plan_scale, rows_but_the_amounts, scale_recipe
 from db.recipes import recipe_costs
 from tools.convert_to_consignment.__main__ import Aborted, money, verify
-from tools.go_live_reset.__main__ import _utf8_output, head_schema, lock_problem, server_running
+from tools.go_live_reset.__main__ import _utf8_output, head_schema
 from tools.integrity_check.checks import run_checks
 from tools.integrity_check.readonly import fingerprint, open_readonly, schema_version
 from tools.integrity_check.report import CannotRun, final_line
@@ -32,6 +33,15 @@ from tools.integrity_check.report import CannotRun, final_line
 
 def _amount(quantity: float) -> str:
     return f"{quantity:.9f}".rstrip("0").rstrip(".")
+
+
+def _snapshot(conn: sqlite3.Connection) -> sqlite3.Connection:
+    """An in-memory copy of this moment, in one step. The checks compare many figures: people who save in between would make them differ."""
+    memory = sqlite3.connect(":memory:", isolation_level=None)
+    conn.backup(memory)
+    memory.row_factory = sqlite3.Row
+    memory.execute("PRAGMA foreign_keys = ON")
+    return memory
 
 
 def perform(conn: sqlite3.Connection, material_id: int, factor, again: bool = False, check=verify) -> dict:
@@ -94,13 +104,13 @@ def describe_result(report: dict, out, applied: bool) -> None:
 
 def describe_next(material: dict, factor, out) -> None:
     out("")
-    out(f"NOW COUNT «{material['name']}» AND RECORD A STOCK COUNT («انبارگردانی»).")
+    out(f"NOW COUNT «{material['name']}» AND RECORD A STOCK COUNT («شمارش موجودی»).")
     really = "MORE" if factor < 1 else "LESS"
     out(f"The stock in the app is {_amount(material['current_stock'])} {material['unit']}, but past production took out the OLD amounts: what is really there is")
     out(f"probably {really}. Until it is counted, the stock, its value and the low-stock warning cannot be trusted.")
 
 
-def main(argv=None, *, out=print, server_check=server_running, backup=make_backup, check=verify) -> int:
+def main(argv=None, *, out=print, backup=make_backup, check=verify) -> int:
     _utf8_output()
     parser = argparse.ArgumentParser(
         prog="python -m tools.scale_recipe",
@@ -127,15 +137,12 @@ def main(argv=None, *, out=print, server_check=server_running, backup=make_backu
             if number != head_schema():
                 raise CannotRun(f"the database is at schema {number:03d}; update and start the app once so it is migrated to {head_schema():03d}")
             facts_before = fingerprint(path)
-            memory = sqlite3.connect(":memory:", isolation_level=None)
-            conn.backup(memory)
-            memory.row_factory = sqlite3.Row
-            memory.execute("PRAGMA foreign_keys = ON")
+            memory = _snapshot(conn)
         finally:
             conn.close()
     except (CannotRun, sqlite3.Error) as exc:
         if "locked" in str(exc).lower() or "busy" in str(exc).lower():
-            out(f"REFUSED: the database is locked ({exc}). Close every program using it, then try again. Nothing was changed.")
+            out(f"REFUSED: another program is using the database ({exc}). Try again in a moment. Nothing was changed.")
             return 1
         out(f"CANNOT RUN: {exc}")
         return 2
@@ -160,17 +167,11 @@ def main(argv=None, *, out=print, server_check=server_running, backup=make_backu
     if args.preview:
         describe_result(report, out, applied=False)
         same = fingerprint(path) == facts_before
-        out(f"The database file is {'unchanged' if same else 'CHANGED while this ran (is the app open?)'}.")
-        out("PREVIEW ONLY: nothing was changed. To do it, close the app and run the same command with --apply instead of --preview.")
+        out("The database file is unchanged." if same else "This preview wrote nothing. The database file changed meanwhile: somebody is working in the app.")
+        out("PREVIEW ONLY: nothing was changed. To do it, run the same command with --apply instead of --preview. The app can stay open.")
         return 0
 
-    # ---- apply: the app, the lock, the backup, the recipes
-    reason = server_check(path)
-    if reason is None:
-        reason = lock_problem(path)
-    if reason is not None:
-        out(f"REFUSED: {reason}. Close the app (and every program using the database), then try again. Nothing was changed.")
-        return 1
+    # ---- apply: the backup, then the recipes; the app may be open
     try:
         made = backup(path, backups_dir_for(path), prefix="pre-scale-recipe-")
     except BackupError as exc:
@@ -183,7 +184,10 @@ def main(argv=None, *, out=print, server_check=server_running, backup=make_backu
         report = perform(conn, args.material, args.factor, args.again, check)
     except (Aborted, AppError) as exc:
         out(f"ROLLED BACK: {exc}")
-        out(f"The database is as it was. The backup stays at {made['path']}.")
+        out(f"The recipes are as they were. The backup stays at {made['path']}.")
+        return 1
+    except sqlite3.OperationalError as exc:
+        out(f"REFUSED: another program is using the database ({exc}). Try again in a moment. Nothing was changed.")
         return 1
     finally:
         conn.close()
@@ -191,19 +195,23 @@ def main(argv=None, *, out=print, server_check=server_running, backup=make_backu
 
     reader = open_readonly(path)
     try:
-        number, _ = schema_version(reader)
-        results = run_checks(reader, number)
+        copy = _snapshot(reader)
     finally:
         reader.close()
+    try:
+        number, _ = schema_version(copy)
+        results = run_checks(copy, number)
+    finally:
+        copy.close()
     last, code = final_line(results)
     if code != 0:
         for item in results:
             out("\n".join(item.render()))
         out(last)
-        out(f"The integrity check after the change is not OK. Do not open the app: put {made['path']} back and report this.")
+        out(f"The integrity check after the change is not OK. Enter nothing more in the app and report this. The backup from before: {made['path']}")
         return 1
     out(last)
-    out("DONE. The recipes were changed in one transaction.")
+    out("DONE. The recipes were changed in one transaction. A page of the app that is open now shows the old amounts until it is refreshed (F5).")
     if report["plan"]["material"]["type"] == "STOCK":
         describe_next(report["plan"]["material"], report["plan"]["factor"], out)
     return 0

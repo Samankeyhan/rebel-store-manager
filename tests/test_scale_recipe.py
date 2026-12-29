@@ -1,14 +1,20 @@
-"""python -m tools.scale_recipe (accounting-rules section 28): a preview prints every line and writes nothing; --apply refuses while the
-app runs, backs up first, changes only the recipes in one audited transaction and rolls back when a proof fails; a second run is refused;
+"""python -m tools.scale_recipe (accounting-rules section 28): a preview prints every line and writes nothing; --apply works while
+people save in the app, backs up first, changes only the recipes in one audited transaction and rolls back when a proof fails; a second run is refused;
 the last message asks for a stock count. Fictional data in temporary files only."""
 
 import hashlib
 import json
+import sqlite3
+import threading
+import time
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 import tools.scale_recipe.__main__ as cli
+from api.deps import get_db
+from api.main import app
 from db.connection import get_connection
 from db.errors import ConflictError, NotFoundError, ValidationError
 from db.recipe_scaling import parse_factor, plan_scale, rows_but_the_amounts, scale_recipe
@@ -23,10 +29,9 @@ def shop(tmp_path):
     return play(database(folder / "shop.db"), small=True)
 
 
-def run(path, *args, server=lambda path: None, **more):
+def run(path, *args, **more):
     lines: list[str] = []
-    code = cli.main(["--db", str(path), "--material", str(INK), "--factor", "0.5", *args], out=lambda line="": lines.append(str(line)),
-                    server_check=server, **more)
+    code = cli.main(["--db", str(path), "--material", str(INK), "--factor", "0.5", *args], out=lambda line="": lines.append(str(line)), **more)
     return code, "\n".join(lines)
 
 
@@ -92,7 +97,7 @@ def test_the_same_factor_twice_is_refused_unless_asked_for(shop):
 def test_a_factor_outside_the_sane_range_is_refused(shop, factor):
     before = sha(shop)
     lines = []
-    assert cli.main(["--db", shop, "--material", "23", f"--factor={factor}", "--apply"], out=lines.append, server_check=lambda p: None) == 1
+    assert cli.main(["--db", shop, "--material", "23", f"--factor={factor}", "--apply"], out=lines.append) == 1
     assert any(line.startswith("REFUSED") for line in lines) and sha(shop) == before
     with pytest.raises(ValidationError):
         parse_factor(factor)
@@ -115,10 +120,65 @@ def test_refusals_of_the_plan(shop):
         conn.close()
 
 
-def test_it_refuses_while_the_app_runs_or_without_a_mode(shop):
-    before = sha(shop)
-    code, text = run(shop, "--apply", server=lambda path: "the app is running (pid 1, port 8000)")
-    assert code == 1 and "the app is running" in text and sha(shop) == before
+def test_it_works_while_people_save_in_the_open_app(shop):
+    """Real saves through the API before, during and after --apply: nobody gets an error, no save is lost, only the recipes change."""
+    def connection():
+        conn = get_connection(shop)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    conn = get_connection(shop)
+    stock = conn.execute("SELECT current_stock FROM materials WHERE id = ?", (WRAP,)).fetchone()[0]
+    conn.close()
+    app.dependency_overrides[get_db] = connection
+    done, answers = threading.Event(), []
+
+    def save():
+        client = TestClient(app, raise_server_exceptions=False)
+        while not done.is_set():
+            answers.append(client.post("/purchases", json={"lines": [{"kind": "MATERIAL", "item_id": WRAP, "quantity_bought": 1, "total_paid": 12_000}]}).status_code)
+
+    people = [threading.Thread(target=save) for _ in range(3)]
+    try:
+        for person in people:
+            person.start()
+        while len(answers) < 5:
+            time.sleep(0.01)
+        before = len(answers)
+        code, text = run(shop, "--apply")
+        during = len(answers) - before
+        previewed, said = run(shop, "--preview", "--again")
+    finally:
+        done.set()
+        for person in people:
+            person.join()
+        app.dependency_overrides.clear()
+    assert code == 0, text
+    assert previewed == 0 and "The app can stay open" in said and "somebody is working in the app" in said
+    assert during > 0 and set(answers) == {201}
+    assert amounts(shop) == [0.25, 3.5]
+    conn = get_connection(shop)
+    try:
+        assert conn.execute("SELECT current_stock FROM materials WHERE id = ?", (WRAP,)).fetchone()[0] == pytest.approx(stock + len(answers))
+    finally:
+        conn.close()
+
+
+def test_a_database_that_something_else_holds_is_refused(shop, monkeypatch):
+    monkeypatch.setattr("db.connection.BUSY_TIMEOUT_SECONDS", 0.2)
+    other = sqlite3.connect(shop, isolation_level=None)
+    other.execute("BEGIN IMMEDIATE")
+    try:
+        code, text = run(shop, "--apply")
+    finally:
+        other.execute("ROLLBACK")
+        other.close()
+    assert code == 1 and "REFUSED: another program is using the database" in text and amounts(shop) == [0.5, 7]
+
+
+def test_it_wants_one_mode_and_a_file_that_is_there(shop):
     with pytest.raises(SystemExit):
         run(shop)
     with pytest.raises(SystemExit):

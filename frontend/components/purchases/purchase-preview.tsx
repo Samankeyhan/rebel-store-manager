@@ -19,7 +19,7 @@ export function LinePreview({ item, qty, total }: { item: PreviewItem | null; qt
   const stock = item.stock ?? 0
   const { unit, after } = purchaseLinePreview(item, qty, total)
   const service = item.kind === "service"
-  const now = item.cost == null || (item.kind !== "product" && item.cost === 0) ? U.noCost : formatUnitCost(item.cost, item.costPer)
+  const now = item.cost == null || (item.kind !== "product" && item.cost === 0) ? U.noCost : price(item.cost)
 
   if (service) {
     return (
@@ -41,9 +41,10 @@ export function LinePreview({ item, qty, total }: { item: PreviewItem | null; qt
         <span className="text-text-2">{U.previewUnit}</span>
         <span className="font-bold tabular-nums">{price(unit)}</span>
       </span>
-      <span className="flex items-center justify-between gap-3 tabular-nums">
+      {/* Two figures with their unit do not fit beside the label on a phone: they go below it, whole. */}
+      <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 tabular-nums">
         <span className="text-text-2">{U.avgNow}</span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-1.5">
           <span className="whitespace-nowrap">{now}</span>
           {/* current → after in reading order: in RTL the chevron points left. */}
           <ChevronLeft className="size-4 text-text-3" aria-hidden />

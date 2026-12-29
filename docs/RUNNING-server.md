@@ -245,23 +245,22 @@ Then double-click `pull-backups.cmd`.
 **4. Everybody refreshes the page (F5)**, on every PC and phone, and logs in again if asked. A tab that was open over the update cannot save anything any more; it says so.
 A stock count that was half typed has to be typed again. Look at «متریال»: the three have the same number × 1000 in the new unit, and the same value.
 
-**5. The ink.** First look, while the app runs; this changes nothing:
+**5. The ink.** The app stays open, for the look and for the change. First look; this changes nothing:
 
 *server*
 ```bash
 cd /srv/rebel/app
 sudo runuser -u rebel -- .venv/bin/python -m tools.scale_recipe --db data/shop.db --material 23 --factor 0.5 --preview
 ```
-Read the lines: 0.5 -> 0.25, 1 -> 0.5, 2 -> 1. Right? Then, with the app closed for a few seconds:
+Read the lines: 0.5 -> 0.25, 1 -> 0.5, 2 -> 1. Right? Then do it, in the same folder:
 ```bash
-sudo systemctl stop rebel
 sudo runuser -u rebel -- .venv/bin/python -m tools.scale_recipe --db data/shop.db --material 23 --factor 0.5 --apply
-sudo systemctl start rebel
 sudo rebel-backup
 ```
-It must say `OK` and `DONE`. If it says `REFUSED` or `ROLLED BACK`, nothing was changed: start the app and send the text to the planning chat.
+It must say `OK` and `DONE`. A save that somebody makes in the app at that moment waits a few seconds and then goes through. A page that is open shows the old amounts
+until it is refreshed (F5). If it says `REFUSED` or `ROLLED BACK`, nothing was changed: send the text to the planning chat.
 
-**6. Count the ink and record a stock count** («انبارگردانی»). Past production took out twice the ink that was really used, so there is probably **more** in the bottles than the
+**6. Count the ink and record a stock count** («شمارش موجودی»). Past production took out twice the ink that was really used, so there is probably **more** in the bottles than the
 app says. Until it is counted, the ink's stock, its value and its low-stock warning cannot be trusted.
 
 **Good to know:** the quantity of a sale from before step 5 can no longer be *reduced* with «ویرایش سفارش» when its product was made from a recipe with ink; void it and enter it again.
