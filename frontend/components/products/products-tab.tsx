@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { ActiveBadge, Chip, NoCostBadge } from "./badges"
 import { P } from "./copy"
 import { costLines, costState } from "./figures"
+import { RecipeCost } from "./recipe-cost"
 import { WriteBtn, WriteOnly } from "@/components/common/write-only"
 import { useCanWrite } from "@/lib/use-session"
 
@@ -53,7 +54,7 @@ function MissingCostBanner({ missing }: { missing: Product[] }) {
   )
 }
 
-/** The stored average («میانگین موجودی») or else the recipe estimate, «ناقص: …» or «نامشخص» (lib/product-cost.ts). */
+/** The stored average («میانگین موجودی») or the recipe cost («بهای ساخت با دستور فعلی»), «ناقص: …» or «نامشخص» (lib/product-cost.ts). */
 function CostCell({ p }: { p: Product }) {
   const c = costState(p)
   const lines = costLines(p)
@@ -65,6 +66,8 @@ function CostCell({ p }: { p: Product }) {
             <Money value={line.cost} />
             <span className="text-xs text-text-3">{P.tagAvg}</span>
           </span>
+        ) : line.tag === "estimate" ? (
+          <RecipeCost key={i} cost={line.cost} second={i > 0} />
         ) : line.tag === "unknown" && c.kind === "missing" ? (
           <NoCostBadge key={i} />
         ) : (

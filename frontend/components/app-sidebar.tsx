@@ -113,13 +113,21 @@ function GroupFlyout({
 }: RowProps & { group: NavGroup; flyout: Flyout; setFlyout: React.Dispatch<React.SetStateAction<Flyout>> }) {
   const content = React.useRef<HTMLDivElement>(null)
   const timer = React.useRef<number | undefined>(undefined)
+  /** Pressed open: closing gives the focus back to the icon. The mouse passing by never moves it. */
+  const pressed = React.useRef(false)
   const by = flyout?.id === group.id ? flyout.by : null
   const holdsPage = group.items.some((item) => item.href === row.activeHref)
   const close = () => setFlyout((now) => (now?.id === group.id ? null : now))
+  const press = () => {
+    pressed.current = true
+    setFlyout({ id: group.id, by: "press" })
+  }
   const stay = () => window.clearTimeout(timer.current)
   const enter = (e: React.PointerEvent) => {
     stay()
-    if (e.pointerType === "mouse" && by == null) setFlyout({ id: group.id, by: "hover" })
+    if (e.pointerType !== "mouse" || by != null) return
+    pressed.current = false
+    setFlyout({ id: group.id, by: "hover" })
   }
   /** A moment to reach the list; one that was pressed open stays until it is closed. */
   const leave = () => {
@@ -130,7 +138,7 @@ function GroupFlyout({
 
   return (
     <SidebarMenuItem>
-      <Popover open={by != null} onOpenChange={(open) => (open ? setFlyout({ id: group.id, by: "press" }) : close())}>
+      <Popover open={by != null} onOpenChange={(open) => (open ? press() : close())}>
         <PopoverTrigger asChild>
           <SidebarMenuButton
             isActive={holdsPage}
@@ -141,7 +149,7 @@ function GroupFlyout({
               if (by !== "hover") return
               // Already there because of the mouse: the press keeps it instead of closing it.
               e.preventDefault()
-              setFlyout({ id: group.id, by: "press" })
+              press()
               content.current?.querySelector("a")?.focus()
             }}
           >
@@ -171,8 +179,7 @@ function GroupFlyout({
             if (by === "hover") e.preventDefault()
           }}
           onCloseAutoFocus={(e) => {
-            // Only give the focus back when it was in the list: the mouse passing by must not move it.
-            if (!content.current?.contains(document.activeElement)) e.preventDefault()
+            if (!pressed.current) e.preventDefault()
           }}
         >
           <span aria-hidden className="px-2 pt-1 pb-0.5 text-xs font-semibold text-sidebar-foreground/70">

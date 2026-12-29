@@ -22,6 +22,7 @@ import {
 } from "@/lib/reports"
 import { cn } from "@/lib/utils"
 import { P } from "@/components/products/copy"
+import { RecipeCost } from "@/components/products/recipe-cost"
 import { costLines, type CostLine } from "@/lib/product-cost"
 import { CheckLines } from "./check-line"
 import { R } from "./copy"
@@ -43,6 +44,10 @@ const profitTone = (v: number) => (v > 0 ? "text-profit" : v < 0 ? "text-loss" :
 /** Today's cost per unit, display only next to the frozen total_cost: the same rule as «محصولات», its first line (Q2: «ناقص» text, never a number). */
 function currentCost(r: ProductPerformance): CostLine {
   return costLines(r)[0]
+}
+
+function CurrentCost({ line }: { line: CostLine }) {
+  return line.tag === "estimate" ? <RecipeCost cost={line.cost} /> : P.costLineText(line)
 }
 
 function margin(r: ProductPerformance): string {
@@ -237,7 +242,7 @@ export function ProductsTab({
                     <Money value={r.total_cost} />
                   </td>
                   <td className={cn("text-end text-xs text-text-2", currentCost(r).tag === "incomplete" && "text-warn")}>
-                    {P.costLineText(currentCost(r))}
+                    <CurrentCost line={currentCost(r)} />
                   </td>
                   <td className={cn("text-end font-bold", profitTone(r.total_profit))}>
                     <Money value={r.total_profit} />
