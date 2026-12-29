@@ -166,6 +166,15 @@ def test_an_order_named_while_sazito_fails_is_read_later(puller, fake, conn):
     assert _ids(conn) == [3] and get_link(conn)["last_error"] is None
 
 
+def test_an_id_filter_that_is_ignored_does_not_read_the_whole_shop(puller, fake):
+    fake.orders = [raw_order(n, created=days_ago(20)) for n in range(1, 101)]
+    pages = fake._orders
+    fake._orders = lambda path, query, ok: pages(path, {**query, "filters": "[]"}, ok)
+    puller.announce(3)
+    _go(puller, 1)
+    assert len(fake.requests) == 1
+
+
 def test_an_order_named_again_while_it_is_read_is_read_again(puller, fake, conn, monkeypatch):
     fake.orders = [raw_order(3, created=days_ago(20))]
     puller.announce(3)
@@ -220,6 +229,15 @@ def test_a_429_is_obeyed_by_everyone(puller, fake, header, wait, blocked):
     puller.ask()
     puller.turn()
     assert len(fake.requests) > 1
+
+
+def test_a_429_is_obeyed_even_when_the_database_is_busy(puller, fake, monkeypatch):
+    monkeypatch.setattr(sazito_pull, "note_read", lambda *a: (_ for _ in ()).throw(RuntimeError()))
+    fake.failures = [(429, {"Retry-After": "7200"}, b"")]
+    _go(puller, 30)
+    assert puller.state()["next_read_in_seconds"] == 7200
+    with pytest.raises(ConflictError):
+        puller.ask()
 
 
 def test_a_wrong_key_is_told_and_is_not_no_orders(path, fake, conn, puller):

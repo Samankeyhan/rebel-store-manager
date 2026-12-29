@@ -167,8 +167,8 @@ class SazitoPuller(threading.Thread):
                 self._take(conn, "nightly" if nightly else "recent", {"start_date": since}, oldest=since)
         except SazitoError as error:
             log.warning("sazito: read failed code=%s", error.code)
+            self._wait_longer(error)  # first: what Sazito asks for holds even if the note cannot be written
             note_read(conn, error.code)
-            self._wait_longer(error)
             return
         if self._stop_event.is_set():
             return
@@ -189,6 +189,8 @@ class SazitoPuller(threading.Thread):
             with self._lock:
                 self._unreadable -= {order.get("id") for order in orders if isinstance(order, dict) and type(order.get("id")) is int}
                 self._unreadable |= broken
+            if announced:
+                break  # the ids asked for fit on one page; more would mean that Sazito did not apply the filter
         log.info("sazito: read kind=%s %s unreadable=%d", kind, " ".join(f"{k}={v}" for k, v in total.items()), len(self._unreadable))
 
     def _wait_longer(self, error: SazitoError | None) -> None:
@@ -197,9 +199,9 @@ class SazitoPuller(threading.Thread):
         self._failures += 1
         asked_for = min(error.retry_after or 0, LONGEST_ASKED) if error else 0
         with self._lock:
-            self._quiet_until = self._next = now + max(wait, asked_for)
             if error and (error.code == RATE_LIMITED or asked_for):
                 self._blocked_until = now + max(asked_for, 60)
+            self._quiet_until = self._next = max(now + wait, self._blocked_until)
 
 
 # ---------------------------------------------------------------- the one of the running app
