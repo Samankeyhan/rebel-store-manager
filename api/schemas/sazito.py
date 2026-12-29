@@ -13,21 +13,21 @@ IssueCode = Literal[
 ]
 
 
-class _Model(BaseModel):
+class _SazitoModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
 # ---------------------------------------------------------------- answers
 
 
-class IssueOut(_Model):
+class IssueOut(_SazitoModel):
     """BLOCK: solved elsewhere. ACCEPT: the manager says yes (`accept`). CHOOSE: the manager gives the value."""
 
     code: IssueCode
     kind: Literal["BLOCK", "ACCEPT", "CHOOSE"]
 
 
-class SazitoOrderRowOut(_Model):
+class SazitoOrderRowOut(_SazitoModel):
     sazito_id: int
     order_number: str
     placed_at: str
@@ -54,7 +54,7 @@ class SazitoOrderRowOut(_Model):
     issues: list[IssueOut]
 
 
-class SnapshotLineOut(_Model):
+class SnapshotLineOut(_SazitoModel):
     variant_id: int | None
     sazito_product_id: int | None
     sku: str | None
@@ -65,7 +65,7 @@ class SnapshotLineOut(_Model):
     total: Rial
 
 
-class SnapshotPaymentOut(_Model):
+class SnapshotPaymentOut(_SazitoModel):
     code: str | None
     title: str | None
     sub_type: str | None
@@ -74,7 +74,7 @@ class SnapshotPaymentOut(_Model):
     at: str
 
 
-class SnapshotOut(_Model):
+class SnapshotOut(_SazitoModel):
     """What Sazito said, as it was kept."""
 
     sazito_id: int
@@ -106,7 +106,7 @@ class SnapshotOut(_Model):
     lines: list[SnapshotLineOut]
 
 
-class DraftItemOut(_Model):
+class DraftItemOut(_SazitoModel):
     product_id: int
     quantity: int
     unit_price: Rial
@@ -114,12 +114,12 @@ class DraftItemOut(_Model):
     discount_reason_id: int | None
 
 
-class DraftOrderDiscountOut(_Model):
+class DraftOrderDiscountOut(_SazitoModel):
     amount: Rial
     reason_id: int | None
 
 
-class DraftSaleOut(_Model):
+class DraftSaleOut(_SazitoModel):
     """order_date: local "YYYY-MM-DD HH:MM"; paid_date: a local day."""
 
     order_date: str
@@ -141,13 +141,13 @@ class DraftLineOut(SnapshotLineOut):
     suggested_product_id: int | None
 
 
-class DraftDiscountOut(_Model):
+class DraftDiscountOut(_SazitoModel):
     label: str
     amount: Rial
     reason_id: int | None
 
 
-class TypedByHandOut(_Model):
+class TypedByHandOut(_SazitoModel):
     order_id: int
     invoice_number: str | None
     order_day: str
@@ -155,7 +155,7 @@ class TypedByHandOut(_Model):
     same_total: int
 
 
-class DraftOut(_Model):
+class DraftOut(_SazitoModel):
     """The sale a confirmation would record, and what still stops it."""
 
     issues: list[IssueOut]
@@ -167,7 +167,7 @@ class DraftOut(_Model):
     customer_owes: Rial
 
 
-class ChangeOut(_Model):
+class ChangeOut(_SazitoModel):
     """One thing that differs from the version the manager decided on; `lines` holds both lists."""
 
     field: str
@@ -175,7 +175,7 @@ class ChangeOut(_Model):
     after: int | str | list[str] | list[SnapshotLineOut] | None
 
 
-class SazitoOrderOut(_Model):
+class SazitoOrderOut(_SazitoModel):
     sazito_id: int
     order_number: str
     placed_at: str
@@ -195,7 +195,7 @@ class SazitoOrderOut(_Model):
     changes: list[ChangeOut]
 
 
-class SazitoStatusOut(_Model):
+class SazitoStatusOut(_SazitoModel):
     """The connection. `is_set_up` 0: this computer was given no key (every PC). last_error is a code: KEY_REFUSED, RATE_LIMITED,
     UNREACHABLE, BAD_ANSWER or HTTP_<status>; None once a read went well again."""
 
@@ -216,7 +216,7 @@ class SazitoStatusOut(_Model):
     attention_count: int
 
 
-class VariantOut(_Model):
+class VariantOut(_SazitoModel):
     variant_id: int
     sazito_product_id: int | None
     sku: str | None
@@ -227,27 +227,27 @@ class VariantOut(_Model):
     suggested_product_id: int | None
 
 
-class DiscountCodeOut(_Model):
+class DiscountCodeOut(_SazitoModel):
     code: str
     reason_id: int | None
     reason_name: str | None
 
 
-class PaymentTypeOut(_Model):
+class PaymentTypeOut(_SazitoModel):
     code: str
     title: str | None
     payment_method_id: int | None
     payment_method_name: str | None
 
 
-class WebhookOut(_Model):
+class WebhookOut(_SazitoModel):
     status: Literal["ok"] = "ok"
 
 
 # ---------------------------------------------------------------- requests
 
 
-class Seen(_Model):
+class Seen(_SazitoModel):
     """The version the screen showed; another one is 409 SAZITO_ORDER_CHANGED."""
 
     fingerprint: str
@@ -272,26 +272,26 @@ class SazitoIgnore(Seen):
     reason: str
 
 
-class VariantChoice(_Model):
+class VariantChoice(_SazitoModel):
     variant_id: StrictInt
     product_id: StrictInt | None
 
 
-class VariantChoices(_Model):
+class VariantChoices(_SazitoModel):
     choices: list[VariantChoice]
 
 
-class DiscountCodeChoice(_Model):
+class DiscountCodeChoice(_SazitoModel):
     code: str
     reason_id: StrictInt | None
 
 
-class PaymentTypeChoice(_Model):
+class PaymentTypeChoice(_SazitoModel):
     code: str
     payment_method_id: StrictInt | None
 
 
-class SazitoSettingsUpdate(_Model):
+class SazitoSettingsUpdate(_SazitoModel):
     """import_from: local "YYYY-MM-DD HH:MM" or a day (its midnight); null = take nothing. Omitted = unchanged."""
 
     import_from: str | None = None
