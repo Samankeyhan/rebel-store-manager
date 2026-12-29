@@ -19,7 +19,7 @@ export function LinePreview({ item, qty, total }: { item: PreviewItem | null; qt
   const stock = item.stock ?? 0
   const { unit, after } = purchaseLinePreview(item, qty, total)
   const service = item.kind === "service"
-  const now = item.cost == null || (item.kind !== "product" && item.cost === 0) ? U.noCost : price(item.cost)
+  const now = item.cost == null || (item.kind !== "product" && item.cost === 0) ? U.noCost : formatUnitCost(item.cost, item.costPer)
 
   if (service) {
     return (
@@ -44,10 +44,10 @@ export function LinePreview({ item, qty, total }: { item: PreviewItem | null; qt
       <span className="flex items-center justify-between gap-3 tabular-nums">
         <span className="text-text-2">{U.avgNow}</span>
         <span className="flex items-center gap-1.5">
-          <span>{now}</span>
+          <span className="whitespace-nowrap">{now}</span>
           {/* current → after in reading order: in RTL the chevron points left. */}
           <ChevronLeft className="size-4 text-text-3" aria-hidden />
-          <b>{price(after)}</b>
+          <b className="whitespace-nowrap">{price(after)}</b>
         </span>
       </span>
       <span className="text-xs text-text-3 tabular-nums">

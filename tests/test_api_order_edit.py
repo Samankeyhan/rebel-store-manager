@@ -124,7 +124,7 @@ def test_patch_sets_a_kit_and_the_preview_lists_its_stock(client, order):
     assert body["figures"]["packaging_cost"] == {"before": 0, "after": 2_000}
     assert body["stock"] == [{"item_type": "MATERIAL", "item_id": material_id, "name": "Fictional kit box",
                               "unit": "piece", "out": 1.0, "returned": 0.0, "unit_cost_before": 2_000,
-                              "unit_cost_after": 2_000, "counted_on": None,
+                              "unit_cost_after": 2_000, "cost_per": 1, "counted_on": None,
                               "reasons": {"PACKAGING": {"out": 1.0, "returned": 0.0}}}]
     response = client.patch(f"/orders/{order['id']}", json={"packaging_kit_id": kit_id})
     assert response.status_code == 200, response.text

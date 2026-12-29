@@ -335,6 +335,8 @@ def test_every_numeric_column_is_classified(tmp_path):
         "order_discount_bps", "default_bps", "order_discount_reason_id", "discount_reason_id",
         # 022 (users)
         "user_id", "must_change_password",
+        # 023 (units): how many units a cost is the price of
+        "cost_per",
     }
     db_path = tmp_path / "shop.db"
     init_db(str(db_path))
