@@ -92,7 +92,8 @@ export const P = {
   fromRecipe: "هنگام فروش از دستور تولید", // NEW
   // NEW: which cost a product shows. The estimate is display only — the real cost is frozen again at the moment of sale.
   tagAvg: "میانگین موجودی",
-  tagEstimate: "برآورد از دستور تولید",
+  tagEstimate: "بهای ساخت با دستور فعلی", // NEW
+  unusedAverage: (cost: number) => `میانگین آخرین موجودی: ${formatMoney(cost)} (تا موجودی صفر است در فروش به کار نمی‌رود)`, // NEW
   costUnknown: "نامشخص",
   costIncomplete: (names: string[]) => `ناقص: بهای ${names.map((n) => `‹${n}›`).join("، ")} ثبت نشده`,
   costLineText: (line: CostLine): string =>
@@ -110,7 +111,7 @@ export const P = {
   deactivate: "غیرفعال کردن",
   reactivate: "فعال کردن دوباره", // NEW
   productsFootnote:
-    "بهای تمام‌شده میانگین موزون است و از «تولید» و «خرید» به‌روز می‌شود. محصولات حذف نمی‌شوند؛ غیرفعال‌سازی سوابق فروش را حفظ می‌کند.",
+    "بهای تمام‌شده میانگین موزون است و از «تولید» و «خرید» به‌روز می‌شود؛ برای محصول «ساخت هنگام فروش» که موجودی ندارد، بهای ساخت با دستور فعلی نشان داده می‌شود. محصولات حذف نمی‌شوند؛ غیرفعال‌سازی سوابق فروش را حفظ می‌کند.",
 
   // materials table
   colMatName: "نام",

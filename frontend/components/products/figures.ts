@@ -49,7 +49,7 @@ export function unitLabel(unit: string): string {
 
 // Which cost a product shows (stored average, recipe estimate, «ناقص», «نامشخص») lives in lib/product-cost.ts, where
 // `npm test` covers it. Same rule as record-sale's V3-MTO-stock for what can't be sold.
-export { costLines, costState } from "@/lib/product-cost"
+export { costLines, costState, unusedAverage } from "@/lib/product-cost"
 export type { CostLine, CostState } from "@/lib/product-cost"
 
 /** Inventory value for display (design 05 «ارزش موجودی»); services have none. */

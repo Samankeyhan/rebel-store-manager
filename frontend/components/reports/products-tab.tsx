@@ -40,9 +40,9 @@ const firstDir = (key: ProductSortKey): SortDir => (key === "name" ? "asc" : "de
 
 const profitTone = (v: number) => (v > 0 ? "text-profit" : v < 0 ? "text-loss" : "text-text-3")
 
-/** Today's cost per unit, display only next to the frozen total_cost: stored average, else the recipe estimate (Q2: «ناقص» text, never a number). */
+/** Today's cost per unit, display only next to the frozen total_cost: the same rule as «محصولات», its first line (Q2: «ناقص» text, never a number). */
 function currentCost(r: ProductPerformance): CostLine {
-  return costLines({ ...r, made_to_order: 0, current_stock: 0 })[0]
+  return costLines(r)[0]
 }
 
 function margin(r: ProductPerformance): string {

@@ -9941,6 +9941,10 @@ export interface components {
             consignment_revenue: number;
             /** Unit Cost */
             unit_cost: number | null;
+            /** Made To Order */
+            made_to_order: number;
+            /** Current Stock */
+            current_stock: number;
             /** Recipe Cost */
             recipe_cost: number | null;
             /**

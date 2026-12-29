@@ -217,6 +217,16 @@ on a copy of the database first, and the update goes on only if everything passe
   data** from right before the last update, so **everything entered since is lost** from the app; the database of now is kept in
   `data/backups/pre-update`. It asks first, and it works only for the last update.
 
+### Once: the update «menu groups»
+
+No database change and no change of any amount: the steps at the top of this section, nothing more (`rebel-update --rehearse` first, if you like).
+Afterwards everybody refreshes the page once (F5), on every PC and phone, to get the new menu. A tab that was open keeps working until then.
+
+- The menu has groups. Which ones are open is remembered on each device; the group of the page you are on opens by itself.
+- The red number on «فروش» and «در انتظار متریال» is how many orders wait for materials.
+- «محصولات» and the product report show, for a «ساخت هنگام فروش» product with no stock, what it costs to make today instead of the average of its last units.
+  Nothing stored has changed; the drawer of the product still names the old average.
+
 ### Once: the update «units and ink»
 
 It counts the ink in ml and the shrink wrap and the adhesive bag in grams, and then halves the ink in the recipes. No amount of money changes in the update.

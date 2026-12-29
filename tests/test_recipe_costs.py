@@ -139,6 +139,17 @@ def test_performance_rows_carry_the_estimate_and_the_frozen_totals_do_not_move(t
     assert row["recipe_cost"] == 5_000 and row["recipe_cost_status"] == "COMPLETE" and row["unit_cost"] is None
 
 
+def test_performance_rows_say_the_stock_and_kind_of_the_product_today(test_db):
+    normal, made = _product(test_db, "Poster", made_to_order=False), _product(test_db, "Album")
+    cd = add_material(test_db, "Blank CD", "STOCK", 1_000, initial_stock=10)
+    add_recipe_item(test_db, made, cd, 1)
+    test_db.execute("UPDATE products SET unit_cost = 700, current_stock = 5 WHERE id = ?", (normal,))
+    lines = [{"product_id": p, "quantity": 2, "unit_price": 570_000} for p in (normal, made)]
+    record_order(test_db, "IN_PERSON", lines, payment_method_id=sale_method(test_db))
+    rows = {r["product_id"]: (r["made_to_order"], r["current_stock"], r["unit_cost"]) for r in get_product_performance(test_db)}
+    assert rows == {normal: (0, 3, 700), made: (1, 0, None)}
+
+
 # ------------------------------------------------------------------------------- API
 
 
@@ -182,4 +193,5 @@ def test_api_products_and_report_expose_the_fields(api):
     assert report["recipe_cost"] == 1_500 and report["recipe_cost_status"] == "COMPLETE"
     assert report["recipe_cost_missing"] == [] and report["unit_cost"] is None
     assert report["total_cost"] == 1_500
+    assert (report["made_to_order"], report["current_stock"]) == (1, 0)  # what decides which cost the screen shows
     assert client.get("/catalog").json()["products"][0]["recipe_cost"] == 1_500

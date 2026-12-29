@@ -305,13 +305,14 @@ def get_product_performance(
     """
 
     rows = conn.execute(query, params).fetchall()
-    # Display only, next to the frozen cost: today's stored cost and recipe estimate. Never part of the totals.
+    # Display only, next to the frozen cost: today's stored cost and recipe estimate, and what decides which of the two
+    # the screen shows (section 13). Never part of the totals.
     from db.recipes import recipe_costs
 
     current = recipe_costs(conn, [row["product_id"] for row in rows])
     stored = {
-        r["id"]: r["unit_cost"]
-        for r in conn.execute("SELECT id, unit_cost FROM products")
+        r["id"]: {"unit_cost": r["unit_cost"], "made_to_order": r["made_to_order"], "current_stock": r["current_stock"]}
+        for r in conn.execute("SELECT id, unit_cost, made_to_order, current_stock FROM products")
     }
     return [
         {
@@ -323,7 +324,7 @@ def get_product_performance(
             "total_profit": row["total_revenue"] - row["total_cost"],
             "consignment_units": row["consignment_units"],
             "consignment_revenue": row["consignment_revenue"],
-            "unit_cost": stored.get(row["product_id"]),
+            **stored[row["product_id"]],
             **current[row["product_id"]],
         }
         for row in rows

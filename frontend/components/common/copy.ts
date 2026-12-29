@@ -3,7 +3,8 @@
  */
 
 import { currencyLabel, decimalPlaces, type MoneyInputError } from "../../lib/money.ts"
-import { toPersianDigits } from "../../lib/persian-numbers.ts"
+import type { NavCounter } from "../../lib/nav-counts.ts"
+import { formatNumber, toPersianDigits } from "../../lib/persian-numbers.ts"
 
 export const M = {
   previewNoConnection: "اتصال به سرور برقرار نشد. داده‌های شما سالم است؛ دوباره تلاش کنید.", // NEW
@@ -22,6 +23,17 @@ export const M = {
   tooLarge: "این مبلغ بیش از حد بزرگ است", // NEW
   reenter: "این مبلغ را دوباره وارد کنید.", // NEW
   errorCode: "کد خطا:", // NEW
+}
+
+/** The side menu; its items are in lib/nav.ts. */
+export const N = {
+  menu: "منوی اصلی", // NEW
+  menuHelp: "صفحه‌های برنامه", // NEW
+  toggleMenu: "باز و بسته کردن منو", // NEW
+  /** What a screen reader says for the number beside an item. */
+  counters: {
+    awaiting: (n: number) => `${formatNumber(n)} سفارش منتظر متریال`, // NEW
+  } satisfies Record<NavCounter, (n: number) => string>,
 }
 
 /** The question before stock that waiting orders need is taken (accounting-rules section 25). */

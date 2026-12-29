@@ -16,14 +16,14 @@ export type CostInput = {
 export type Estimate = { kind: "complete"; cost: number } | { kind: "incomplete"; missing: string[] }
 
 export type CostState =
-  /** A stored weighted average exists. */
+  /** A stored weighted average exists, and it is what a sale takes. */
   | { kind: "known"; cost: number; estimate: Estimate | null }
-  /** Made-to-order with no finished stock: each sale is costed from the recipe at sale time. */
+  /** Made-to-order with no finished stock: each sale is costed from the recipe, whatever average the last units left behind. */
   | { kind: "fromRecipe"; estimate: Estimate | null }
   /** Can't be sold until a cost exists (accounting §7 / §13). */
   | { kind: "missing"; estimate: Estimate | null }
 
-/** One line of cost text. «میانگین موجودی» = avg, «برآورد از دستور تولید» = estimate, «ناقص: …» = incomplete, «نامشخص» = unknown. */
+/** One line of cost text. «میانگین موجودی» = avg, «بهای ساخت با دستور فعلی» = estimate, «ناقص: …» = incomplete, «نامشخص» = unknown. */
 export type CostLine =
   | { tag: "avg"; cost: number }
   | { tag: "estimate"; cost: number }
@@ -43,15 +43,15 @@ export function estimateOf(p: CostInput): Estimate | null {
  */
 export function costState(p: CostInput): CostState {
   const estimate = estimateOf(p)
-  if (p.unit_cost != null) return { kind: "known", cost: p.unit_cost, estimate }
   if (p.made_to_order && p.current_stock === 0) return { kind: "fromRecipe", estimate }
+  if (p.unit_cost != null) return { kind: "known", cost: p.unit_cost, estimate }
   return { kind: "missing", estimate }
 }
 
 /**
  * The cost text lines for a product: the stored average when there is one, otherwise the recipe estimate, an
- * «ناقص» note when a recipe material has no cost, or «نامشخص». A made-to-order product with finished stock and a
- * stored average shows both.
+ * «ناقص» note when a recipe material has no cost, or «نامشخص». A made-to-order product shows its average only while
+ * it has finished stock, with the recipe estimate under it; with none it shows the recipe estimate alone.
  */
 export function costLines(p: CostInput): CostLine[] {
   const state = costState(p)
@@ -61,6 +61,11 @@ export function costLines(p: CostInput): CostLine[] {
   const lines: CostLine[] = [{ tag: "avg", cost: state.cost }]
   if (p.made_to_order && p.current_stock > 0 && state.estimate != null) lines.push(estimateLine(state.estimate))
   return lines
+}
+
+/** The average that costLines leaves out: no sale takes it, but «اصلاح بها» edits it and a stock count may still use it. */
+export function unusedAverage(p: CostInput): number | null {
+  return costState(p).kind === "fromRecipe" ? p.unit_cost : null
 }
 
 /** Record-sale / stocktake: the recipe cost to prefill a required cost with — only a COMPLETE recipe offers one. */

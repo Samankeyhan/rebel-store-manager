@@ -148,8 +148,11 @@ class ProductPerformanceOut(BaseModel):
     # The consignment part of units_sold and total_revenue.
     consignment_units: int
     consignment_revenue: Rial
-    # Display only, next to the frozen total_cost: today's stored cost and recipe estimate (not in any total).
+    # Display only, next to the frozen total_cost: today's stored cost and recipe estimate (not in any total), and
+    # today's stock and kind of product, which decide the one that is shown (accounting-rules section 13).
     unit_cost: Rial | None
+    made_to_order: int
+    current_stock: int
     recipe_cost: Rial | None
     recipe_cost_status: Literal["NONE", "INCOMPLETE", "COMPLETE"]
     recipe_cost_missing: list[MissingMaterialOut]

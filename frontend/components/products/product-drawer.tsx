@@ -21,7 +21,7 @@ import { DrawerShell, FieldError, SaveError, Switch, textInputClass } from "./dr
 import { nameDuplicateMessage } from "@/components/common/copy"
 import { duplicateEntity, isNameDuplicate } from "@/lib/error-codes"
 import { CategoryPicker } from "./category-picker"
-import { costLines, costState } from "./figures"
+import { costLines, costState, unusedAverage } from "./figures"
 import { prefillCost } from "@/lib/product-cost"
 import { canSetProductCost } from "@/lib/set-cost"
 import { CorrectCostButton, SetCostField } from "./set-cost"
@@ -204,6 +204,7 @@ export function ProductDrawer({
   }
 
   const cost = product ? costState({ ...product, made_to_order: madeToOrder ? 1 : 0 }) : null
+  const leftover = product ? unusedAverage({ ...product, made_to_order: madeToOrder ? 1 : 0 }) : null
   const anyBusy = busy || mtoBusy
 
   return (
@@ -325,6 +326,7 @@ export function ProductDrawer({
             </span>
           ))}
           {cost.kind === "fromRecipe" && <span className="text-xs text-text-3">{P.fromRecipe}</span>}
+          {leftover != null && <span className="text-xs text-text-3 tabular-nums">{P.unusedAverage(leftover)}</span>}
           {cost.kind === "missing" && (
             <span className="flex items-start gap-1.5 text-xs font-medium text-loss">
               <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />

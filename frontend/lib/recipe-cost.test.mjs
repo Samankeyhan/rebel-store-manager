@@ -2,7 +2,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { blendUnitCost, recipeBatchTotal, recipeMissing } from "./costing.ts"
-import { costLines, costState, materialsWithoutCost, prefillCost } from "./product-cost.ts"
+import { costLines, costState, materialsWithoutCost, prefillCost, unusedAverage } from "./product-cost.ts"
 
 const unit = (quantity_needed, material_unit_cost) => ({ quantity_needed, cost_basis: "PER_UNIT", material_unit_cost })
 const batch = (quantity_needed, material_unit_cost) => ({ quantity_needed, cost_basis: "PER_BATCH", material_unit_cost })
@@ -64,6 +64,27 @@ test("costLines: a made-to-order product with finished stock shows both", () => 
   assert.deepEqual(costLines(p), [{ tag: "avg", cost: 700 }, { tag: "estimate", cost: 900 }])
   // A normal product with a stored average shows only the average.
   assert.deepEqual(costLines({ ...p, made_to_order: 0 }), [{ tag: "avg", cost: 700 }])
+})
+
+test("a made-to-order product with no stock shows what a sale costs today, never the average its last units left", () => {
+  const p = product({ unit_cost: 2_285_420, made_to_order: 1, recipe_cost: 1_877_354, recipe_cost_status: "COMPLETE" })
+  assert.deepEqual(costLines(p), [{ tag: "estimate", cost: 1_877_354 }])
+  assert.equal(costState(p).kind, "fromRecipe")
+  assert.equal(unusedAverage(p), 2_285_420) // the drawer still names it
+  // One unit back in stock: the average again, first.
+  assert.deepEqual(costLines({ ...p, current_stock: 1 })[0], { tag: "avg", cost: 2_285_420 })
+  assert.equal(unusedAverage({ ...p, current_stock: 1 }), null)
+  // A recipe that cannot be costed says so; it does not fall back to the old average.
+  const missing = { ...p, recipe_cost: null, recipe_cost_status: "INCOMPLETE", recipe_cost_missing: [{ id: 4, name: "Sticker" }] }
+  assert.deepEqual(costLines(missing), [{ tag: "incomplete", missing: ["Sticker"] }])
+  assert.deepEqual(costLines({ ...p, recipe_cost: null, recipe_cost_status: "NONE" }), [{ tag: "unknown" }])
+})
+
+test("a normal product with no stock keeps showing its average", () => {
+  const p = product({ unit_cost: 700, recipe_cost: 900, recipe_cost_status: "COMPLETE" })
+  assert.deepEqual(costLines(p), [{ tag: "avg", cost: 700 }])
+  assert.equal(costState(p).kind, "known")
+  assert.equal(unusedAverage(p), null)
 })
 
 test("costState keeps the sale rules: the estimate never makes a no-cost product sellable", () => {

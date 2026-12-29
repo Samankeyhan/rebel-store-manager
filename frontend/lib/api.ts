@@ -12,6 +12,7 @@ import type { components } from "@/lib/api-types"
 import type { ErrorCode } from "@/lib/error-codes"
 import { refusalMessage } from "@/lib/refusal-text"
 import { waitingBody, waitingStatus } from "@/lib/awaiting"
+import { setNavCount } from "@/lib/nav-counts"
 import { askForLogin, csrfHeaders, currentUser, getSession, setSession, writeIsForbidden, type Me } from "@/lib/session"
 import { askBeforeTaking, TAKE_HEADER, type WantedOrder } from "@/lib/take-waiting"
 
@@ -394,9 +395,11 @@ export function stockCheck(body: StockCheckBody): Promise<StockCheck> {
 export type AwaitingList = Schemas["AwaitingOut"]
 export type AwaitingOrder = Schemas["AwaitingOrderOut"]
 
-/** The orders waiting for materials, oldest first, with `fifo_fulfillable` (can be sent, going oldest first). */
-export function getAwaiting(): Promise<AwaitingList> {
-  return apiFetch<AwaitingList>("/orders/awaiting")
+/** The orders waiting for materials, oldest first, with `fifo_fulfillable` (can be sent, going oldest first). Its count is the menu's too. */
+export async function getAwaiting(): Promise<AwaitingList> {
+  const list = await apiFetch<AwaitingList>("/orders/awaiting")
+  setNavCount("awaiting", list.summary.count)
+  return list
 }
 
 export type ShoppingList = Schemas["ShoppingListOut"]
