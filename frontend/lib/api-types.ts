@@ -5519,6 +5519,10 @@ export interface components {
              * @description Integer Rial (the stored unit; Toman = Rial ÷ 10 is display only)
              */
             customer_owes: number;
+            /** Is Clean */
+            is_clean: number;
+            /** Suggested Packaging Kit Id */
+            suggested_packaging_kit_id: number | null;
         };
         /**
          * DraftSaleOut
@@ -11819,6 +11823,8 @@ export interface components {
             units: number;
             /** Issues */
             issues: components["schemas"]["IssueOut"][];
+            /** Is Clean */
+            is_clean: number;
         };
         /** SazitoOrderWrongStateDetails */
         SazitoOrderWrongStateDetails: {

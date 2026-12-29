@@ -33,6 +33,7 @@ export const N = {
   /** What a screen reader says for the number beside an item. */
   counters: {
     awaiting: (n: number) => `${formatNumber(n)} سفارش منتظر متریال`, // NEW
+    sazito: (n: number) => `${formatNumber(n)} سفارش سازیتو منتظر بررسی`, // NEW
   } satisfies Record<NavCounter, (n: number) => string>,
 }
 

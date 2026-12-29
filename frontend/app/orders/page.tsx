@@ -1,11 +1,11 @@
 import { Suspense } from "react"
-import { OrdersList } from "@/components/orders/list/orders-list"
+import { OrdersPage } from "@/components/orders/list/orders-page"
 
 // useSearchParams needs a Suspense boundary in a static export.
-export default function OrdersPage() {
+export default function Page() {
   return (
     <Suspense>
-      <OrdersList />
+      <OrdersPage />
     </Suspense>
   )
 }

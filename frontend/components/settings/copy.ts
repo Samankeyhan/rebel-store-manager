@@ -15,6 +15,7 @@ export const S = {
   navShip: "ارسال و کانال‌ها",
   navPost: "تخمین هزینه پست",
   navGeneral: "عمومی", // NEW
+  navSazito: "سازیتو", // NEW
   navBackup: "پشتیبان‌گیری", // NEW
 
   // [4] backups (docs/RUNNING.md)

@@ -13,6 +13,15 @@ test("the waiting orders are counted on «در انتظار متریال» and o
   for (const id of ["stock", "buying", "money", "admin"]) assert.deepEqual(countsOf(group(id), { awaiting: 3 }), [])
 })
 
+test("Sazito's orders that wait show on «سفارش‌ها», and beside the other number on «فروش»", () => {
+  const orders = NAV_ITEMS.filter((i) => i.href === "/orders")
+  assert.deepEqual(countsOf(orders, { awaiting: 3, sazito: 2 }), [{ counter: "sazito", count: 2 }])
+  assert.deepEqual(countsOf(group("sales"), { awaiting: 3, sazito: 2 }), [
+    { counter: "sazito", count: 2 },
+    { counter: "awaiting", count: 3 },
+  ])
+})
+
 test("0 and unknown show nothing", () => {
   assert.deepEqual(countsOf(waiting, { awaiting: 0 }), [])
   assert.deepEqual(countsOf(waiting, {}), [])

@@ -10,6 +10,7 @@ from db.errors import AppError, ConflictError, ErrorCode, InsufficientStockError
 from db.order_edits import edit_order
 from db.order_voids import correct_order, void_order
 from db.orders import get_order, record_order
+from db.packaging import create_kit, deactivate_kit
 from db.products import deactivate_product
 from db.reports import get_profit_and_loss
 from db.sazito_mapping import (
@@ -17,7 +18,7 @@ from db.sazito_mapping import (
 )
 from db.sazito_orders import (
     confirm_sazito_order, count_waiting, get_sazito_order, ignore_sazito_order, link_to_order, list_sazito_orders, mark_handled,
-    put_back, receive_orders,
+    put_back, receive_orders, suggest_kit,
 )
 from tests.helpers import sale_method
 from tests.sazito_shop import NUMBER, PRIVATE, line, raw_order, reason, receive, sazito_shop
@@ -372,3 +373,46 @@ def test_check_t_sees_a_broken_link_and_a_touched_snapshot(test_db, shop):
     snapshot = json.loads(test_db.execute("SELECT snapshot FROM sazito_orders").fetchone()[0]) | {"total": 1}
     test_db.execute("UPDATE sazito_orders SET snapshot = ?", (json.dumps(snapshot),))
     assert [f.field for f in _t(test_db).fails] == ["fingerprint"]
+
+
+# ---------------------------------------------------------------- the suggested packaging, and a clean order
+
+
+def _packed(conn, product_id: int, units: int, kit_id: int | None, day: str, channel: str = "WEBSITE", **more) -> int:
+    return record_order(
+        conn, channel, [{"product_id": product_id, "quantity": units, "unit_price": 300_000}], status="PAID", packaging_kit_id=kit_id,
+        payment_method_id=sale_method(conn), customer_name="Someone Else", order_date=day, **more,
+    )
+
+
+def test_the_kit_is_suggested_by_how_orders_of_that_size_were_packed(test_db, shop):
+    small, middle, large = (create_kit(test_db, name) for name in ("Sample small", "Sample middle", "Sample large"))
+    assert suggest_kit(test_db, 1) is None  # nothing to learn from
+    for units, kit, day in ((1, small, "2026-12-01"), (1, small, "2026-12-02"), (1, large, "2026-12-03"), (3, middle, "2026-12-04"),
+                            (1, None, "2026-12-05"), (1, None, "2026-12-05"), (1, None, "2026-12-05")):
+        _packed(test_db, shop["tape"], units, kit, day)
+    for _ in range(3):  # another channel is packed in its own way
+        _packed(test_db, shop["tape"], 1, middle, "2026-12-06", channel="INSTAGRAM")
+    assert [suggest_kit(test_db, n) for n in (1, 2, 3, 9)] == [small, middle, middle, middle]  # 2 is as near to 1 as to 3
+    voided = [_packed(test_db, shop["tape"], 3, large, "2026-12-07") for _ in range(2)]
+    assert suggest_kit(test_db, 3) == large
+    for order_id in voided:
+        void_order(test_db, order_id, "typed twice")
+    assert suggest_kit(test_db, 3) == middle
+    _packed(test_db, shop["tape"], 3, large, "2026-12-08")
+    assert suggest_kit(test_db, 3) == large  # level: the latest one
+    deactivate_kit(test_db, large)
+    assert suggest_kit(test_db, 3) == middle
+
+
+def test_an_order_is_clean_only_when_nothing_needs_a_look(test_db, shop):
+    kit = create_kit(test_db, "Sample small")
+    _packed(test_db, shop["tape"], 1, kit, "2026-12-01")
+    order = receive(test_db, raw_order())
+    assert (order["draft"]["is_clean"], order["draft"]["suggested_packaging_kit_id"]) == (0, kit)
+    order = receive(test_db, raw_order(), {901: shop["tape"]})
+    assert order["draft"]["issues"] == [] and order["draft"]["is_clean"] == 1
+    receive(test_db, raw_order(502, paid=100_000))
+    assert {row["sazito_id"]: row["is_clean"] for row in list_sazito_orders(test_db)} == {501: 1, 502: 0}
+    _confirm(test_db, order)
+    assert list_sazito_orders(test_db, "confirmed")[0]["is_clean"] == 0  # nothing left to confirm

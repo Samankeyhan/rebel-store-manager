@@ -22,7 +22,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { getAwaiting } from "@/lib/api"
+import { getAwaiting, getSazitoStatus } from "@/lib/api"
 import { APP_NAME } from "@/lib/brand"
 import { NAV_MENU, findNavGroup, findNavItem, isGroup, menuFor, type NavGroup, type NavItem } from "@/lib/nav"
 import { countsOf, getNavCounts, getServerNavCounts, setNavCount, subscribeNavCounts, type NavCounts } from "@/lib/nav-counts"
@@ -43,6 +43,9 @@ function useNavCounts(pathname: string): NavCounts {
     getAwaiting().catch(() => {
       if (current) setNavCount("awaiting", null)
     })
+    getSazitoStatus().catch(() => {
+      if (current) setNavCount("sazito", null)
+    })
     return () => {
       current = false
     }
@@ -50,16 +53,24 @@ function useNavCounts(pathname: string): NavCounts {
   return React.useSyncExternalStore(subscribeNavCounts, getNavCounts, getServerNavCounts)
 }
 
+/** Two numbers beside one another (a closed group) each carry the icon of their item, so they can be told apart. */
 function CountBadges({ items, counts }: { items: NavItem[]; counts: NavCounts }) {
-  return countsOf(items, counts).map(({ counter, count }) => (
+  const shown = countsOf(items, counts)
+  return shown.map(({ counter, count }) => (
     <span
       key={counter}
-      className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-sidebar-primary px-1.5 text-xs font-bold text-sidebar-primary-foreground tabular-nums"
+      title={N.counters[counter](count)}
+      className="flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-full bg-sidebar-primary px-1.5 text-xs font-bold text-sidebar-primary-foreground tabular-nums"
     >
+      {shown.length > 1 && <CounterIcon item={items.find((item) => item.counter === counter)} />}
       <span aria-hidden>{formatNumber(count)}</span>
       <span className="sr-only">{N.counters[counter](count)}</span>
     </span>
   ))
+}
+
+function CounterIcon({ item }: { item: NavItem | undefined }) {
+  return item ? <item.icon aria-hidden className="size-3!" /> : null
 }
 
 type RowProps = { counts: NavCounts; activeHref: string | undefined; onNavigate: () => void }

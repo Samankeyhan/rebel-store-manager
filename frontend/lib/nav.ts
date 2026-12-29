@@ -52,7 +52,7 @@ export const NAV_MENU: NavEntry[] = [
     title: "فروش", // NEW
     icon: ShoppingBag,
     items: [
-      { href: "/orders", title: "سفارش‌ها", icon: ReceiptText },
+      { href: "/orders", title: "سفارش‌ها", icon: ReceiptText, counter: "sazito" },
       { href: "/orders/awaiting", title: "در انتظار متریال", icon: Hourglass, counter: "awaiting" },
       { href: "/consignment", title: "امانی", icon: Handshake },
       { href: "/postage", title: "ارسال پستی", icon: Mail },

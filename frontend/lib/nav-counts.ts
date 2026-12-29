@@ -1,10 +1,10 @@
 /**
- * The numbers beside menu items (`counter` in lib/nav.ts). Whoever loads the figure puts it here (`getAwaiting` in lib/api.ts
- * does), so the menu follows the page: it changes as soon as the waiting page has sent an order.
+ * The numbers beside menu items (`counter` in lib/nav.ts). Whoever loads the figure puts it here (`getAwaiting` and
+ * `getSazitoStatus` in lib/api.ts do), so the menu follows the page: it changes as soon as the waiting page has sent an order.
  * No React and no imports, so `npm test` can run it.
  */
 
-export type NavCounter = "awaiting"
+export type NavCounter = "awaiting" | "sazito"
 /** A counter that is absent is unknown: not loaded yet, or the request failed. */
 export type NavCounts = Readonly<Partial<Record<NavCounter, number>>>
 

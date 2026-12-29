@@ -21,6 +21,7 @@ from db.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from db.names import name_key, stored_form
 from db.order_discount import customer_total_sql
 from db.orders import record_order
+from db.payment_methods import PAID_STATUSES
 from db.products import get_product
 from db.sazito_mapping import _products_by_name, get_link, remember, suggest_product
 from db.sazito_snapshot import FAILED, STATUSES, adds_up, changes, dump, fingerprint, read_order, shown
@@ -221,6 +222,30 @@ def _paid_day(conn: sqlite3.Connection, snapshot: dict) -> str:
     return max([placed, *(local_day(payment["at"], conn) for payment in snapshot["payments"])]).isoformat()
 
 
+def suggest_kit(conn: sqlite3.Connection, units: int) -> int | None:
+    """The active kit most paid website orders with this many items were packed in (the latest one when two are level); without such an
+    order, that of the nearest number, the larger one first. Only a suggestion: the manager's choice is what is recorded."""
+    row = conn.execute(
+        f"""
+        SELECT kit_id FROM (
+            SELECT o.packaging_kit_id AS kit_id, SUM(i.quantity) AS units, o.order_date AS moment
+            FROM orders o JOIN order_items i ON i.order_id = o.id JOIN packaging_kits k ON k.id = o.packaging_kit_id
+            WHERE o.channel = ? AND o.status IN ({', '.join('?' * len(PAID_STATUSES))}) AND k.is_active = 1
+            GROUP BY o.id
+        )
+        GROUP BY units, kit_id ORDER BY ABS(units - ?), units DESC, COUNT(*) DESC, MAX(moment) DESC, kit_id LIMIT 1
+        """,
+        (WEBSITE, *PAID_STATUSES, units),
+    ).fetchone()
+    return row["kit_id"] if row else None
+
+
+def is_clean(plan: dict) -> bool:
+    """Is there nothing about this order that a person must look at? The one test of it (a `draft`), for the screens and for anything
+    that would ever confirm by itself. Stock is not part of it: `record_order` decides that at the moment of the sale."""
+    return not plan["issues"]
+
+
 def draft(conn: sqlite3.Connection, snapshot: dict) -> dict:
     """The sale this order would become, and what still stops it: {issues: [{code, kind}], sale, lines, discounts, typed_by_hand}."""
     link = get_link(conn)
@@ -292,17 +317,19 @@ def list_sazito_orders(conn: sqlite3.Connection, view: str = "new") -> list[dict
     result = []
     for row in rows:
         snapshot = json.loads(row["snapshot"])
+        plan = draft(conn, snapshot) if row["state"] == "NEW" else None
         result.append({
             **{name: row[name] for name in _COLUMNS},
             **{name: snapshot[name] for name in ("customer_name", "city", "province", "total", "paid", "edits")},
             "units": sum(line["quantity"] for line in snapshot["lines"]),
-            "issues": draft(conn, snapshot)["issues"] if row["state"] == "NEW" else [],
+            "issues": plan["issues"] if plan else [],
+            "is_clean": int(plan is not None and is_clean(plan)),
         })
     return result
 
 
 def count_waiting(conn: sqlite3.Connection) -> dict:
-    """{new, attention}: what the menu shows beside «سفارش‌های سازیتو»."""
+    """{new, attention}: what the tab «از سازیتو» and the menu show."""
     return {
         view: conn.execute(f"SELECT COUNT(*) FROM sazito_orders WHERE {VIEWS[view]}").fetchone()[0] for view in ("new", "attention")
     }
@@ -312,10 +339,14 @@ def get_sazito_order(conn: sqlite3.Connection, sazito_id: int) -> dict:
     """One order with everything the review needs: the snapshot, the draft while it is NEW, and what changed since the decision."""
     row = _row(conn, sazito_id)
     snapshot = json.loads(row["snapshot"])
+    plan = draft(conn, snapshot) if row["state"] == "NEW" else None
+    if plan:
+        plan["is_clean"] = int(is_clean(plan))
+        plan["suggested_packaging_kit_id"] = suggest_kit(conn, sum(line["quantity"] for line in snapshot["lines"]))
     return {
         **{name: row[name] for name in _COLUMNS},
         "snapshot": shown(snapshot),
-        "draft": draft(conn, snapshot) if row["state"] == "NEW" else None,
+        "draft": plan,
         "changes": changes(json.loads(row["decided_snapshot"]), snapshot) if row["state"] != "NEW" else [],
     }
 

@@ -402,6 +402,101 @@ export async function getAwaiting(): Promise<AwaitingList> {
   return list
 }
 
+// --- The web shop's orders («از سازیتو» on the orders page, «سازیتو» in settings; accounting-rules section 29) ---
+
+export type SazitoStatus = Schemas["SazitoStatusOut"]
+export type SazitoRow = Schemas["SazitoOrderRowOut"]
+export type SazitoOrder = Schemas["SazitoOrderOut"]
+export type SazitoDraft = Schemas["DraftOut"]
+export type SazitoIssue = Schemas["IssueOut"]
+export type SazitoVariant = Schemas["VariantOut"]
+export type SazitoCode = Schemas["DiscountCodeOut"]
+export type SazitoPaymentType = Schemas["PaymentTypeOut"]
+export type SazitoView = "new" | "attention" | "confirmed" | "ignored"
+
+const counted = (status: SazitoStatus): SazitoStatus => {
+  setNavCount("sazito", status.new_count + status.attention_count)
+  return status
+}
+
+/** The connection and how many orders wait; its count (new and changed ones) is the menu's too. */
+export async function getSazitoStatus(): Promise<SazitoStatus> {
+  return counted(await apiFetch<SazitoStatus>("/sazito/status"))
+}
+
+/** «دریافت الآن»: starts a read and answers at once (`running` 1). 409 SAZITO_NOT_CONNECTED, SAZITO_PULL_TOO_SOON. */
+export async function pullSazito(): Promise<SazitoStatus> {
+  return counted(await apiFetch<SazitoStatus>("/sazito/pull", { method: "POST" }))
+}
+
+/** Only the fields present change. `import_from` is a local "YYYY-MM-DD HH:MM". */
+export async function updateSazitoSettings(patch: Schemas["SazitoSettingsUpdate"]): Promise<SazitoStatus> {
+  return counted(await apiFetch<SazitoStatus>("/sazito/settings", { method: "PATCH", body: JSON.stringify(patch) }))
+}
+
+export function listSazitoOrders(view: SazitoView): Promise<SazitoRow[]> {
+  return apiFetch<SazitoRow[]>(`/sazito/orders?view=${view}`)
+}
+
+export function getSazitoOrder(id: number): Promise<SazitoOrder> {
+  return apiFetch<SazitoOrder>(`/sazito/orders/${id}`)
+}
+
+/** Records the sale; `order_id` of the answer is the new order. Short of stock it may be saved as waiting for materials. */
+export function confirmSazitoOrder(id: number, body: Schemas["SazitoConfirm"]): Promise<SazitoOrder> {
+  const post = (b: Schemas["SazitoConfirm"]) => ({ method: "POST", body: JSON.stringify(b) })
+  const waiting = body.awaiting_materials
+    ? undefined
+    : () => apiFetch<SazitoOrder>(`/sazito/orders/${id}/confirm`, post({ ...body, awaiting_materials: true }))
+  return apiFetch<SazitoOrder>(`/sazito/orders/${id}/confirm`, post(body), waiting)
+}
+
+/** It is the order typed by hand as `orderId`: no second sale. 409 SAZITO_LINK_REFUSED. */
+export function linkSazitoOrder(id: number, fingerprint: string, orderId: number): Promise<SazitoOrder> {
+  return apiFetch<SazitoOrder>(`/sazito/orders/${id}/link`, { method: "POST", body: JSON.stringify({ fingerprint, order_id: orderId }) })
+}
+
+export function ignoreSazitoOrder(id: number, fingerprint: string, reason: string): Promise<SazitoOrder> {
+  return apiFetch<SazitoOrder>(`/sazito/orders/${id}/ignore`, { method: "POST", body: JSON.stringify({ fingerprint, reason }) })
+}
+
+/** An ignored order, or one whose sale was voided, waits again. */
+export function putBackSazitoOrder(id: number, fingerprint: string): Promise<SazitoOrder> {
+  return apiFetch<SazitoOrder>(`/sazito/orders/${id}/put-back`, { method: "POST", body: JSON.stringify({ fingerprint }) })
+}
+
+/** «بررسی شد»: the change on Sazito was dealt with. */
+export function markSazitoHandled(id: number, fingerprint: string): Promise<SazitoOrder> {
+  return apiFetch<SazitoOrder>(`/sazito/orders/${id}/mark-handled`, { method: "POST", body: JSON.stringify({ fingerprint }) })
+}
+
+export function listSazitoVariants(): Promise<SazitoVariant[]> {
+  return apiFetch<SazitoVariant[]>("/sazito/variants")
+}
+
+/** The product one Sazito product is here; null takes the choice back. */
+export function setSazitoVariant(variantId: number, productId: number | null): Promise<SazitoVariant[]> {
+  const body = { choices: [{ variant_id: variantId, product_id: productId }] }
+  return apiFetch<SazitoVariant[]>("/sazito/variants", { method: "PUT", body: JSON.stringify(body) })
+}
+
+export function listSazitoCodes(): Promise<SazitoCode[]> {
+  return apiFetch<SazitoCode[]>("/sazito/discount-codes")
+}
+
+export function setSazitoCode(code: string, reasonId: number | null): Promise<SazitoCode[]> {
+  return apiFetch<SazitoCode[]>("/sazito/discount-codes", { method: "PUT", body: JSON.stringify({ code, reason_id: reasonId }) })
+}
+
+export function listSazitoPaymentTypes(): Promise<SazitoPaymentType[]> {
+  return apiFetch<SazitoPaymentType[]>("/sazito/payment-types")
+}
+
+export function setSazitoPaymentType(code: string, methodId: number | null): Promise<SazitoPaymentType[]> {
+  const body = { code, payment_method_id: methodId }
+  return apiFetch<SazitoPaymentType[]>("/sazito/payment-types", { method: "PUT", body: JSON.stringify(body) })
+}
+
 export type ShoppingList = Schemas["ShoppingListOut"]
 export type ShoppingItem = Schemas["ShoppingItemOut"]
 

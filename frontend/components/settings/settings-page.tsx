@@ -16,6 +16,7 @@ import { ChannelsCard } from "./channels-card"
 import { S, joinList } from "./copy"
 import { changes, fromSettings, saveDraft, validate, type ChannelDraft, type Draft, type MoneyKey } from "./draft"
 import type { MoneyInputError } from "@/lib/money"
+import { SazitoCard } from "@/components/sazito/settings-card"
 import { BackupCard } from "./backup-card"
 import { DiscountReasonsCard } from "./discount-reasons-card"
 import { GeneralCard } from "./general-card"
@@ -30,6 +31,7 @@ const SECTIONS = [
   { hash: "#pay", label: S.navPay },
   { hash: "#reasons", label: S.navReasons },
   { hash: "#post", label: S.navPost },
+  { hash: "#sazito", label: S.navSazito },
   { hash: "#general", label: S.navGeneral },
   { hash: "#backup", label: S.navBackup },
 ] as const
@@ -241,6 +243,7 @@ export function SettingsPage() {
           mobile={mobile}
         />
       </WriteFields>
+      <SazitoCard timeZone={settings.timezone} mobile={mobile} onToast={setToast} />
       <WriteFields>
         <GeneralCard
           timezone={settings.timezone}

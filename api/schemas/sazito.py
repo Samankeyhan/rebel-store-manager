@@ -52,6 +52,8 @@ class SazitoOrderRowOut(_SazitoModel):
     edits: int
     units: int
     issues: list[IssueOut]
+    # NEW and nothing in it needs a person's look
+    is_clean: int
 
 
 class SnapshotLineOut(_SazitoModel):
@@ -165,6 +167,9 @@ class DraftOut(_SazitoModel):
     typed_by_hand: list[TypedByHandOut]
     # total less paid: above 0 the customer owes it, below 0 it goes back
     customer_owes: Rial
+    is_clean: int
+    # by how past website orders with as many items were packed; null when there is none
+    suggested_packaging_kit_id: int | None
 
 
 class ChangeOut(_SazitoModel):

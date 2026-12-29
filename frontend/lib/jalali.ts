@@ -49,6 +49,13 @@ export function dateToISO(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+/** The day `days` after (or before, when negative) a Gregorian "YYYY-MM-DD". */
+export function shiftDays(iso: string, days: number): string {
+  const date = isoToDate(iso)
+  date.setDate(date.getDate() + days)
+  return dateToISO(date)
+}
+
 /** "2026-09-22" → { year: 1405, month: 6, day: 31 } (month is 1-based). */
 export function toJalali(iso: string): JalaliDate {
   const d = isoToDate(iso)
