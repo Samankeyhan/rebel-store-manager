@@ -72,7 +72,9 @@ def test_the_guide_has_the_dns_steps_for_both_names():
     guide = (PROJECT_ROOT / "docs" / "RUNNING-server.md").read_text(encoding="utf-8")
     section = guide[guide.index("## 5. "):guide.index("## 6. ")]
     assert "ArvanCloud" in section and "| A | `@` |" in section and "| A | `www` |" in section and section.count("**off**") == 2
-    assert "sazito" not in guide.lower() and "--domain" not in guide
+    # The address from before had its DNS at Sazito; now only the web shop's orders come from there (section 20).
+    assert "sazito" not in section.lower() and "--domain" not in guide
+    assert not [line for line in guide.splitlines() if "sazito" in line.lower() and re.search(r"\bDNS\b|\brecords?\b", line)]
 
 
 # ---------------------------------------------------------------- the server
