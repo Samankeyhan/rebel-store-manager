@@ -136,13 +136,14 @@ def get_link(conn: sqlite3.Connection) -> dict:
 
 
 @audited()
-def set_link_settings(conn: sqlite3.Connection, import_from=_UNSET, credit_reason_id=_UNSET, sale_reason_id=_UNSET) -> None:
+def set_link_settings(conn: sqlite3.Connection, import_from=_UNSET, credit_reason_id=_UNSET, sale_suggestion_id=_UNSET) -> None:
     """import_from: a local "YYYY-MM-DD HH:MM" (or a day, its midnight); orders placed before it are never taken, they were typed
-    by hand. None = take nothing. The reasons: what Sazito's credit and a sale price are recorded as (None = the manager says, no reason)."""
+    by hand. None = take nothing. credit_reason_id: what Sazito's credit is recorded as (None = the manager says).
+    sale_suggestion_id: the reason the card offers for a sale price; nothing uses it by itself (None = no suggestion)."""
     updates = {}
     if import_from is not _UNSET:
         updates["import_from"] = None if import_from is None else normalize_record_date(import_from, conn)
-    for column, reason_id in (("credit_reason_id", credit_reason_id), ("sale_reason_id", sale_reason_id)):
+    for column, reason_id in (("credit_reason_id", credit_reason_id), ("sale_suggestion_id", sale_suggestion_id)):
         if reason_id is not _UNSET:
             if reason_id is not None:
                 get_discount_reason(conn, reason_id)

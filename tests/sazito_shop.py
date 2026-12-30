@@ -58,7 +58,7 @@ def sazito_shop(conn) -> dict:
         "zarinpal": add_payment_method(conn, "Test Zarinpal", "DAYS_AFTER", 1, fee_bps=50, fee_fixed=5000),
         "digipay": add_payment_method(conn, "Test Digipay", "DAY_OF_NEXT_MONTH", 7, fee_bps=1320),
     }
-    set_link_settings(conn, import_from="2026-12-01", credit_reason_id=reason(conn, "اعتبار"), sale_reason_id=reason(conn, "بلک فرایدی"))
+    set_link_settings(conn, import_from="2026-12-01", credit_reason_id=reason(conn, "اعتبار"), sale_suggestion_id=reason(conn, "بلک فرایدی"))
     set_payment_type(conn, "zarinpalpayment", ids["zarinpal"])
     set_payment_type(conn, "digipaypayment", ids["digipay"])
     set_discount_code(conn, "First", reason(conn, "خرید اول"))

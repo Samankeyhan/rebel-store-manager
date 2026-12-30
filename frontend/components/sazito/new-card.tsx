@@ -13,6 +13,7 @@ import { ShortagePanel } from "@/components/record-sale/shortage-panel"
 import { ApiError, confirmSazitoOrder, stockCheck, type DiscountReason, type Kit, type PaymentMethod, type SazitoDraft, type SazitoOrder, type StockCheck } from "@/lib/api"
 import { stockCheckBody } from "@/lib/awaiting"
 import { formatJalali, formatJalaliDateTime } from "@/lib/jalali"
+import { formatMoney } from "@/lib/money"
 import { confirmBody, decideOnce, firstChoice, isStale, otherName, readiness, stillThere, type Choice } from "@/lib/sazito"
 import { useCanWrite } from "@/lib/use-session"
 import { cn } from "@/lib/utils"
@@ -61,6 +62,8 @@ export function NewCard({
   const state = readiness(draft.issues, choice)
   const blocks = draft.issues.filter((i) => i.kind === "BLOCK")
   const accepts = draft.issues.filter((i) => i.kind === "ACCEPT")
+  const offered = lists.reasons.find((r) => r.id === draft.suggested_sale_reason_id)
+  const saleDiscount = draft.sale.items.reduce((sum, i) => sum + i.discount_amount, 0)
   const asks = (code: string) => draft.issues.some((i) => i.code === code)
   const change = (patch: Partial<Choice>) => {
     setChoice((c) => ({ ...c, ...patch }))
@@ -258,6 +261,33 @@ export function NewCard({
                 mobile={mobile}
                 onChange={(v) => change({ reasonId: Number(v) })}
               />
+            </Field>
+          )}
+          {asks("SALE_REASON") && (
+            <Field id={`${id}-sale`} label={Q.saleReason} help={Q.saleReasonHelp(formatMoney(saleDiscount))}>
+              <ChoiceMenu
+                id={`${id}-sale`}
+                label={Q.saleReason}
+                value={choice.saleReasonId == null ? null : String(choice.saleReasonId)}
+                options={lists.reasons.map((r) => ({ value: String(r.id), name: r.name }))}
+                placeholder={Q.saleReasonPick}
+                missing={choice.saleReasonId == null}
+                disabled={busy}
+                mobile={mobile}
+                onChange={(v) => change({ saleReasonId: Number(v) })}
+              />
+              {offered && (
+                <WriteBtn
+                  size="sm"
+                  className={cn("w-fit max-w-full", mobile && "h-11")}
+                  aria-pressed={choice.saleReasonId === offered.id}
+                  disabled={busy}
+                  onClick={() => change({ saleReasonId: offered.id })}
+                >
+                  {choice.saleReasonId === offered.id && <Check className="size-3.5 shrink-0" aria-hidden />}
+                  <ItemName>{offered.name}</ItemName>
+                </WriteBtn>
+              )}
             </Field>
           )}
           <Field

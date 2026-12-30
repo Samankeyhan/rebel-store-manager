@@ -18,7 +18,7 @@ test("an order with nothing wrong waits only for the packaging; «بدون بس�
 })
 
 test("no choice on the card opens what must be solved elsewhere", () => {
-  const all = { kit: 1, methodId: 1, reasonId: 1, accepted: ["PRODUCT_UNMAPPED", "NOT_PAID"] }
+  const all = { kit: 1, methodId: 1, reasonId: 1, saleReasonId: 1, accepted: ["PRODUCT_UNMAPPED", "NOT_PAID"] }
   assert.deepEqual(readiness([block("PRODUCT_UNMAPPED"), block("NOT_PAID")], all), {
     blocks: ["PRODUCT_UNMAPPED", "NOT_PAID"],
     open: [],
@@ -33,13 +33,25 @@ test("each question is answered by its own choice", () => {
   assert.equal(readiness(issues, { kit: 1, methodId: 5, reasonId: 2, accepted: ["MAYBE_TYPED", "PAID_DIFFERENT"] }).ready, true)
 })
 
+test("a sale price waits for its own reason: nothing is filled in, and the reason of the order's discount is no answer", () => {
+  const issues = [choose("DISCOUNT_REASON"), choose("SALE_REASON")]
+  const opened = firstChoice(3, [3])
+  assert.equal(opened.saleReasonId, null)
+  assert.deepEqual(readiness(issues, { ...opened, reasonId: 2 }).open, ["SALE_REASON"])
+  const chosen = { ...opened, reasonId: 2, saleReasonId: 4 }
+  assert.equal(readiness(issues, chosen).ready, true)
+  assert.equal(confirmBody("f", issues, chosen, false).sale_reason_id, 4)
+  assert.equal(stillThere(chosen, [3], [], [2]).saleReasonId, null) // archived meanwhile: asked again
+})
+
 test("the body holds only what was chosen, and only the ticks the order asks for", () => {
   assert.equal(confirmBody("f", [], NO_CHOICE, false), null)
-  assert.deepEqual(confirmBody("f", [accept("MAYBE_TYPED")], { kit: null, methodId: null, reasonId: 2, accepted: ["MAYBE_TYPED", "GONE"] }, true), {
+  assert.deepEqual(confirmBody("f", [accept("MAYBE_TYPED")], { kit: null, methodId: null, reasonId: 2, saleReasonId: null, accepted: ["MAYBE_TYPED", "GONE"] }, true), {
     fingerprint: "f",
     packaging_kit_id: null,
     payment_method_id: null,
     order_discount_reason_id: 2,
+    sale_reason_id: null,
     accept: ["MAYBE_TYPED"],
     awaiting_materials: true,
   })
@@ -95,9 +107,9 @@ test("days around a day cross months and years", () => {
 })
 
 test("what was archived after it was chosen counts as not chosen", () => {
-  const choice = { kit: 3, methodId: 1, reasonId: 2, accepted: ["MAYBE_TYPED"] }
+  const choice = { kit: 3, methodId: 1, reasonId: 2, saleReasonId: 2, accepted: ["MAYBE_TYPED"] }
   assert.deepEqual(stillThere(choice, [3], [1], [2]), choice)
-  assert.deepEqual(stillThere(choice, [4], [5], []), { kit: undefined, methodId: null, reasonId: null, accepted: ["MAYBE_TYPED"] })
+  assert.deepEqual(stillThere(choice, [4], [5], []), { kit: undefined, methodId: null, reasonId: null, saleReasonId: null, accepted: ["MAYBE_TYPED"] })
   assert.equal(stillThere({ ...choice, kit: null }, [], [], []).kit, null) // «بدون بسته‌بندی» cannot be archived
 })
 

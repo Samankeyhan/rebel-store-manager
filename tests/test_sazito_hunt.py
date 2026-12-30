@@ -54,12 +54,20 @@ def test_a_reason_that_was_archived_is_asked_again(test_db, shop, raw, name):
     assert _written(test_db, order_id)["order_discount_reason_id"] == other
 
 
-def test_a_sale_price_is_recorded_without_a_reason_that_was_archived(test_db, shop):
+def test_an_archived_suggestion_for_a_sale_price_is_neither_offered_nor_taken(test_db, shop):
     order = receive(test_db, raw_order(lines=[line(raw=400_000)]), {901: shop["tape"]})
-    update_discount_reason(test_db, reason(test_db, "بلک فرایدی"), is_active=0)
-    assert _codes(get_sazito_order(test_db, 501)) == []
-    item = get_order(test_db, _confirm(test_db, order))["items"][0]
-    assert item["discount_amount"] == 1_000_000 and item["discount_reason_id"] is None
+    archived = reason(test_db, "بلک فرایدی")
+    update_discount_reason(test_db, archived, is_active=0)
+    now = get_sazito_order(test_db, 501)
+    assert _codes(now) == ["SALE_REASON"] and now["draft"]["suggested_sale_reason_id"] is None
+    for more, code in (({}, ErrorCode.SAZITO_ORDER_BLOCKED), ({"sale_reason_id": archived}, ErrorCode.DISCOUNT_REASON_INACTIVE),
+                       ({"sale_reason_id": 999}, ErrorCode.DISCOUNT_REASON_NOT_FOUND)):
+        with pytest.raises(AppError) as refused:
+            _confirm(test_db, order, **more)
+        assert refused.value.code == code and get_sazito_order(test_db, 501)["state"] == "NEW"
+    other = reason(test_db, "مشتری ثابت")
+    item = get_order(test_db, _confirm(test_db, order, sale_reason_id=other))["items"][0]
+    assert item["discount_amount"] == 1_000_000 and item["discount_reason_id"] == other
 
 
 def test_an_unpaid_order_is_not_said_to_be_paid_differently(test_db, shop):

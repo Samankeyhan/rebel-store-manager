@@ -212,7 +212,7 @@ function ChoiceRow({
   )
 }
 
-/** The reason each code is recorded with, and those of a customer's credit and of a sale price. */
+/** The reason each code is recorded with, and that of a customer's credit; and what the card offers for a sale price. */
 export function Discounts({
   codes,
   reasons,
@@ -245,13 +245,16 @@ export function Discounts({
         />
         <ChoiceRow
           name={C.sale}
-          value={status.sale_reason_id}
-          current={nameOf(status.sale_reason_id)}
+          value={status.sale_suggestion_id}
+          current={nameOf(status.sale_suggestion_id)}
           options={options}
           none={C.saleNone}
           mobile={mobile}
-          onChoose={async (id) => onStatus(await updateSazitoSettings({ sale_reason_id: id }))}
+          onChoose={async (id) => onStatus(await updateSazitoSettings({ sale_suggestion_id: id }))}
         />
+        <li>
+          <Help>{C.saleHelp}</Help>
+        </li>
         {codes.map((c) => (
           <ChoiceRow
             key={c.code}

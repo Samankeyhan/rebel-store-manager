@@ -78,6 +78,9 @@ export const Q = {
   methodPick: "روش پرداخت را انتخاب کنید", // NEW
   reason: "دلیل تخفیف", // NEW
   reasonPick: "دلیل تخفیف را انتخاب کنید", // NEW
+  saleReason: "دلیل قیمت حراج", // NEW
+  saleReasonPick: "دلیل قیمت حراج را انتخاب کنید", // NEW
+  saleReasonHelp: (amount: string) => `کالاها ${amount} ارزان‌تر از قیمت اصلی فروخته شده‌اند و سازیتو دلیلش را نمی‌گوید.`, // NEW
 
   confirm: "تأیید و ثبت", // NEW
   confirming: "در حال ثبت…", // NEW
@@ -88,6 +91,7 @@ export const Q = {
     KIT: "انتخاب بسته‌بندی", // NEW
     PAYMENT_METHOD: "انتخاب روش پرداخت", // NEW
     DISCOUNT_REASON: "انتخاب دلیل تخفیف", // NEW
+    SALE_REASON: "انتخاب دلیل قیمت حراج", // NEW
     PAID_DIFFERENT: "تأیید تفاوت مبلغ", // NEW
     ADJUSTMENT: "تأیید تعدیل پرداخت", // NEW
     MAYBE_TYPED: "پاسخ به «شاید قبلاً ثبت شده»", // NEW
@@ -279,9 +283,10 @@ export const C = {
   discountsHelp: "هر کد تخفیف سازیتو با چه دلیلی ثبت شود.", // NEW
   codesEmpty: "هنوز کد تخفیفی در سفارش‌ها نیامده است.", // NEW
   credit: "اعتبار مشتری", // NEW
-  sale: "قیمت حراج کالا", // NEW
+  sale: "پیشنهاد دلیل برای قیمت حراج", // NEW
+  saleHelp: "دلیل قیمت حراج برای هر سفارش پرسیده می‌شود؛ این فقط دکمهٔ پیشنهادیِ روی کارت است و خودبه‌خود ثبت نمی‌شود.", // NEW
   reasonNone: "هنگام تأیید پرسیده شود", // NEW
-  saleNone: "بدون دلیل", // NEW
+  saleNone: "بدون پیشنهاد", // NEW
   payments: "درگاه‌های پرداخت", // NEW
   paymentsHelp: "پرداختِ هر درگاه با کدام روش پرداخت ثبت شود.", // NEW
   paymentsEmpty: "هنوز درگاهی در سفارش‌ها نیامده است.", // NEW

@@ -42,6 +42,7 @@ ISSUES = {
     "MAYBE_TYPED": ACCEPT,        # an order typed by hand for the same customer within a week
     "PAYMENT_METHOD": CHOOSE,
     "DISCOUNT_REASON": CHOOSE,
+    "SALE_REASON": CHOOSE,        # a sale price: Sazito does not say why, so the manager always does; there is no default
 }
 WEBSITE = "WEBSITE"
 CREDIT_LABEL = "اعتبار"
@@ -179,9 +180,9 @@ def _note(snapshot: dict, parts: list[dict]) -> str | None:
     return text or None
 
 
-def _items(conn: sqlite3.Connection, snapshot: dict, sale_reason_id: int | None) -> tuple[list[dict], set[str], list[dict]]:
+def _items(conn: sqlite3.Connection, snapshot: dict) -> tuple[list[dict], set[str], list[dict]]:
     """(the lines of the sale, the codes of what is wrong with them, the lines to show). A sale price is the list price less a line
-    discount. Lines that are the same product at the same prices become one, as the shop's own orders have it."""
+    discount, whose reason only `confirm_sazito_order` fills in. Lines that are the same product at the same prices become one, as the shop's own orders have it."""
     by_name = _products_by_name(conn)
     items: dict[tuple, dict] = {}
     problems, shown = set(), []
@@ -203,7 +204,7 @@ def _items(conn: sqlite3.Connection, snapshot: dict, sale_reason_id: int | None)
         discount = (line["raw_price"] - line["price"]) * line["quantity"]
         item = items.setdefault((product["id"], line["raw_price"], line["price"]), {
             "product_id": product["id"], "quantity": 0, "unit_price": line["raw_price"], "discount_amount": 0,
-            "discount_reason_id": sale_reason_id if discount else None,
+            "discount_reason_id": None,
         })
         item["quantity"] += line["quantity"]
         item["discount_amount"] += discount
@@ -264,10 +265,10 @@ def is_clean(plan: dict) -> bool:
 
 
 def draft(conn: sqlite3.Connection, snapshot: dict) -> dict:
-    """The sale this order would become, and what still stops it: {issues: [{code, kind}], sale, lines, discounts, typed_by_hand}."""
+    """The sale this order would become, and what still stops it: {issues: [{code, kind}], sale, lines, discounts, typed_by_hand, ...}."""
     link = get_link(conn)
     parts = _discount_parts(conn, snapshot, link)
-    items, codes, lines = _items(conn, snapshot, _active(conn, "discount_reasons", link["sale_reason_id"]))
+    items, codes, lines = _items(conn, snapshot)
     typed = _typed_by_hand(conn, snapshot)
     methods = {
         _active(conn, "payment_methods", row["payment_method_id"]) if row else None
@@ -291,6 +292,7 @@ def draft(conn: sqlite3.Connection, snapshot: dict) -> dict:
         ("MAYBE_TYPED", bool(typed)),
         ("PAYMENT_METHOD", method_id is None),
         ("DISCOUNT_REASON", discount > 0 and reason_id is None),
+        ("SALE_REASON", any(line["raw_price"] != line["price"] for line in snapshot["lines"])),
     ) if found}
     if "CANCELLED" in codes:  # it will not become a sale: ask nothing that only a sale needs
         codes &= {"CANCELLED", "MAYBE_TYPED"}
@@ -305,6 +307,7 @@ def draft(conn: sqlite3.Connection, snapshot: dict) -> dict:
         },
         "lines": lines,
         "discounts": parts,
+        "suggested_sale_reason_id": _active(conn, "discount_reasons", link["sale_suggestion_id"]),
         "typed_by_hand": typed,
         "customer_owes": snapshot["total"] - snapshot["paid"],  # below 0: goes back to the customer
     }
@@ -411,12 +414,13 @@ def confirm_sazito_order(
     packaging_kit_id: int | None,
     payment_method_id: int | None = None,
     order_discount_reason_id: int | None = None,
+    sale_reason_id: int | None = None,
     accept: tuple | list = (),
     awaiting_materials: bool = False,
 ) -> int:
     """Record the order as a PAID website sale of its own day and return its id. packaging_kit_id has no default on purpose (None = sent
-    without packaging). payment_method_id and order_discount_reason_id: the manager's choice, in place of the mapping. accept: the codes of
-    the ACCEPT issues the manager said yes to. What still stops it is SAZITO_ORDER_BLOCKED; the refusals of `record_order` (stock,
+    without packaging). payment_method_id and order_discount_reason_id: the manager's choice, in place of the mapping. sale_reason_id: the
+    reason of every sale price of the order; an order with one is refused without it. accept: the codes of the ACCEPT issues the manager said yes to. What still stops it is SAZITO_ORDER_BLOCKED; the refusals of `record_order` (stock,
     a settled month, an inactive method) come through as they are, and nothing is written."""
     with transaction(conn):
         row = _current(conn, sazito_id, seen_fingerprint, "NEW")
@@ -427,6 +431,8 @@ def confirm_sazito_order(
             solved.add("PAYMENT_METHOD")
         if order_discount_reason_id is not None:
             solved.add("DISCOUNT_REASON")
+        if sale_reason_id is not None:
+            solved.add("SALE_REASON")
         left = [issue["code"] for issue in plan["issues"] if issue["code"] not in solved]
         if left:
             raise _blocked(row, left)
@@ -435,6 +441,7 @@ def confirm_sazito_order(
             sale["payment_method_id"] = payment_method_id
         if sale["order_discount"] and order_discount_reason_id is not None:
             sale["order_discount"] = {**sale["order_discount"], "reason_id": order_discount_reason_id}
+        sale["items"] = [{**item, "discount_reason_id": sale_reason_id if item["discount_amount"] else None} for item in sale["items"]]
         order_id = record_order(
             conn, WEBSITE, sale.pop("items"), status="PAID", packaging_kit_id=packaging_kit_id,
             awaiting_materials=awaiting_materials, sazito_order_number=row["order_number"], **sale,

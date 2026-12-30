@@ -941,6 +941,7 @@ The start moment is the border: orders placed **before** it are never taken (you
 1. Place a cheap order in the shop and pay it (or take the first real one).
 2. In the panel, «سفارش‌ها» → «از سازیتو»: it is there within a minute. If it takes up to 10 minutes, the webhook is not working: step 3.
 3. The first time, say which product of the panel each item is, and which method and reason belong to the gateway and the code. The panel remembers that.
+   Only the reason of a **sale price** is asked on every order that has one; «بلک فرایدی» is one click.
 4. Compare the amounts with Sazito. A **real** order: «تأیید و ثبت». A **test** order: cancel it in Sazito, and put it aside in the panel («کنار گذاشتن») with a reason. Do not confirm it.
 5. `ssh -t rebel sudo rebel-status`: the line `sazito` says `ok`, with the time of the last read and of the last webhook.
 

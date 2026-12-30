@@ -111,8 +111,8 @@ def test_a_confirmed_order_is_a_normal_paid_website_sale(test_db, shop):
     raw = raw_order(lines=[line(price=300_000, quantity=2), line(902, 450_000, raw=600_000, title="Sample Shirt")], code="First",
                     discount=105_000, comment="please wrap it", paid_at="2026-12-20T20:45:00Z")
     order = receive(test_db, raw, {901: shop["tape"], 902: shop["shirt"]})
-    assert _codes(order) == []
-    sale = _confirm(test_db, order)
+    assert _codes(order) == ["SALE_REASON"]
+    sale = _confirm(test_db, order, sale_reason_id=reason(test_db, "بلک فرایدی"))
     row, items = sale["order"], sale["items"]
     assert (row["channel"], row["status"], row["sazito_order_number"], row["stock_committed"]) == ("WEBSITE", "PAID", NUMBER, 1)
     assert row["order_date"] == "2026-12-20 09:15:00" and row["paid_date"] == "2026-12-21"  # 00:15 in Tehran
@@ -193,6 +193,27 @@ def test_code_and_credit_are_one_discount_under_the_larger(test_db, shop, code_p
     row = _confirm(test_db, order)["order"]
     assert row["order_discount"]["amount"] == 800_000 and row["order_discount"]["reason_id"] == reason(test_db, winner)
     assert row["notes"] == f"تخفیف‌ها: First {code_part:,} تومان + اعتبار {credit:,} تومان"
+
+
+def test_a_sale_price_has_no_reason_until_the_manager_names_one(test_db, shop):
+    """Black Friday is only offered. Neither a yes nor the reason of the order's own discount answers the question."""
+    raw = raw_order(lines=[line(raw=400_000), line(902, 450_000, raw=600_000), line(903, 100_000)], code="First", discount=10_000)
+    order = receive(test_db, raw, {901: shop["tape"], 902: shop["shirt"], 903: shop["shirt"]})
+    offered, first, other = (reason(test_db, name) for name in ("بلک فرایدی", "خرید اول", "مشتری ثابت"))
+    assert _codes(order) == ["SALE_REASON"] and order["draft"]["is_clean"] == 0
+    assert order["draft"]["suggested_sale_reason_id"] == offered
+    assert [i["discount_reason_id"] for i in order["draft"]["sale"]["items"]] == [None, None, None]
+    for more in ({}, {"accept": ["SALE_REASON"]}, {"order_discount_reason_id": first}):
+        assert _refused(ErrorCode.SAZITO_ORDER_BLOCKED, _confirm, test_db, order, **more).details["issues"] == ["SALE_REASON"]
+    assert _orders(test_db) == 0
+    sale = _confirm(test_db, order, sale_reason_id=other)
+    assert [(i["discount_amount"], i["discount_reason_id"]) for i in sale["items"]] == [(1_000_000, other), (1_500_000, other), (0, None)]
+    assert sale["order"]["order_discount"]["reason_id"] == first
+
+
+def test_an_order_without_a_sale_price_is_not_asked_for_its_reason(test_db, shop):
+    order = receive(test_db, raw_order(), {901: shop["tape"]})
+    assert _codes(order) == [] and _confirm(test_db, order)["items"][0]["discount_reason_id"] is None
 
 
 def test_a_code_without_a_reason_is_the_managers_choice(test_db, shop):

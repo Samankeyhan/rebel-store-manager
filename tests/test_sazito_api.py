@@ -79,6 +79,20 @@ def test_from_the_inbox_to_the_order(shop):
     assert len(_ok(client.get("/orders"))) == 1
 
 
+def test_a_sale_price_waits_for_the_managers_reason(shop):
+    client, ids = shop
+    _receive(raw_order(502, lines=[line(raw=400_000)]))
+    _ok(client.put("/sazito/variants", json={"choices": [{"variant_id": 901, "product_id": ids["tape"]}]}))
+    order = _ok(client.get("/sazito/orders/502"))
+    offered = order["draft"]["suggested_sale_reason_id"]
+    assert order["draft"]["issues"] == [{"code": "SALE_REASON", "kind": "CHOOSE"}] and order["draft"]["is_clean"] == 0 and offered is not None
+    body = {"fingerprint": order["fingerprint"], "packaging_kit_id": None}
+    refused = error(client.post("/sazito/orders/502/confirm", json=body), 409)
+    assert (refused["code"], refused["details"]["issues"]) == ("SAZITO_ORDER_BLOCKED", ["SALE_REASON"]) and _ok(client.get("/orders")) == []
+    done = _ok(client.post("/sazito/orders/502/confirm", json={**body, "sale_reason_id": offered}))
+    assert _ok(client.get(f"/orders/{done['order_id']}"))["items"][0]["discount_reason_id"] == offered
+
+
 def test_the_packaging_must_be_said_and_nothing_else_of_the_sale_can_be(shop):
     client, _ = shop
     fingerprint = _ok(client.get("/sazito/orders/501"))["fingerprint"]
@@ -132,8 +146,8 @@ def test_the_settings_and_the_status_without_a_connection(shop):
     assert (status["is_set_up"], status["webhook_ready"], status["next_read_in_seconds"], status["new_count"]) == (0, 0, None, 1)
     assert error(client.post("/sazito/pull"), 409)["details"] == {"reason": "not_set_up"}
     assert _ok(client.patch("/sazito/settings", json={"import_from": "2026-12-30 09:00"}))["import_from"] == "2026-12-30 05:30:00"
-    kept = _ok(client.patch("/sazito/settings", json={"sale_reason_id": None}))
-    assert kept["import_from"] == "2026-12-30 05:30:00" and kept["sale_reason_id"] is None
+    kept = _ok(client.patch("/sazito/settings", json={"sale_suggestion_id": None}))
+    assert kept["import_from"] == "2026-12-30 05:30:00" and kept["sale_suggestion_id"] is None
     assert client.patch("/sazito/settings", json={"import_from": "tomorrow"}).status_code == 422
     assert client.patch("/sazito/settings", json={"last_error": None}).status_code == 422
 

@@ -23,6 +23,7 @@ Branch `feature/sazito-import`, from `main` at 49136fe. Migration 024. The rules
 
 ## Decided
 
+- A sale price has no default reason: the card asks on every order, offers «بلک فرایدی» with one click, and cannot be confirmed without an answer.
 - Every order is confirmed by a person. Each confirmation asks for the packaging kit; a suggestion is chosen beforehand.
 - Credit is a discount («اعتبار»). Credit and a code together are one discount with the reason of the larger part; the note lists both.
 - Paid ≠ total is shown, and the manager says yes to it.

@@ -8,7 +8,9 @@
 -- version the manager last dealt with, so a later change on Sazito shows as fingerprint <> decided_fingerprint.
 -- announced_at: when the webhook named the order (NULL = only the scheduled read found it).
 -- sazito_variants / sazito_discount_codes / sazito_payment_types: what a Sazito product, code or gateway is here; NULL = not said yet.
--- sazito_link: one row: from which moment orders are taken (NULL = none are), the two reasons, and how the connection is doing.
+-- sazito_link: one row: from which moment orders are taken (NULL = none are), the reason of a customer's credit, and how the connection is
+-- doing. sale_suggestion_id is only the reason the card offers with one click for a sale price; it is never used by itself: the manager
+-- names the reason of a sale price on every order.
 -- orders gets the customer's phone, city and province and the Sazito number (one live order per number; a voided one frees it).
 --
 -- No existing row changes and nothing is logged: the new columns are empty and the rows added here come before the triggers.
@@ -74,17 +76,17 @@ CREATE TABLE sazito_payment_types (
 );
 
 CREATE TABLE sazito_link (
-    id               INTEGER PRIMARY KEY CHECK (id = 1),
-    import_from      TEXT,
-    credit_reason_id INTEGER REFERENCES discount_reasons(id),
-    sale_reason_id   INTEGER REFERENCES discount_reasons(id),
-    last_webhook_at  TEXT,
-    last_read_at     TEXT,
-    last_error_at    TEXT,
-    last_error       TEXT
+    id                 INTEGER PRIMARY KEY CHECK (id = 1),
+    import_from        TEXT,
+    credit_reason_id   INTEGER REFERENCES discount_reasons(id),
+    sale_suggestion_id INTEGER REFERENCES discount_reasons(id),
+    last_webhook_at    TEXT,
+    last_read_at       TEXT,
+    last_error_at      TEXT,
+    last_error         TEXT
 );
 
-INSERT INTO sazito_link (id, credit_reason_id, sale_reason_id) VALUES (
+INSERT INTO sazito_link (id, credit_reason_id, sale_suggestion_id) VALUES (
     1,
     (SELECT id FROM discount_reasons WHERE name = 'اعتبار' OR name LIKE 'اعتبار (%' ORDER BY id LIMIT 1),
     (SELECT id FROM discount_reasons WHERE name = 'بلک فرایدی' OR name LIKE 'بلک فرایدی (%' ORDER BY id LIMIT 1)
@@ -305,7 +307,7 @@ CREATE TRIGGER trg_audit_sazito_link_ins AFTER INSERT ON sazito_link
 BEGIN
     INSERT INTO audit_log (entity_type, entity_id, action, operation, after_json, actor, op_id)
     SELECT 'sazito_link', CAST(NEW.id AS TEXT), 'INSERT', COALESCE(c.operation, 'UNLABELLED'),
-           json_object('id', NEW.id, 'import_from', NEW.import_from, 'credit_reason_id', NEW.credit_reason_id, 'sale_reason_id', NEW.sale_reason_id), c.actor, c.op_id
+           json_object('id', NEW.id, 'import_from', NEW.import_from, 'credit_reason_id', NEW.credit_reason_id, 'sale_suggestion_id', NEW.sale_suggestion_id), c.actor, c.op_id
     FROM (SELECT 1) AS one LEFT JOIN audit_context AS c ON c.id = 1;
 END;
 
@@ -318,7 +320,7 @@ BEGIN
         SELECT 'id' AS k, OLD.id AS o, NEW.id AS n
         UNION ALL SELECT 'import_from' AS k, OLD.import_from AS o, NEW.import_from AS n
         UNION ALL SELECT 'credit_reason_id' AS k, OLD.credit_reason_id AS o, NEW.credit_reason_id AS n
-        UNION ALL SELECT 'sale_reason_id' AS k, OLD.sale_reason_id AS o, NEW.sale_reason_id AS n
+        UNION ALL SELECT 'sale_suggestion_id' AS k, OLD.sale_suggestion_id AS o, NEW.sale_suggestion_id AS n
     ) AS d
     LEFT JOIN audit_context AS c ON c.id = 1
     WHERE d.o IS NOT d.n
@@ -329,6 +331,6 @@ CREATE TRIGGER trg_audit_sazito_link_del AFTER DELETE ON sazito_link
 BEGIN
     INSERT INTO audit_log (entity_type, entity_id, action, operation, before_json, actor, op_id)
     SELECT 'sazito_link', CAST(OLD.id AS TEXT), 'DELETE', COALESCE(c.operation, 'UNLABELLED'),
-           json_object('id', OLD.id, 'import_from', OLD.import_from, 'credit_reason_id', OLD.credit_reason_id, 'sale_reason_id', OLD.sale_reason_id), c.actor, c.op_id
+           json_object('id', OLD.id, 'import_from', OLD.import_from, 'credit_reason_id', OLD.credit_reason_id, 'sale_suggestion_id', OLD.sale_suggestion_id), c.actor, c.op_id
     FROM (SELECT 1) AS one LEFT JOIN audit_context AS c ON c.id = 1;
 END;

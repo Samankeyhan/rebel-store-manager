@@ -71,7 +71,8 @@ def test_the_names_of_the_real_shop_are_found(tmp_path):
     assert {r["code"]: r["payment_method_id"] for r in rows["sazito_payment_types"]} == {
         "digipaypayment": 41, "zarinpalpayment": 42, "cardtocardpayment": None}
     link = rows["sazito_link"][0]
-    assert (link["import_from"], link["credit_reason_id"], link["sale_reason_id"]) == (None, reasons["اعتبار"], reasons["بلک فرایدی"])
+    assert (link["import_from"], link["credit_reason_id"], link["sale_suggestion_id"]) == (None, reasons["اعتبار"], reasons["بلک فرایدی"])
+    assert "sale_reason_id" not in link  # no default reason for a sale price: Black Friday is only what the card offers
 
 
 def test_the_database_keeps_one_live_order_per_number(test_db):

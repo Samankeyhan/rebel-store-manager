@@ -14,10 +14,12 @@ export type Choice = {
   kit: number | null | undefined
   methodId: number | null
   reasonId: number | null
+  /** Why items have a sale price. Never filled in by itself, not even with the suggestion. */
+  saleReasonId: number | null
   accepted: readonly string[]
 }
 
-export const NO_CHOICE: Choice = { kit: undefined, methodId: null, reasonId: null, accepted: [] }
+export const NO_CHOICE: Choice = { kit: undefined, methodId: null, reasonId: null, saleReasonId: null, accepted: [] }
 
 /** What a card opens with: the suggested packaging already picked, when it can still be picked. The manager may change it. */
 export const firstChoice = (suggested: number | null, kitIds: readonly number[]): Choice => ({
@@ -33,6 +35,7 @@ export function stillThere(choice: Choice, kits: readonly number[], methods: rea
     kit: choice.kit == null || kits.includes(choice.kit) ? choice.kit : undefined,
     methodId: listed(choice.methodId, methods),
     reasonId: listed(choice.reasonId, reasons),
+    saleReasonId: listed(choice.saleReasonId, reasons),
   }
 }
 
@@ -98,7 +101,9 @@ export function readiness<C extends string>(issues: readonly Issue<C>[], choice:
       ? choice.accepted.includes(issue.code)
       : issue.code === "PAYMENT_METHOD"
         ? choice.methodId != null
-        : issue.code === "DISCOUNT_REASON" && choice.reasonId != null
+        : issue.code === "DISCOUNT_REASON"
+          ? choice.reasonId != null
+          : issue.code === "SALE_REASON" && choice.saleReasonId != null
   const open: (C | "KIT")[] = issues.filter((i) => i.kind !== "BLOCK" && !answered(i)).map((i) => i.code)
   if (choice.kit === undefined) open.push("KIT")
   return { blocks, open, ready: blocks.length === 0 && open.length === 0 }
@@ -112,6 +117,7 @@ export function confirmBody<C extends string>(fingerprint: string, issues: reado
     packaging_kit_id: choice.kit,
     payment_method_id: choice.methodId,
     order_discount_reason_id: choice.reasonId,
+    sale_reason_id: choice.saleReasonId,
     // Only what this version of the order asks for: a tick on a question that is gone means nothing.
     accept: issues.filter((i) => i.kind === "ACCEPT" && choice.accepted.includes(i.code)).map((i) => i.code),
     awaiting_materials: awaiting,

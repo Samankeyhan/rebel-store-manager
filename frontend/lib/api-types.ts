@@ -5523,6 +5523,8 @@ export interface components {
             is_clean: number;
             /** Suggested Packaging Kit Id */
             suggested_packaging_kit_id: number | null;
+            /** Suggested Sale Reason Id */
+            suggested_sale_reason_id: number | null;
         };
         /**
          * DraftSaleOut
@@ -7793,7 +7795,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "CANCELLED" | "NOT_PAID" | "UNKNOWN_STATUS" | "TOTALS" | "VAT" | "DISCOUNT_TOO_LARGE" | "PRODUCT_UNMAPPED" | "PRODUCT_INACTIVE" | "PAID_DIFFERENT" | "ADJUSTMENT" | "MAYBE_TYPED" | "PAYMENT_METHOD" | "DISCOUNT_REASON";
+            code: "CANCELLED" | "NOT_PAID" | "UNKNOWN_STATUS" | "TOTALS" | "VAT" | "DISCOUNT_TOO_LARGE" | "PRODUCT_UNMAPPED" | "PRODUCT_INACTIVE" | "PAID_DIFFERENT" | "ADJUSTMENT" | "MAYBE_TYPED" | "PAYMENT_METHOD" | "DISCOUNT_REASON" | "SALE_REASON";
             /**
              * Kind
              * @enum {string}
@@ -11664,7 +11666,8 @@ export interface components {
         /**
          * SazitoConfirm
          * @description Only the manager's choices: everything else of the sale comes from the stored order. packaging_kit_id must be sent; null = no
-         *     packaging. payment_method_id / order_discount_reason_id: in place of what the mappings say. accept: the ACCEPT issues agreed to.
+         *     packaging. payment_method_id / order_discount_reason_id: in place of what the mappings say. sale_reason_id: why the
+         *     items have a sale price; asked every time (SALE_REASON), there is no default. accept: the ACCEPT issues agreed to.
          */
         SazitoConfirm: {
             /** Fingerprint */
@@ -11675,11 +11678,13 @@ export interface components {
             payment_method_id?: number | null;
             /** Order Discount Reason Id */
             order_discount_reason_id?: number | null;
+            /** Sale Reason Id */
+            sale_reason_id?: number | null;
             /**
              * Accept
              * @default []
              */
-            accept?: ("CANCELLED" | "NOT_PAID" | "UNKNOWN_STATUS" | "TOTALS" | "VAT" | "DISCOUNT_TOO_LARGE" | "PRODUCT_UNMAPPED" | "PRODUCT_INACTIVE" | "PAID_DIFFERENT" | "ADJUSTMENT" | "MAYBE_TYPED" | "PAYMENT_METHOD" | "DISCOUNT_REASON")[];
+            accept?: ("CANCELLED" | "NOT_PAID" | "UNKNOWN_STATUS" | "TOTALS" | "VAT" | "DISCOUNT_TOO_LARGE" | "PRODUCT_UNMAPPED" | "PRODUCT_INACTIVE" | "PAID_DIFFERENT" | "ADJUSTMENT" | "MAYBE_TYPED" | "PAYMENT_METHOD" | "DISCOUNT_REASON" | "SALE_REASON")[];
             /**
              * Awaiting Materials
              * @default false
@@ -11852,8 +11857,8 @@ export interface components {
             import_from?: string | null;
             /** Credit Reason Id */
             credit_reason_id?: number | null;
-            /** Sale Reason Id */
-            sale_reason_id?: number | null;
+            /** Sale Suggestion Id */
+            sale_suggestion_id?: number | null;
         };
         /**
          * SazitoStatusOut
@@ -11875,8 +11880,8 @@ export interface components {
             import_from: string | null;
             /** Credit Reason Id */
             credit_reason_id: number | null;
-            /** Sale Reason Id */
-            sale_reason_id: number | null;
+            /** Sale Suggestion Id */
+            sale_suggestion_id: number | null;
             /** Last Webhook At */
             last_webhook_at: string | null;
             /** Last Read At */

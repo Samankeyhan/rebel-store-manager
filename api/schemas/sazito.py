@@ -9,7 +9,7 @@ from api.schemas.common import Rial
 State = Literal["NEW", "CONFIRMED", "IGNORED"]
 IssueCode = Literal[
     "CANCELLED", "NOT_PAID", "UNKNOWN_STATUS", "TOTALS", "VAT", "DISCOUNT_TOO_LARGE", "PRODUCT_UNMAPPED", "PRODUCT_INACTIVE",
-    "PAID_DIFFERENT", "ADJUSTMENT", "MAYBE_TYPED", "PAYMENT_METHOD", "DISCOUNT_REASON",
+    "PAID_DIFFERENT", "ADJUSTMENT", "MAYBE_TYPED", "PAYMENT_METHOD", "DISCOUNT_REASON", "SALE_REASON",
 ]
 
 
@@ -170,6 +170,8 @@ class DraftOut(_SazitoModel):
     is_clean: int
     # by how past website orders with as many items were packed; null when there is none
     suggested_packaging_kit_id: int | None
+    # offered with one click when SALE_REASON is asked; null = none is set or it was archived
+    suggested_sale_reason_id: int | None
 
 
 class ChangeOut(_SazitoModel):
@@ -212,7 +214,8 @@ class SazitoStatusOut(_SazitoModel):
     unreadable_orders: list[int]
     import_from: str | None
     credit_reason_id: int | None
-    sale_reason_id: int | None
+    # only what the card offers with one click for a sale price; never used by itself
+    sale_suggestion_id: int | None
     last_webhook_at: str | None
     last_read_at: str | None
     last_error_at: str | None
@@ -260,11 +263,13 @@ class Seen(_SazitoModel):
 
 class SazitoConfirm(Seen):
     """Only the manager's choices: everything else of the sale comes from the stored order. packaging_kit_id must be sent; null = no
-    packaging. payment_method_id / order_discount_reason_id: in place of what the mappings say. accept: the ACCEPT issues agreed to."""
+    packaging. payment_method_id / order_discount_reason_id: in place of what the mappings say. sale_reason_id: why the
+    items have a sale price; asked every time (SALE_REASON), there is no default. accept: the ACCEPT issues agreed to."""
 
     packaging_kit_id: StrictInt | None
     payment_method_id: StrictInt | None = None
     order_discount_reason_id: StrictInt | None = None
+    sale_reason_id: StrictInt | None = None
     accept: list[IssueCode] = []
     awaiting_materials: StrictBool = False
 
@@ -301,4 +306,4 @@ class SazitoSettingsUpdate(_SazitoModel):
 
     import_from: str | None = None
     credit_reason_id: StrictInt | None = None
-    sale_reason_id: StrictInt | None = None
+    sale_suggestion_id: StrictInt | None = None
