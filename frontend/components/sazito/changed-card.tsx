@@ -13,7 +13,7 @@ import { formatJalaliDateTime } from "@/lib/jalali"
 import { formatMoney } from "@/lib/money"
 import { changeRows, wasCancelled, type Change, type ChangeRow, type ChangedLine } from "@/lib/sazito"
 import { cn } from "@/lib/utils"
-import { problemOf, type Problem } from "./bits"
+import { problemOf, staleCode, type Problem } from "./bits"
 import { FIELD_NAMES, FLAG_WORDS, Q } from "./copy"
 
 /** An order that changed on Sazito after it was recorded or ignored: before → after, until «بررسی شد». */
@@ -22,11 +22,16 @@ export function ChangedCard({
   timeZone,
   mobile,
   onDone,
+  onStale,
+  moving,
 }: {
   order: SazitoOrder
   timeZone: string
   mobile: boolean
   onDone: (message: string) => void
+  onStale: (why: string) => void
+  /** See NewCard. */
+  moving: () => boolean
 }) {
   const id = React.useId()
   const [busy, setBusy] = React.useState<"handled" | "back" | null>(null)
@@ -36,6 +41,7 @@ export function ChangedCard({
   const ignored = order.state === "IGNORED"
 
   const run = async (kind: "handled" | "back") => {
+    if (moving()) return
     setBusy(kind)
     setProblem(null)
     try {
@@ -43,6 +49,8 @@ export function ChangedCard({
       else await putBackSazitoOrder(order.sazito_id, order.fingerprint)
       onDone(kind === "handled" ? Q.handledDone(order.order_number) : Q.putBackDone(order.order_number))
     } catch (e) {
+      const code = staleCode(e)
+      if (code) return onStale(Q.stale[code](order.order_number))
       setProblem(problemOf(e, Q.errorBody))
       setBusy(null)
     }

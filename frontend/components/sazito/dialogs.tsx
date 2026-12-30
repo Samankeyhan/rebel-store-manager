@@ -10,16 +10,16 @@ import { Alert, Btn, Label, inputClass } from "@/components/record-sale/primitiv
 import { ignoreSazitoOrder, linkSazitoOrder, listOrders, type OrderListItem, type SazitoOrder } from "@/lib/api"
 import { formatJalali, shiftDays, utcToLocal } from "@/lib/jalali"
 import { formatMoney } from "@/lib/money"
-import { problemOf, type Problem } from "./bits"
+import { problemOf, staleCode, type Problem } from "./bits"
 import { Q } from "./copy"
 
-type Props = { order: SazitoOrder; mobile: boolean; onClose: () => void; onDone: (message: string) => void }
+type Props = { order: SazitoOrder; mobile: boolean; onClose: () => void; onDone: (message: string) => void; onStale: (why: string) => void }
 
 /** How far around the order's own day an order typed by hand is looked for. */
 const LINK_DAYS = 30
 
 /** «قبلاً دستی ثبت شده»: the order in the app that this one is. */
-export function LinkDialog({ order, first, timeZone, mobile, onClose, onDone }: Props & { first: number | null; timeZone: string }) {
+export function LinkDialog({ order, first, timeZone, mobile, onClose, onDone, onStale }: Props & { first: number | null; timeZone: string }) {
   const [rows, setRows] = React.useState<OrderListItem[] | "loading" | "error">("loading")
   const [picked, setPicked] = React.useState<number | null>(first)
   const [busy, setBusy] = React.useState(false)
@@ -29,7 +29,7 @@ export function LinkDialog({ order, first, timeZone, mobile, onClose, onDone }: 
   React.useEffect(() => {
     let cancelled = false
     listOrders({ channel: "WEBSITE", start_date: shiftDays(day, -LINK_DAYS), end_date: shiftDays(day, LINK_DAYS) }).then(
-      (found) => !cancelled && setRows(found.filter((o) => o.sazito_order_number == null)),
+      (found) => !cancelled && setRows(found.filter((o) => o.sazito_order_number == null && o.status !== "DRAFT")),
       () => !cancelled && setRows("error")
     )
     return () => {
@@ -49,6 +49,11 @@ export function LinkDialog({ order, first, timeZone, mobile, onClose, onDone }: 
       await linkSazitoOrder(order.sazito_id, order.fingerprint, picked)
       onDone(Q.linked(order.order_number))
     } catch (e) {
+      const code = staleCode(e)
+      if (code) {
+        onClose()
+        return onStale(Q.stale[code](order.order_number))
+      }
       setProblem(problemOf(e, Q.errorBody))
       setBusy(false)
     }
@@ -99,7 +104,7 @@ export function LinkDialog({ order, first, timeZone, mobile, onClose, onDone }: 
 }
 
 /** «کنار گذاشتن», with its reason. */
-export function IgnoreDialog({ order, mobile, onClose, onDone }: Props) {
+export function IgnoreDialog({ order, mobile, onClose, onDone, onStale }: Props) {
   const id = React.useId()
   const [reason, setReason] = React.useState("")
   const [busy, setBusy] = React.useState(false)
@@ -112,6 +117,11 @@ export function IgnoreDialog({ order, mobile, onClose, onDone }: Props) {
       await ignoreSazitoOrder(order.sazito_id, order.fingerprint, reason.trim())
       onDone(Q.ignored(order.order_number))
     } catch (e) {
+      const code = staleCode(e)
+      if (code) {
+        onClose()
+        return onStale(Q.stale[code](order.order_number))
+      }
       setProblem(problemOf(e, Q.errorBody))
       setBusy(false)
     }

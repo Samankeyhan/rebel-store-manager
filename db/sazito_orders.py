@@ -121,13 +121,19 @@ def _money(rial: int) -> str:
     return f"{format_display_number(rial, 'TOMAN')} {currency_label('TOMAN')}"
 
 
+def _active(conn: sqlite3.Connection, table: str, chosen_id: int | None) -> int | None:
+    """What was chosen in the settings, unless it was archived since: a sale cannot be recorded with it, so it counts as not chosen."""
+    row = conn.execute(f"SELECT id FROM {table} WHERE id = ? AND is_active = 1", (chosen_id,)).fetchone()
+    return row["id"] if row else None
+
+
 def _discount_parts(conn: sqlite3.Connection, snapshot: dict, link: dict) -> list[dict]:
     """The whole-invoice discounts of the order, each with what it is here: [{label, amount, reason_id}]."""
     parts = []
     if snapshot["discount"]:
         # Sazito gives one amount for all the codes together, so two codes have a reason only when it is the same one.
         reasons = {
-            row["reason_id"] if row else None
+            _active(conn, "discount_reasons", row["reason_id"]) if row else None
             for row in (conn.execute("SELECT reason_id FROM sazito_discount_codes WHERE code = ?", (code,)).fetchone()
                         for code in snapshot["codes"])
         }
@@ -136,7 +142,8 @@ def _discount_parts(conn: sqlite3.Connection, snapshot: dict, link: dict) -> lis
             "reason_id": next(iter(reasons)) if len(reasons) == 1 else None,
         })
     if snapshot["credit"]:
-        parts.append({"label": CREDIT_LABEL, "amount": snapshot["credit"], "reason_id": link["credit_reason_id"]})
+        parts.append({"label": CREDIT_LABEL, "amount": snapshot["credit"],
+                      "reason_id": _active(conn, "discount_reasons", link["credit_reason_id"])})
     if snapshot["coupon"]:
         parts.append({"label": "کوپن", "amount": snapshot["coupon"], "reason_id": None})
     return parts
@@ -201,7 +208,8 @@ def _typed_by_hand(conn: sqlite3.Connection, snapshot: dict) -> list[dict]:
     placed, wanted = local_day(snapshot["placed_at"], conn), name_key(snapshot["customer_name"])
     rows = conn.execute(
         f"SELECT id, invoice_number, customer_name, COALESCE(ordered_at, order_date) AS moment, {customer_total_sql(conn)} AS total "
-        "FROM orders WHERE channel = 'WEBSITE' AND status <> 'VOIDED' AND sazito_order_number IS NULL AND customer_name IS NOT NULL "
+        "FROM orders WHERE channel = 'WEBSITE' AND status NOT IN ('VOIDED', 'DRAFT') AND sazito_order_number IS NULL "
+        "AND customer_name IS NOT NULL "
         "AND date(COALESCE(ordered_at, order_date)) BETWEEN ? AND ? ORDER BY id",
         ((placed - timedelta(days=NEAR_DAYS + 1)).isoformat(), (placed + timedelta(days=NEAR_DAYS + 1)).isoformat()),
     ).fetchall()
@@ -250,10 +258,10 @@ def draft(conn: sqlite3.Connection, snapshot: dict) -> dict:
     """The sale this order would become, and what still stops it: {issues: [{code, kind}], sale, lines, discounts, typed_by_hand}."""
     link = get_link(conn)
     parts = _discount_parts(conn, snapshot, link)
-    items, codes, lines = _items(conn, snapshot, link["sale_reason_id"])
+    items, codes, lines = _items(conn, snapshot, _active(conn, "discount_reasons", link["sale_reason_id"]))
     typed = _typed_by_hand(conn, snapshot)
     methods = {
-        row["payment_method_id"] if row else None
+        _active(conn, "payment_methods", row["payment_method_id"]) if row else None
         for row in (conn.execute("SELECT payment_method_id FROM sazito_payment_types WHERE code = ?", (code,)).fetchone()
                     for code in snapshot["payment_codes"])
     }
@@ -269,12 +277,14 @@ def draft(conn: sqlite3.Connection, snapshot: dict) -> dict:
         ("TOTALS", not adds_up(snapshot)),
         ("VAT", snapshot["vat"] != 0),
         ("DISCOUNT_TOO_LARGE", discount > snapshot["net"]),
-        ("PAID_DIFFERENT", snapshot["paid"] != snapshot["total"]),
+        ("PAID_DIFFERENT", snapshot["is_paid"] and snapshot["paid"] != snapshot["total"]),
         ("ADJUSTMENT", snapshot["adjustment"] != 0),
         ("MAYBE_TYPED", bool(typed)),
         ("PAYMENT_METHOD", method_id is None),
         ("DISCOUNT_REASON", discount > 0 and reason_id is None),
     ) if found}
+    if "CANCELLED" in codes:  # it will not become a sale: ask nothing that only a sale needs
+        codes &= {"CANCELLED", "MAYBE_TYPED"}
     return {
         "issues": [{"code": code, "kind": kind} for code, kind in ISSUES.items() if code in codes],
         "sale": {
@@ -445,7 +455,7 @@ def link_to_order(conn: sqlite3.Connection, sazito_id: int, seen_fingerprint: st
         if order is None:
             raise NotFoundError(f"Order with id {order_id} does not exist")
         for reason, refused in (
-            ("channel", order["channel"] != WEBSITE), ("status", order["status"] == "VOIDED"),
+            ("channel", order["channel"] != WEBSITE), ("status", order["status"] in ("VOIDED", "DRAFT")),
             ("has_number", order["sazito_order_number"] is not None),
         ):
             if refused:

@@ -1,6 +1,7 @@
 import type { SazitoIssue, SazitoOrder } from "@/lib/api"
 import { formatMoney } from "@/lib/money"
 import { formatNumber } from "@/lib/persian-numbers"
+import { httpStatus } from "@/lib/sazito"
 
 /** The queue («از سازیتو» on the orders page). Facts from accounting-rules section 29. */
 export const Q = {
@@ -91,7 +92,16 @@ export const Q = {
     ADJUSTMENT: "تأیید تعدیل پرداخت", // NEW
     MAYBE_TYPED: "پاسخ به «شاید قبلاً ثبت شده»", // NEW
   } as Record<string, string>,
-  changedReload: "این سفارش همین حالا در سازیتو تغییر کرد. نسخهٔ تازه را ببینید و دوباره تأیید کنید.", // NEW
+  stale: {
+    SAZITO_ORDER_CHANGED: (n: string) => `سفارش ${n} همین حالا در سازیتو تغییر کرد و کاری انجام نشد. نسخهٔ تازه را ببینید و دوباره تصمیم بگیرید.`, // NEW
+    SAZITO_ORDER_WRONG_STATE: (n: string) => `برای سفارش ${n} قبلاً تصمیم گرفته شده بود (شاید در صفحه یا دستگاه دیگری)؛ چیزی دوباره ثبت نشد.`, // NEW
+    SAZITO_ORDER_BLOCKED: (n: string) => `سفارش ${n} هنوز قابل ثبت نیست؛ مورد تازه‌ای پیدا شده که روی کارت نوشته شده است.`, // NEW
+  },
+  inSazito: "در سازیتو:", // NEW
+  monthSettled:
+    "ثبت نشد: پرداخت‌های این روش در ماهِ این سفارش قبلاً تسویه شده است. اگر سفارش را همان موقع دستی ثبت کرده‌اید، «قبلاً دستی ثبت شده» را بزنید و آن را وصل کنید.", // NEW
+  statusUnknown: "وضعیت ناشناخته", // NEW
+  gatewayUnnamed: "درگاه بی‌نام", // NEW
 
   link: "قبلاً دستی ثبت شده", // NEW
   linkTitle: "وصل‌کردن به سفارشِ ثبت‌شده", // NEW
@@ -193,7 +203,7 @@ export function issueText(code: SazitoIssue["code"], order: SazitoOrder): string
     case "MAYBE_TYPED":
       return "شاید این سفارش قبلاً دستی ثبت شده باشد؛ همین مشتری در همان روزها این سفارش‌ها را دارد:" // NEW
     default:
-      return code
+      return Q.look
   }
 }
 
@@ -203,6 +213,9 @@ export const ACCEPT_TEXT: Record<string, string> = {
   ADJUSTMENT: "دیدم؛ ثبت شود", // NEW
   MAYBE_TYPED: "نه، سفارش جداگانه‌ای است", // NEW
 }
+
+/** Why the last read of Sazito failed, in words. */
+export const readError = (code: string): string => C.errors[code] ?? C.errorOther(httpStatus(code))
 
 /** «سازیتو» in the settings. */
 export const C = {
@@ -230,7 +243,8 @@ export const C = {
     UNREACHABLE: "سازیتو در دسترس نبود؛ خودش دوباره امتحان می‌شود.", // NEW
     BAD_ANSWER: "پاسخ سازیتو قابل خواندن نبود.", // NEW
   } as Record<string, string>,
-  errorOther: "سازیتو خطا داد", // NEW
+  errorOther: (status: number | null) =>
+    status == null ? "سازیتو خطا داد؛ خودش دوباره امتحان می‌شود." : `سازیتو خطای ${formatNumber(status)} داد؛ خودش دوباره امتحان می‌شود.`, // NEW
   unreadable: (ids: string) => `این سفارش‌های سازیتو خوانده نشدند و در صف نیستند: ${ids}`, // NEW
 
   start: "شروع دریافت", // NEW
@@ -255,6 +269,8 @@ export const C = {
   accept: "تأیید", // NEW
   save: "ذخیره", // NEW
   productArchived: "این محصول بایگانی شده است", // NEW
+  unmap: "برداشتن انتخاب", // NEW
+  productUnmapped: (title: string) => `«${title}» دوباره منتظر انتخاب محصول است.`, // NEW
   productSaved: (title: string) => `محصولِ «${title}» مشخص شد.`, // NEW
   showMapped: (n: number) => `نمایش ${formatNumber(n)} کالای مشخص‌شده`, // NEW
   hideMapped: "بستن کالاهای مشخص‌شده", // NEW

@@ -11,7 +11,7 @@ import { toPersianDigits } from "@/lib/persian-numbers"
 import { readTime } from "@/lib/sazito"
 import { cn } from "@/lib/utils"
 import { problemOf } from "./bits"
-import { C, Q } from "./copy"
+import { C, Q, readError } from "./copy"
 import { PullButton } from "./pull-button"
 import { useSazitoStatus } from "./use-sazito-status"
 
@@ -44,11 +44,7 @@ export function Connection({
       <Help>{C.serverOnly}</Help>
       {status.last_error && (
         <Alert tone="err" title={status.last_error_at ? C.errorAt(when(status.last_error_at)) : undefined}>
-          {C.errors[status.last_error] ?? (
-            <>
-              {C.errorOther} <bdi dir="ltr">({status.last_error})</bdi>
-            </>
-          )}
+          {readError(status.last_error)}
         </Alert>
       )}
       {status.unreadable_orders.length > 0 && (

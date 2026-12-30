@@ -11,7 +11,7 @@ import { Alert, Btn, cardClass } from "@/components/record-sale/primitives"
 import { listOrders, listSazitoOrders, putBackSazitoOrder, type SazitoRow } from "@/lib/api"
 import { formatJalaliDateTime } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
-import { problemOf, type Problem } from "./bits"
+import { problemOf, staleCode, type Problem } from "./bits"
 import { Q } from "./copy"
 
 const PAGE = 30
@@ -25,6 +25,7 @@ export function DecidedList({
   timeZone,
   mobile,
   onDone,
+  onStale,
   onRetry,
 }: {
   view: "confirmed" | "ignored"
@@ -32,6 +33,7 @@ export function DecidedList({
   timeZone: string
   mobile: boolean
   onDone: (message: string) => void
+  onStale: (why: string) => void
   onRetry: () => void
 }) {
   const [load, setLoad] = React.useState<Load>({ status: "loading" })
@@ -45,7 +47,7 @@ export function DecidedList({
     const voided = view === "confirmed" ? listOrders({ channel: "WEBSITE", status: "VOIDED" }) : Promise.resolve([])
     Promise.all([listSazitoOrders(view), voided]).then(
       ([rows, orders]) => !cancelled && setLoad({ status: "ready", rows, voided: new Set(orders.map((o) => o.id)) }),
-      () => !cancelled && setLoad({ status: "error" })
+      () => !cancelled && setLoad((l) => (l.status === "ready" ? l : { status: "error" }))
     )
     return () => {
       cancelled = true
@@ -57,9 +59,13 @@ export function DecidedList({
     setProblem(null)
     try {
       await putBackSazitoOrder(row.sazito_id, row.fingerprint)
+      // Gone at once, not when the list has been read again: a second click would only be refused.
+      setLoad((l) => (l.status === "ready" ? { ...l, rows: l.rows.filter((r) => r.sazito_id !== row.sazito_id) } : l))
       onDone(Q.putBackDone(row.order_number))
     } catch (e) {
-      setProblem({ ...problemOf(e, Q.errorBody), id: row.sazito_id })
+      const code = staleCode(e)
+      if (code) onStale(Q.stale[code](row.order_number))
+      else setProblem({ ...problemOf(e, Q.errorBody), id: row.sazito_id })
     } finally {
       setBusy(null)
     }

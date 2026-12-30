@@ -13,7 +13,7 @@ import { ShortagePanel } from "@/components/record-sale/shortage-panel"
 import { ApiError, confirmSazitoOrder, stockCheck, type DiscountReason, type Kit, type PaymentMethod, type SazitoDraft, type SazitoOrder, type StockCheck } from "@/lib/api"
 import { stockCheckBody } from "@/lib/awaiting"
 import { formatJalali, formatJalaliDateTime } from "@/lib/jalali"
-import { confirmBody, firstChoice, readiness, type Choice } from "@/lib/sazito"
+import { confirmBody, decideOnce, firstChoice, isStale, otherName, readiness, stillThere, type Choice } from "@/lib/sazito"
 import { useCanWrite } from "@/lib/use-session"
 import { cn } from "@/lib/utils"
 import { ChoiceMenu, problemOf, type Problem } from "./bits"
@@ -32,7 +32,8 @@ export function NewCard({
   timeZone,
   mobile,
   onDone,
-  onChanged,
+  onStale,
+  moving,
 }: {
   order: SazitoOrder
   draft: SazitoDraft
@@ -41,18 +42,22 @@ export function NewCard({
   mobile: boolean
   /** Decided: the card goes away, with this message. */
   onDone: (message: string) => void
-  /** Another version of the order (or another decision) exists: read it again. */
-  onChanged: () => void
+  /** Another version of the order (or another decision) exists: it is read again, and the page says why. */
+  onStale: (why: string) => void
+  /** Another card has just gone and this one may have slid under the pointer: the click was not meant for it. */
+  moving: () => boolean
 }) {
   const id = React.useId()
   const canWrite = useCanWrite()
-  const [choice, setChoice] = React.useState<Choice>(() => firstChoice(draft.suggested_packaging_kit_id, lists.kits.map((k) => k.id)))
+  const [picked, setChoice] = React.useState<Choice>(() => firstChoice(draft.suggested_packaging_kit_id, lists.kits.map((k) => k.id)))
   const [busy, setBusy] = React.useState(false)
   const [problem, setProblem] = React.useState<Problem | null>(null)
   const [short, setShort] = React.useState<StockCheck | null>(null)
   const [dialog, setDialog] = React.useState<{ kind: "link"; orderId: number | null } | { kind: "ignore" } | null>(null)
 
   const s = order.snapshot
+  const ids = (list: { id: number }[]) => list.map((x) => x.id)
+  const choice = stillThere(picked, ids(lists.kits), ids(lists.methods), ids(lists.reasons))
   const state = readiness(draft.issues, choice)
   const blocks = draft.issues.filter((i) => i.kind === "BLOCK")
   const accepts = draft.issues.filter((i) => i.kind === "ACCEPT")
@@ -65,17 +70,16 @@ export function NewCard({
 
   const confirm = async (awaiting: boolean) => {
     const body = confirmBody(order.fingerprint, draft.issues, choice, awaiting)
-    if (!body || !state.ready || busy) return
-    setBusy(true)
+    if (!body || !state.ready || busy || moving()) return
     setProblem(null)
-    try {
-      await confirmSazitoOrder(order.sazito_id, body)
-      onDone(awaiting ? Q.confirmedWaiting(order.order_number) : Q.confirmed(order.order_number))
-    } catch (e) {
+    const record = async () => {
+      const { waits } = await confirmSazitoOrder(order.sazito_id, body)
+      onDone(waits ? Q.confirmedWaiting(order.order_number) : Q.confirmed(order.order_number))
+    }
+    await decideOnce(setBusy, record, async (e) => {
       const code = e instanceof ApiError ? e.code : null
-      if (code === "SAZITO_ORDER_CHANGED" || code === "SAZITO_ORDER_WRONG_STATE" || code === "SAZITO_ORDER_BLOCKED") {
-        setProblem({ message: code === "SAZITO_ORDER_CHANGED" ? Q.changedReload : problemOf(e, Q.errorBody).message, code })
-        onChanged()
+      if (isStale(code)) {
+        onStale(Q.stale[code](order.order_number))
       } else {
         // Short of stock: show everything that is short and offer to record it as waiting for materials, as «ثبت فروش» does.
         const lines = draft.sale.items.map((i) => ({ productId: i.product_id, qty: i.quantity }))
@@ -84,12 +88,12 @@ export function NewCard({
             ? stockCheckBody("WEBSITE", lines, choice.kit == null ? { kind: "none" } : { kind: "kit", id: choice.kit })
             : null
         const check = ask ? await stockCheck(ask).catch(() => null) : null
-        if (check && check.shortages.length > 0) setShort(check)
-        else setProblem(problemOf(e, Q.errorBody))
+        // Not short any more (the stock came meanwhile): «تأیید و ثبت» comes back.
+        setShort(check && check.shortages.length > 0 ? check : null)
+        if (check && check.shortages.length > 0) return
+        setProblem(code === "MONTH_ALREADY_SETTLED" ? { message: Q.monthSettled, code } : problemOf(e, Q.errorBody))
       }
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   return (
@@ -107,7 +111,7 @@ export function NewCard({
             <bdi dir="ltr">{order.order_number}</bdi>
           </span>
           <span className="text-xs text-text-3 tabular-nums">
-            {formatJalaliDateTime(order.placed_at, timeZone)} · {SAZITO_STATUS[order.sazito_status] ?? order.sazito_status}
+            {formatJalaliDateTime(order.placed_at, timeZone)} · {SAZITO_STATUS[order.sazito_status] ?? Q.statusUnknown}
             {s.edits > 0 && ` · ${Q.edited}`}
           </span>
         </div>
@@ -123,6 +127,11 @@ export function NewCard({
               <span>
                 <b className="tabular-nums">{Q.quantity(line.quantity)}</b> <ItemName>{line.product_name ?? line.title}</ItemName>
               </span>
+              {otherName(line.title, line.product_name) && (
+                <span className="text-xs text-warn">
+                  {Q.inSazito} <ItemName>{line.title}</ItemName>
+                </span>
+              )}
               {line.product_id == null && <span className="text-xs font-medium text-loss">{Q.unmapped}</span>}
             </span>
             <Money value={line.total} className="shrink-0" />
@@ -312,9 +321,11 @@ export function NewCard({
       )}
 
       {dialog?.kind === "link" && (
-        <LinkDialog order={order} first={dialog.orderId} timeZone={timeZone} mobile={mobile} onClose={() => setDialog(null)} onDone={onDone} />
+        <LinkDialog order={order} first={dialog.orderId} timeZone={timeZone} mobile={mobile} onClose={() => setDialog(null)} onDone={onDone} onStale={onStale} />
       )}
-      {dialog?.kind === "ignore" && <IgnoreDialog order={order} mobile={mobile} onClose={() => setDialog(null)} onDone={onDone} />}
+      {dialog?.kind === "ignore" && (
+        <IgnoreDialog order={order} mobile={mobile} onClose={() => setDialog(null)} onDone={onDone} onStale={onStale} />
+      )}
     </article>
   )
 }
@@ -333,7 +344,7 @@ function Field({ id, label, help, children }: { id: string; label: string; help?
 function PaymentLine({ order }: { order: SazitoOrder }) {
   const s = order.snapshot
   const waits = paymentWaits(order)
-  const names = [...new Set(s.payments.map((p) => p.title || p.code).filter(Boolean))].join("، ")
+  const names = [...new Set(s.payments.map((p) => p.title || Q.gatewayUnnamed))].join("، ")
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
       <span className="font-semibold">{Q.payment}:</span>

@@ -1,6 +1,6 @@
 /**
- * Sazito's orders: the tab «از سازیتو» and the section «سازیتو» of the settings (accounting-rules section 29): pure helpers with no React and no API calls, so `npm test` can run them. What a
- * waiting order still needs before «تأیید و ثبت», and what changed on Sazito after the decision, line by line. The rules live in
+ * Sazito's orders: the tab «از سازیتو» and the section «سازیتو» of the settings (accounting-rules section 29): pure helpers with
+ * no React and no API calls, so `npm test` can run them. What a waiting order still needs before «تأیید و ثبت», and what changed on Sazito after the decision, line by line. The rules live in
  * db/sazito_orders.py, which stays the judge: a card that looks ready may still be refused.
  */
 
@@ -24,6 +24,64 @@ export const firstChoice = (suggested: number | null, kitIds: readonly number[])
   ...NO_CHOICE,
   kit: suggested != null && kitIds.includes(suggested) ? suggested : undefined,
 })
+
+/** The choice without what was archived meanwhile: its button would show nothing chosen, so it must count as not chosen. */
+export function stillThere(choice: Choice, kits: readonly number[], methods: readonly number[], reasons: readonly number[]): Choice {
+  const listed = (id: number | null, ids: readonly number[]) => (id != null && ids.includes(id) ? id : null)
+  return {
+    ...choice,
+    kit: choice.kit == null || kits.includes(choice.kit) ? choice.kit : undefined,
+    methodId: listed(choice.methodId, methods),
+    reasonId: listed(choice.reasonId, reasons),
+  }
+}
+
+const letters = (name: string) => name.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase()
+
+/**
+ * Sazito's own name of a line whose product in the app is called something else; null when they agree. Without it an item that
+ * was given the wrong product looks right on the card. Spaces, half-spaces and signs are no difference.
+ */
+export function otherName(title: string, productName: string | null | undefined): string | null {
+  return productName != null && letters(productName) !== letters(title) ? title : null
+}
+
+/** Refusals that mean the card on the screen is old: it was decided elsewhere, or changed. Why, so that the page can say it. */
+export function isStale(code: string | null | undefined): code is "SAZITO_ORDER_CHANGED" | "SAZITO_ORDER_WRONG_STATE" | "SAZITO_ORDER_BLOCKED" {
+  return code === "SAZITO_ORDER_CHANGED" || code === "SAZITO_ORDER_WRONG_STATE" || code === "SAZITO_ORDER_BLOCKED"
+}
+
+/**
+ * Runs one decision with its buttons locked. After it was made they stay locked: the card stands there until the list is read
+ * again, and one more click would answer "already decided" over the message that it was recorded. A refusal unlocks them.
+ */
+export async function decideOnce(lock: (locked: boolean) => void, decide: () => Promise<void>, refused: (e: unknown) => unknown): Promise<void> {
+  lock(true)
+  try {
+    await decide()
+  } catch (e) {
+    await refused(e)
+    lock(false)
+  }
+}
+
+/** After a decision, until the list was read again, and a moment longer. */
+const DECIDED_MS = 3000
+const MOVED_MS = 700
+
+/**
+ * When a card goes, the next one slides under the pointer: the second half of a slow double click would decide that order too.
+ * So no card takes a decision until the cards stand still again. `now` is given by the tests.
+ */
+export function cardsMoving(now: () => number = Date.now) {
+  let until = 0
+  return {
+    decided: () => void (until = now() + DECIDED_MS),
+    /** The list was read again; it matters only after a decision, never when somebody just comes back to the page. */
+    redrawn: () => void (until = until > now() ? now() + MOVED_MS : until),
+    moving: () => now() < until,
+  }
+}
 
 export type Readiness<C extends string> = {
   /** Solved somewhere else (a product to map, a payment to approve): no button until then. */
@@ -139,6 +197,12 @@ export function byNeed<T extends VariantRow>(rows: readonly T[]): T[] {
 export const preselected = (row: VariantRow): number | null => row.product_id ?? row.suggested_product_id
 
 // ----------------------------------------------------------------------------------------------- the start
+
+/** The number of an "HTTP_503" that a read of Sazito ended with; null for any other code. */
+export function httpStatus(code: string): number | null {
+  const m = /^HTTP_(\d{3})$/.exec(code)
+  return m ? Number(m[1]) : null
+}
 
 /** A typed time ("9:05", «۹:۰۵») as "09:05"; null when it is not one. */
 export function readTime(typed: string): string | null {

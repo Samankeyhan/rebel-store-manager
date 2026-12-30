@@ -442,13 +442,20 @@ export function getSazitoOrder(id: number): Promise<SazitoOrder> {
   return apiFetch<SazitoOrder>(`/sazito/orders/${id}`)
 }
 
-/** Records the sale; `order_id` of the answer is the new order. Short of stock it may be saved as waiting for materials. */
-export function confirmSazitoOrder(id: number, body: Schemas["SazitoConfirm"]): Promise<SazitoOrder> {
+/** Records the sale; `order_id` of the answer is the new order. `waits`: it was saved as waiting for materials, as asked or as
+ * chosen in the question about the stock that older waiting orders need. */
+export async function confirmSazitoOrder(id: number, body: Schemas["SazitoConfirm"]): Promise<{ order: SazitoOrder; waits: boolean }> {
+  let waits = body.awaiting_materials === true
   const post = (b: Schemas["SazitoConfirm"]) => ({ method: "POST", body: JSON.stringify(b) })
   const waiting = body.awaiting_materials
     ? undefined
-    : () => apiFetch<SazitoOrder>(`/sazito/orders/${id}/confirm`, post({ ...body, awaiting_materials: true }))
-  return apiFetch<SazitoOrder>(`/sazito/orders/${id}/confirm`, post(body), waiting)
+    : async () => {
+        const saved = await apiFetch<SazitoOrder>(`/sazito/orders/${id}/confirm`, post({ ...body, awaiting_materials: true }))
+        waits = true
+        return saved
+      }
+  const order = await apiFetch<SazitoOrder>(`/sazito/orders/${id}/confirm`, post(body), waiting)
+  return { order, waits }
 }
 
 /** It is the order typed by hand as `orderId`: no second sale. 409 SAZITO_LINK_REFUSED. */

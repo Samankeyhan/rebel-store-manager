@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ItemName } from "@/components/common/item-name"
 import { ApiError } from "@/lib/api"
+import { isStale } from "@/lib/sazito"
 import { cn } from "@/lib/utils"
 
 export type Problem = { message: string; code: string | null }
@@ -19,6 +20,12 @@ export type Problem = { message: string; code: string | null }
 export function problemOf(e: unknown, fallback: string): Problem {
   if (e instanceof ApiError && e.status > 0) return { message: e.message, code: e.code ?? `SAZITO_${e.status}` }
   return { message: fallback, code: "NET_TIMEOUT" }
+}
+
+/** The code of a refusal that means the card is old; null for any other error. */
+export function staleCode(e: unknown) {
+  const code = e instanceof ApiError ? e.code : null
+  return isStale(code) ? code : null
 }
 
 export type Option = { value: string; name: string; extra?: React.ReactNode }

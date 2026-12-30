@@ -83,12 +83,13 @@ function ProductRow({
   const [problem, setProblem] = React.useState<string | null>(null)
   const isNew = variant.product_id == null
 
-  const save = async () => {
-    if (picked == null) return
+  /** null: the choice is taken back, and the orders with this product wait again. */
+  const save = async (productId: number | null) => {
     setBusy(true)
     setProblem(null)
     try {
-      onSaved(await setSazitoVariant(variant.variant_id, picked), C.productSaved(variant.title))
+      const rows = await setSazitoVariant(variant.variant_id, productId)
+      onSaved(rows, productId == null ? C.productUnmapped(variant.title) : C.productSaved(variant.title))
     } catch (e) {
       setProblem(problemOf(e, Q.errorBody).message)
       setBusy(false)
@@ -122,13 +123,18 @@ function ProductRow({
           {isNew && picked != null && picked === variant.suggested_product_id && <Help>{C.suggested}</Help>}
           {variant.product_is_active === 0 && <span className="text-xs font-medium text-loss">{C.productArchived}</span>}
         </div>
+        {!isNew && picked === variant.product_id && (
+          <WriteBtn variant="ghost" size="sm" className={mobile ? "h-11 self-start" : undefined} disabled={busy} onClick={() => void save(null)}>
+            {C.unmap}
+          </WriteBtn>
+        )}
         {(isNew || picked !== variant.product_id) && (
           <WriteBtn
             variant="primary"
             className={mobile ? "h-12 w-full" : undefined}
             disabled={busy || picked == null}
             aria-busy={busy || undefined}
-            onClick={() => void save()}
+            onClick={() => void save(picked)}
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
             {isNew ? C.accept : C.save}
@@ -285,7 +291,7 @@ export function Payments({
       {types.map((t) => (
         <ChoiceRow
           key={t.code}
-          name={t.title || t.code}
+          name={t.title || Q.gatewayUnnamed}
           value={t.payment_method_id}
           current={t.payment_method_name}
           options={options}

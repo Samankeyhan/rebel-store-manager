@@ -2,7 +2,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { shiftDays } from "./jalali.ts"
-import { NO_CHOICE, byNeed, changeRows, confirmBody, firstChoice, preselected, readTime, readiness, wasCancelled } from "./sazito.ts"
+import {
+  NO_CHOICE, byNeed, cardsMoving, changeRows, confirmBody, decideOnce, firstChoice, httpStatus, isStale, otherName, preselected, readTime, readiness, stillThere, wasCancelled,
+} from "./sazito.ts"
 
 const block = (code) => ({ code, kind: "BLOCK" })
 const accept = (code) => ({ code, kind: "ACCEPT" })
@@ -90,4 +92,54 @@ test("the time of the start is read in either digits", () => {
 
 test("days around a day cross months and years", () => {
   assert.deepEqual([shiftDays("2026-12-20", 30), shiftDays("2027-01-10", -30), shiftDays("2026-03-22", 0)], ["2027-01-19", "2026-12-11", "2026-03-22"])
+})
+
+test("what was archived after it was chosen counts as not chosen", () => {
+  const choice = { kit: 3, methodId: 1, reasonId: 2, accepted: ["MAYBE_TYPED"] }
+  assert.deepEqual(stillThere(choice, [3], [1], [2]), choice)
+  assert.deepEqual(stillThere(choice, [4], [5], []), { kit: undefined, methodId: null, reasonId: null, accepted: ["MAYBE_TYPED"] })
+  assert.equal(stillThere({ ...choice, kit: null }, [], [], []).kit, null) // «بدون بسته‌بندی» cannot be archived
+})
+
+test("only a card that is old is read again; every other refusal stays on it", () => {
+  for (const code of ["SAZITO_ORDER_CHANGED", "SAZITO_ORDER_WRONG_STATE", "SAZITO_ORDER_BLOCKED"]) assert.equal(isStale(code), true)
+  for (const code of ["MONTH_ALREADY_SETTLED", "INSUFFICIENT_STOCK", "SAZITO_LINK_REFUSED", null, undefined]) assert.equal(isStale(code), false)
+})
+
+test("a failed read gives its number, never its code", () => {
+  assert.equal(httpStatus("HTTP_503"), 503)
+  assert.equal(httpStatus("KEY_REFUSED"), null)
+})
+
+test("the buttons stay locked after a decision was made, and open again after a refusal", async () => {
+  const locks = []
+  await decideOnce((on) => locks.push(on), async () => locks.push("recorded"), () => locks.push("refused"))
+  assert.deepEqual(locks, [true, "recorded"])
+  locks.length = 0
+  await decideOnce((on) => locks.push(on), () => Promise.reject(new Error("short")), async (e) => locks.push(e.message))
+  assert.deepEqual(locks, [true, "short", false]) // unlocked only after the refusal was dealt with
+})
+
+test("an item whose product has another name shows Sazito's name; spaces and signs are no difference", () => {
+  assert.equal(otherName("Album 21 (Adele)", "Album Bad (Michael Jackson)"), "Album 21 (Adele)")
+  assert.equal(otherName("سی‌دی آلبوم 21 از Adele", "سی دی آلبوم 21 – از adele"), null)
+  assert.equal(otherName("Album 21", null), null) // no product yet: the card says that instead
+})
+
+test("a card that slides under the pointer takes no click, until the cards stand still", () => {
+  let now = 1000
+  const cards = cardsMoving(() => now)
+  cards.redrawn() // the page was only looked at again: nothing is held back
+  assert.equal(cards.moving(), false)
+  cards.decided()
+  now += 1500 // a slow connection: the list is not there yet
+  assert.equal(cards.moving(), true)
+  cards.redrawn()
+  now += 600
+  assert.equal(cards.moving(), true)
+  now += 100
+  assert.equal(cards.moving(), false)
+  cards.decided()
+  now += 3000 // the list never came: the page is not blocked for good
+  assert.equal(cards.moving(), false)
 })
