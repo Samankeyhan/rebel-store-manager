@@ -25,6 +25,7 @@ def watch(tmp_path, monkeypatch):
     module.HOME, module.BACKUPS = tmp_path / "state", tmp_path / "backups"
     module.CONF, module.SETUP, module.PULL_KEYS = tmp_path / "alerts.conf", tmp_path / "setup.conf", tmp_path / "pull_keys"
     module.TLS, module.TRUST = tmp_path / "tls", tmp_path / "emergency.crt"  # never those of the computer the tests run on
+    module.SAZITO_CONF, module.SAZITO = tmp_path / "sazito.conf", tmp_path / "sazito.json"
     module.SETUP.write_text("DOMAIN=panel.example.test\n")
     module.BACKUPS.mkdir()
     module.clock = [1_800_000_000.0]
@@ -253,6 +254,91 @@ def test_the_pcs_that_fetch_the_backups(watch, monkeypatch):
     assert watch.look_at_pulls(state)  # a key that was taken away counts for nothing
     play_logins(watch, monkeypatch, (watch.clock[0] - 60, "SHA256:bbb"))
     assert watch.look_at_pulls(state) is None  # one of the two is enough
+
+
+@pytest.fixture
+def shop(watch):
+    """The connected web shop: shop(...) writes what the app says and returns what the watcher makes of it."""
+    watch.SAZITO_CONF.write_text("")
+    state = {}
+
+    def look(**facts):
+        now = watch.clock[0]
+        told = {"reading_since": now - DAY, "last_read": now - 60, "error": None, "webhook_ready": True, "last_webhook": None, "unheard": 0}
+        watch.SAZITO.write_text(json.dumps(told | facts))
+        return watch.look_at_sazito(state)
+
+    look.state = state
+    return look
+
+
+DAY = 86400
+
+
+def test_a_refused_key_is_told_at_once_and_is_over_after_a_good_read(watch, shop):
+    now = watch.clock[0]
+    assert shop() == {"sazito-key": None, "sazito-read": None, "sazito-webhook": None}
+    text, again = shop(error="KEY_REFUSED")["sazito-key"]
+    assert "کلید" in text and "rebel-sazito --setup" in text and again == DAY
+    assert "sazito-read" not in shop(error="KEY_REFUSED", last_read=now - 5 * 3600)  # one problem, one message
+    assert "sazito-key" not in shop(error="UNREACHABLE")  # nobody knows whether the key is good now
+    assert shop(error="BAD_SETTINGS")["sazito-key"]
+
+
+def test_two_hours_without_a_good_read(watch, shop):
+    now = watch.clock[0]
+    assert shop(error="UNREACHABLE", last_read=now - 7100)["sazito-read"] is None
+    text, _ = shop(error="UNREACHABLE", last_read=now - 7300)["sazito-read"]
+    assert "2 ساعت" in text and "جواب نمی‌دهد" in text
+    assert "خطای 502" in shop(error="HTTP_502", last_read=now - 7300)["sazito-read"][0]
+    assert shop(last_read=now - 7300)["sazito-read"]  # it died without a word
+    assert shop(error="UNREACHABLE", last_read=None, reading_since=now - 7300)["sazito-read"]  # never once
+    assert "sazito-read" not in shop(error="UNREACHABLE", last_read=now - 9 * DAY, reading_since=now - 60)  # just started
+    assert "sazito-read" not in shop(last_read=None, reading_since=None)  # no start moment yet
+
+
+def test_a_silent_webhook_is_over_only_when_it_is_heard(watch, shop):
+    now = watch.clock[0]
+    assert shop(unheard=1)["sazito-webhook"] is None  # one call can get lost
+    text, _ = shop(unheard=2)["sazito-webhook"]
+    assert "ساکت" in text
+    shop.state["problems"]["sazito-webhook"] = {"since": now, "told": now}
+    assert "sazito-webhook" not in shop(unheard=0)  # the app started anew: that proves nothing
+    assert shop(unheard=0, last_webhook=now + 5)["sazito-webhook"] is None
+    assert shop(webhook_ready=False) .get("sazito-webhook", "left out") == "left out" and "sazito-webhook" not in shop.state["problems"]
+
+
+def test_nothing_is_said_about_a_shop_that_is_not_connected_or_an_app_that_is_down(watch, shop):
+    shop()
+    shop.state["problems"]["sazito-key"] = {"since": 1, "told": 1}
+    watch.SAZITO.unlink()
+    assert watch.look_at_sazito(shop.state) == {} and "sazito-key" in shop.state["problems"]
+    for junk in ("", "[]", "no json"):
+        watch.SAZITO.write_text(junk)
+        assert watch.look_at_sazito(shop.state) == {}
+    watch.SAZITO_CONF.unlink()
+    assert watch.look_at_sazito(shop.state) == {} and shop.state["problems"] == {}
+
+
+def test_the_status_line_of_the_web_shop(watch, shop):
+    def line(**facts):
+        shop(**facts)
+        return watch.sazito_line(shop.state, lambda moment: "NOW" if moment else "never")
+
+    assert line() == (True, "orders last read NOW, webhook last heard never")
+    good, text = line(error="KEY_REFUSED", webhook_ready=False)
+    assert not good and "webhook not set up" in text and "KEY_REFUSED" in text
+    good, text = line(unheard=3)
+    assert not good and "WEBHOOK SILENT" in text
+    assert "before the start moment" in line(last_read=None, reading_since=None)[1]
+    assert "\x1b" not in line(error="\x1b[31mBAD")[1]  # the app's file is not trusted by root's terminal
+    watch.SAZITO_CONF.unlink()
+    assert "not connected" in watch.sazito_line({}, str)[1]
+
+
+def test_every_problem_has_a_word_for_its_end(watch):
+    source = (PROJECT_ROOT / "server" / "files" / "rebel-watch").read_text(encoding="utf-8")
+    assert {"sazito-key", "sazito-read", "sazito-webhook"} <= set(watch.GOOD_AGAIN) and source.count("def look_at_sazito") == 1
 
 
 def test_the_result_of_an_update_is_told_once_and_survives_an_outage(watch, monkeypatch):

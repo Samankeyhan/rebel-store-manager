@@ -82,6 +82,28 @@ def test_the_service_listens_inside_only_and_writes_only_its_data():
     assert "ProtectSystem=strict" in unit and "User=rebel" in unit and "Restart=on-failure" in unit
 
 
+def test_the_key_of_the_web_shop_stays_in_one_root_only_file():
+    """systemd hands it over; the environment, the settings of the service, the backups and the releases never hold it."""
+    unit = _text("files/rebel.service")
+    assert re.findall(r"^(?:Load|Set)Credential=.*$", unit, re.M) == [
+        "LoadCredential=sazito.conf:/etc/rebel/sazito.conf", "SetCredential=sazito.conf:#not-connected"]  # the second: or it would not start
+    assert re.search(r"^RuntimeDirectory=rebel$", unit, re.M) and re.search(r"^RuntimeDirectoryMode=0755$", unit, re.M)
+    command = _text("files/rebel-sazito")
+    assert 'touch(mode=0o600)' in command and "getpass.getpass" in command and "X-API-Key" not in command
+    for name in ("files/rebel-backup", "files/rebel-restore", "files/rebel-update", "rebuild.sh", "activate.sh"):
+        assert "sazito" not in _text(name), name
+    assert re.findall(r".*sazito\.conf.*", _text("setup.sh")) == ['[ -f $CONF/sazito.conf ] || say " - The web shop is not connected: sudo rebel-sazito --setup"']
+
+
+def test_the_webhook_has_its_own_door():
+    from api.auth import TOKEN_ONLY
+
+    [(_, path)] = TOKEN_ONLY
+    door = re.search(rf"location = /api{re.escape(path)} \{{(.*?)\n    \}}", _text("files/nginx-site.conf"), re.S).group(1)
+    assert "limit_except POST { deny all; }" in door and "limit_req zone=hooks" in door and "proxy_pass http://127.0.0.1:8000;" in door
+    assert "proxy_set_header" not in door  # or it would lose the real address and the host
+
+
 def test_every_file_of_the_kit_is_installed_by_setup():
     setup = _text("setup.sh")
     loops = " ".join(re.findall(r"^for f in (.*?); do$", setup, re.M)).split()
@@ -350,7 +372,7 @@ def test_the_guide_names_real_files_options_and_places():
     command = _text("files/rebel-update")
     for option in set(re.findall(r"rebel-update (--[a-z-]+)", GUIDE)):
         assert re.search(rf"^\s*{option}\)", command, re.M) and f"rebel-update {option}" in command.split("set -e")[0] or option == "--trial", option
-    for name in ("rebel-restore", "rebel-watch", "rebel-status", "rebel-close", "rebel-certificate"):
+    for name in ("rebel-restore", "rebel-watch", "rebel-status", "rebel-close", "rebel-certificate", "rebel-sazito"):
         for option in set(re.findall(rf"{name} (--[a-z-]+)", GUIDE)):
             assert option in _text(f"files/{name}"), f"{name} {option}"
     for word in set(re.findall(r"rebel-ssh ([a-z-]+)", GUIDE)):

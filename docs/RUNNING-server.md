@@ -14,6 +14,7 @@ Plain steps for putting the app on a rented server at **https://rebelify.ir**. C
 | Move day (half an hour) | The shop's data moves | 15 |
 | Every new version | `make-release.cmd`, `server-update.cmd` | 8 |
 | Never, hopefully | Interrupted update, restore, rebuild, going back to the laptop | 9, 11, 13, 16 |
+| Once, when the web shop is connected | The key, the webhook, a test, the start moment | 20 |
 | About 7 weeks after setup day | Check that the certificate renewed itself | 14 |
 
 ## 1. How it fits together
@@ -27,6 +28,7 @@ Plain steps for putting the app on a rented server at **https://rebelify.ir**. C
 |---|---|
 | The app, and in it `data/shop.db` | `/srv/rebel/app` |
 | Settings (address, database, certificates) | `/etc/rebel` |
+| The web shop's key (only `root` can read it) | `/etc/rebel/sazito.conf` |
 | The last 3 releases, for going back | `/srv/rebel/releases` |
 | The backups for the PCs, and what a rebuild needs | `/srv/rebel-backups` |
 | What the updates did | `/srv/rebel/app/data/logs/update-<moment>.log` |
@@ -389,7 +391,8 @@ If the integrity check finds problems in the backup, take an older one. Only whe
 ## 12. Alerts
 
 The server looks at itself every 5 minutes and writes to a **Bale group** when the app is down or back, a backup failed or is too old, no PC fetched the backups
-for 24 hours, the disk is almost full, the certificate was not renewed or browsers do not accept it, or an update failed or was rolled back. It never sends
+for 24 hours, the disk is almost full, the certificate was not renewed or browsers do not accept it, or an update failed or was rolled back. Once the web
+shop is connected (section 20), also when Sazito refuses the key, when no orders could be read for 2 hours, and when the webhook is silent. It never sends
 anything else, and nothing from the data. A problem is one message, repeated once a day at most (the app being down: every 6 hours), and one more when it is over.
 
 **Set it up, once:**
@@ -444,6 +447,8 @@ For a server that is lost, broken beyond repair, or at a provider that stopped. 
    `C:\Windows\System32\drivers\etc\hosts` on your PCs (Notepad as administrator), and remove it afterwards. The certificate came along, so there is no warning.
 5. Then, without hurry: keys only (section 4 from `harden-ssh.sh` on), the alerts (section 12, with the token from your password manager), and the PCs:
    `pull-backups.cmd -NewServer` on each, and its key again with `rebel-ssh add-backup-key` (section 10).
+   The web shop's key is in no backup, on purpose: `sudo rebel-sazito --setup` again (section 20). Until then new orders do not come in; what was missed is
+   read afterwards.
 
 **How long it takes.** Measured on 2026-12-27 with an empty Ubuntu 24.04 on a laptop and a backup of the usual size: **under
 2 minutes** for everything the scripts do, with a fast connection to Ubuntu's packages. On the real server, count on:
@@ -706,6 +711,9 @@ first line:
 | `start-rebel.cmd`: *the shop's data is on the server now*, or «برنامهٔ این لپ‌تاپ بسته شده است» | Right so, since move day. Back to the laptop: section 16 |
 | *An update did not finish* | `sudo rebel-update --recover` (section 9) |
 | A message in the Bale group | `sudo rebel-status` shows all at once. App down: the two lines about it above. Backup failed: `sudo rebel-backup` shows why. Disk: `df -h /` |
+| Bale: the web shop's **key is refused** | The key was changed or removed in Sazito's panel. Make a new one there, then `sudo rebel-sazito --setup` (section 20) |
+| Bale: the web shop's orders were **not read for 2 hours** | `sudo rebel-sazito --check`. Usually Sazito or the internet is away and it goes on by itself; nothing is lost |
+| Bale: the **webhook is silent** | Orders still come, up to 10 minutes later. Section 20, *When the webhook does not arrive* |
 | `pull-backups.cmd`: *the server is another one* | Only after a rebuild: `pull-backups.cmd -NewServer`. If nobody rebuilt it, stop and ask the planning chat |
 | `pull-backups.cmd`: *does not know the key* | The key was never added, or was removed: section 10 |
 
@@ -738,6 +746,11 @@ sent to a laptop with release `e181e6c` (Windows PowerShell 5.1, nothing else). 
 laptop with the new version it refuses without `--updated`, and then only writes `data/moved-to-server.json`, which `start-rebel.cmd` looks for.
 `tools/server/move.py` is the PC's part and the way back, which uses the same `restore.py` as the server. Only the last words of a restore count (`RESTORED`...),
 never the exit code of a connection or a service that was cut off.
+
+**The web shop.** `server/files/rebel-sazito` only asks and saves; whether the key works is tried by `tools/server/sazito_check.py`, which is the app's own
+client run as `rebel`, so there is one piece of code that talks to Sazito, and it can only read. `rebel.service` hands `/etc/rebel/sazito.conf` over with
+`LoadCredential`; its `SetCredential` line is what the app gets while that file does not exist, and without it the app would not start. The app writes
+`/run/rebel/sazito.json` (times, codes and a count), and `rebel-watch` judges by the times in it.
 
 **The emergency certificate** is `server/files/rebel-certificate`: an authority of the server's own, limited to the one address (`nameConstraints`), in
 `/etc/rebel/emergency`. `setup.sh` makes it once; it must never be made again while the address is the same, or every device needs a new trust file.
@@ -831,3 +844,114 @@ ssh -t rebel sudo rebel-certificate --emergency
 - هیچ رمز، کلید یا فایل پشتیبانی را برای کسی نفرستید.
 
 </div>
+
+---
+
+## 20. The web shop (Sazito)
+
+Orders of the web shop come into the panel by themselves, into «سفارش‌ها» → «از سازیتو», and a «مدیر» confirms each one. The panel only **reads** from Sazito.
+There are two ways in, and both are wanted: Sazito's **webhook** tells of an order within seconds, and every 10 minutes the panel **looks** for itself.
+
+You need three things. Keep the last two in your password manager: they are passwords.
+
+| | What | From where |
+|---|---|---|
+| 1 | The shop's address, without `www` | You know it |
+| 2 | The **API key** | Sazito's panel: «تنظیمات» → «توسعه‌دهندگان» → «کلید Admin API». Only the main manager sees it |
+| 3 | The **webhook's token** (usually begins with `szt_wbh_`) | You get it when you make the webhook, below |
+
+The API key can do **everything** in the shop: change prices, stock and orders. Sazito has no smaller one. So: never in a chat, an email, a screenshot or a file on a PC;
+only in the password manager and, by the command below, in one file on the server that only `root` can read.
+
+### 1. Make the webhook in Sazito's panel
+
+In «تنظیمات» → «توسعه‌دهندگان», the part for webhooks:
+
+| Field | What to enter |
+|---|---|
+| Address (endpoint URL) | `https://rebelify.ir/api/hooks/sazito` |
+| Name | `panel`, or whatever tells you later what it is |
+| Events | `order_create` and `order_update`, nothing else |
+| Permissions | Only what is about **orders**, and only **reading** or **seeing** them. Nothing about products, customers, accounting or settings, and nothing that writes |
+| Token or secret | If Sazito makes it: copy it now, it may be shown only once. If you must invent it: 40 random letters and digits from the password manager |
+
+- **A webhook is already there?** A shop has only one. If it belongs to another service (accounting, SMS), do not change it: ask in the planning chat first. The panel also works without
+  the webhook, up to 10 minutes later.
+- Sazito's documents do not describe this page, so its words may differ. If a permission is unclear, choose the smaller one: the test in step 3 shows whether it is enough. The panel uses only
+  the **number** of the order from the call and reads the order itself with the key.
+- The token must arrive in the header `Webhook-Token`. That is what Sazito's documents say it does; if the page lets you choose a header, enter that name.
+
+### 2. Enter the three on the server
+
+*Windows*
+```powershell
+ssh -t rebel sudo rebel-sazito --setup
+```
+
+It asks for the address, the key and the token. **Nothing shows while you paste** (right click pastes). It tries the key, saves all three, and restarts the app (some seconds).
+
+| Message | Meaning |
+|---|---|
+| `The key works. Saved.` | Done |
+| `Sazito does not accept this key for this address` | Nothing was saved. A wrong key, or the address of another shop. Again |
+| `Sazito does not answer at this address` | A typing mistake in the address, or Sazito is away. Type `yes` only if you are sure of the address |
+
+- **Change one of them later:** the same command; press Enter at the ones that stay. No token yet? Enter there too, and again when you have it.
+- **Try the saved key:** `sudo rebel-sazito --check`. **Disconnect:** `sudo rebel-sazito --remove`; the orders that are in the panel stay.
+- **The key got out** (sent somewhere by mistake, a PC was lost): make a new key in Sazito's panel first, so the old one stops working, then `--setup`.
+
+### 3. Test the webhook, before any order comes in
+
+1. In Sazito's panel open any old order and change its **note**; that sends `order_update` and costs nothing. (Editing the *items* of an order sends nothing.)
+2. In the panel: «تنظیمات» → «سازیتو». Within a minute «آخرین خبر فوری» shows the time of now (refresh the page). No order comes in yet: the start moment is not set.
+
+**When the webhook does not arrive,** look who knocked at the door:
+
+*server*
+```bash
+sudo grep hooks/sazito /var/log/nginx/rebel-access.log | tail
+```
+
+| At the end of the lines | Meaning |
+|---|---|
+| No line at all | Sazito sends nothing here: look at the address, the events and the permissions in its panel |
+| `401` | It came, but with another token: `--setup` again and paste the token. Still `401`: the token comes in another header; send the text of Sazito's webhook page (**without** the token) to the planning chat |
+| `301` | The address in Sazito's panel begins with `http://` or with `www`. It must be exactly the one of step 1 |
+| `403` | It was not a `POST`. A visit with the browser shows this too |
+| `200` | It arrived and was accepted |
+| `502` or `503` | The app was away, or too many came at once. Sazito tries again up to 5 times |
+
+### 4. Choose the start moment
+
+The start moment is the border: orders placed **before** it are never taken (you typed them by hand), orders placed **after** it come into the queue.
+
+1. Choose a quiet hour. Type every order that is in Sazito up to now by hand, as always.
+2. Look up in Sazito **when the last one you typed was placed**, and take a time just after it. Example: the last typed order is from 14:20, the next one does not exist yet or is from
+   15:05: choose 14:30.
+3. «تنظیمات» → «سازیتو» → «شروع دریافت»: day and time, «ذخیرهٔ زمان شروع».
+4. From then on nobody types web shop orders by hand any more. Tell everybody.
+
+- **Too early** is not bad: an order that was also typed by hand is marked, and you link it («قبلاً دستی ثبت شده») instead of confirming it.
+- **Too late** leaves out the orders between; nobody tells you. Set an earlier moment: orders of the last 3 days then come within
+  10 minutes, older ones with the long read at night.
+- Do not choose a moment in a month that is already settled: such orders cannot be confirmed.
+
+### 5. Test with an order
+
+1. Place a cheap order in the shop and pay it (or take the first real one).
+2. In the panel, «سفارش‌ها» → «از سازیتو»: it is there within a minute. If it takes up to 10 minutes, the webhook is not working: step 3.
+3. The first time, say which product of the panel each item is, and which method and reason belong to the gateway and the code. The panel remembers that.
+4. Compare the amounts with Sazito. A **real** order: «تأیید و ثبت». A **test** order: cancel it in Sazito, and put it aside in the panel («کنار گذاشتن») with a reason. Do not confirm it.
+5. `ssh -t rebel sudo rebel-status`: the line `sazito` says `ok`, with the time of the last read and of the last webhook.
+
+### Release day, in one line each
+
+1. The day before: put the API key in the password manager, and look at the webhook page in Sazito's panel without saving anything (is one there already? which permissions?).
+2. Update the server (section 8).
+3. Make the webhook (step 1), and right after it `sudo rebel-sazito --setup` (step 2).
+4. Test the webhook with a note (step 3).
+5. Type the open orders by hand, then set the start moment (step 4).
+6. Test with an order (step 5). `rebel-status`.
+
+**Going back:** `sudo rebel-sazito --remove` stops the reading at once, and orders are typed by hand again. What was confirmed stays.
+On the laptop (section 16) there is no key, so nothing comes in there.

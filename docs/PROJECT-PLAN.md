@@ -11,6 +11,8 @@ Merged to main:
 - Per-folder CLAUDE.md files (root, db/, api/, frontend/) and module docstrings; the old CLI (cli/) is removed.
 - Label cleanup: the word متریال, never ماده or مواد.
 
+On a branch, not merged: the web shop's orders (Sazito), plan and status in [plans/2026-12-sazito-orders.md](plans/2026-12-sazito-orders.md).
+
 Screens (frontend/app, lib/nav.ts):
 - Built: Dashboard (periods today, last 7 days, this month, last month, custom; low-stock materials card), Record Sale, Orders (list and detail, with payment method and settlement state), Products and Materials (tabs محصولات، متریال، دسته‌ها), Production, Purchases, Packaging, Postage, Stock Adjustments, Expenses, Suppliers, Settings (including payment methods and channel default method).
 - Stubs (PageStub only): Reports, Partners.

@@ -1,0 +1,197 @@
+#!/usr/bin/python3 -I
+"""Connects the app to the web shop on Sazito (docs/RUNNING-server.md, section 20).
+
+  sudo rebel-sazito --setup     asks for the shop's address, the API key and the webhook's token (nothing shows while you paste), tries
+                                the key, saves them and restarts the app. Run it again to change one: Enter keeps what is there
+  sudo rebel-sazito --check     tries the saved key
+  sudo rebel-sazito --remove    forgets all three; the app then reads nothing from Sazito
+
+They are kept in /etc/rebel/sazito.conf, which only root can read, and nowhere else: not in the logs, the backups or a release. systemd
+hands the file to the app when it starts (rebel.service). The key could change prices and stock, so this file never talks to Sazito: the
+app's own reader does (api/sazito_client.py), which can only read. How the connection is doing: sudo rebel-status."""
+
+import argparse
+import getpass
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+CONF = Path("/etc/rebel/sazito.conf")
+LOCK = Path("/run/rebel-update.lock")
+APP = "/srv/rebel/app"
+HEALTH = "http://127.0.0.1:8000/api/health"
+WEBHOOK_PREFIX = "szt_wbh_"
+
+# What the check says (tools/server/sazito_check.py), for people.
+WHY = {
+    "KEY_REFUSED": "Sazito does not accept this key for this address.",
+    "UNREACHABLE": "Sazito does not answer at this address.",
+    "RATE_LIMITED": "Sazito asks to wait a few minutes.",
+    "BAD_ANSWER": "What answers at this address is not Sazito's API.",
+}
+
+
+class Stop(Exception):
+    """Nothing was saved; the text says why."""
+
+
+def saved() -> dict:
+    if not CONF.is_file():
+        return {}
+    return dict(line.split("=", 1) for line in CONF.read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+
+
+def domain_of(typed: str) -> str:
+    return re.sub(r"^(https?://)?(www\.)?", "", typed.strip().lower()).split("/")[0]
+
+
+def wrong_domain(value: str) -> str | None:
+    return None if re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", value) else "That is not an address like example.com."
+
+
+def wrong_key(value: str) -> str | None:
+    if value.startswith(WEBHOOK_PREFIX):
+        return "That is the webhook's token, not the API key."
+    return None if re.fullmatch(r"[\x21-\x7e]{8,}", value) else "That is not a key (one word, no spaces)."
+
+
+def wrong_token(value: str) -> str | None:
+    return None if re.fullmatch(r"[\x21-\x7e]{16,}", value) else "That is not a token (one word of at least 16 characters)."
+
+
+def ask(question: str, old: str | None, read, wrong, empty_is_fine: bool = False) -> str:
+    while True:
+        value = read(getpass.getpass(f"{question}{' (Enter keeps the one that is saved)' if old else ''}: "))
+        if not value and (old or empty_is_fine):
+            return old or ""
+        problem = wrong(value)
+        if problem is None:
+            return value
+        print(f"{problem} Again, or Ctrl+C to stop.")
+
+
+def try_out(path: Path) -> str:
+    """The app's own reader, as the app's user, with this file handed over by systemd as the app gets it. "OK", or a code."""
+    done = subprocess.run(
+        ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--uid=rebel", "--gid=rebel",
+         "-p", f"LoadCredential=sazito.conf:{path}", "-p", f"WorkingDirectory={APP}", "-p", "ProtectSystem=strict", "-p", "ProtectHome=yes",
+         "-p", "PrivateTmp=yes", "-p", "NoNewPrivileges=yes", "-E", "PYTHONDONTWRITEBYTECODE=1", "-E", "PYTHONUTF8=1",
+         f"{APP}/.venv/bin/python", "-m", "tools.server.sazito_check"],
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+    word = done.stdout.strip()
+    return word if re.fullmatch(r"[A-Z][A-Z0-9_]{1,30}", word) else "NOT_TRIED"
+
+
+def because(code: str) -> str:
+    if code.startswith("HTTP_"):
+        return f"Sazito answered with an error ({code.removeprefix('HTTP_')})."
+    return WHY.get(code, "The key could not be tried: this version of the app may be too old, or it is broken (sudo rebel-status).")
+
+
+def restart_app() -> bool:
+    """The app reads the settings only when it starts. One that is closed on purpose stays closed."""
+    if subprocess.run(["systemctl", "is-active", "-q", "rebel"]).returncode != 0:
+        print("The app is not running; it takes the settings when it starts.")
+        return True
+    subprocess.run(["systemctl", "restart", "rebel"], check=False)
+    for _ in range(30):
+        time.sleep(1)
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(HEALTH, timeout=5):
+                return True
+        except OSError:
+            continue
+    print("The app does not answer after the restart. See: sudo rebel-status")
+    return False
+
+
+def set_up() -> int:
+    if not sys.stdin.isatty():
+        raise Stop("This needs a real terminal, so that nothing shows while you paste:  ssh -t rebel sudo rebel-sazito --setup")
+    old = saved()
+    print("Nothing shows while you type or paste. After each one press Enter.\n")
+    conf = {
+        "DOMAIN": ask("1. The shop's address on the web, like example.com", old.get("DOMAIN"), domain_of, wrong_domain),
+        "API_KEY": ask("2. The API key", old.get("API_KEY"), str.strip, wrong_key),
+    }
+    if not old.get("WEBHOOK_TOKEN"):
+        print("   (No webhook yet? Just press Enter and run this again when you have its token.)")
+    conf["WEBHOOK_TOKEN"] = ask("3. The webhook's token", old.get("WEBHOOK_TOKEN"), str.strip, wrong_token, empty_is_fine=True)
+    if conf["WEBHOOK_TOKEN"] == conf["API_KEY"]:
+        raise Stop("The key and the webhook's token are the same. They are two different things.")
+    new = CONF.with_name(CONF.name + ".new")
+    new.unlink(missing_ok=True)
+    new.touch(mode=0o600)
+    try:
+        new.write_text("".join(f"{name}={value}\n" for name, value in conf.items()), encoding="utf-8")
+        print("\nTrying the key (it only reads) ...")
+        code = try_out(new)
+        if code == "KEY_REFUSED":
+            raise Stop(because(code))
+        if code != "OK":
+            print(because(code))
+            if input("Save it anyway? The app will keep trying. Type yes: ").strip().lower() != "yes":
+                raise Stop("Stopped.")
+        os.replace(new, CONF)
+    finally:
+        new.unlink(missing_ok=True)
+    print("Saved." if code != "OK" else "The key works. Saved.")
+    if not restart_app():
+        return 2
+    print("The webhook is " + ("open: its calls are accepted with this token." if conf["WEBHOOK_TOKEN"] else "closed until its token is entered here."))
+    print("Orders are read from the start moment on, which a «مدیر» chooses in the panel: «تنظیمات», «سازیتو».")
+    return 0
+
+
+def check() -> int:
+    if not saved():
+        print("Not connected: sudo rebel-sazito --setup")
+        return 1
+    code = try_out(CONF)
+    print("The key works." if code == "OK" else because(code))
+    return 0 if code == "OK" else 1
+
+
+def remove() -> int:
+    if not CONF.exists():
+        print("Nothing is saved.")
+        return 0
+    CONF.unlink()
+    print("Forgotten. The orders that are in the panel stay.")
+    return 0 if restart_app() else 2
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="rebel-sazito", description="Connects the app to the web shop on Sazito.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--setup", action="store_true")
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--remove", action="store_true")
+    args = parser.parse_args(argv)
+    import fcntl  # here, so that the tests can read this file on Windows
+
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", sys.argv[0], *argv])
+    try:
+        if args.check:
+            return check()
+        with open(LOCK, "a") as lock:  # an update restarts the app itself
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Stop("An update or a backup is running. Try again in a minute.") from None
+            return remove() if args.remove else set_up()
+    except Stop as stop:
+        print(f"{stop} Nothing was saved.")
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        print("\nStopped. Nothing was saved.")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

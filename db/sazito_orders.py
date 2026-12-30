@@ -113,6 +113,15 @@ def _store(conn: sqlite3.Connection, snapshot: dict, start: str | None, now: str
     return "changed"
 
 
+def count_unheard(conn: sqlite3.Connection, since: str, before: str) -> int:
+    """Paid orders placed after `since` and received until `before` (UTC) that the webhook never named: with more than one, it is silent.
+    An unpaid order does not count, because Sazito tells of an order when it is paid."""
+    rows = conn.execute(
+        "SELECT snapshot FROM sazito_orders WHERE announced_at IS NULL AND placed_at > ? AND received_at <= ?", (since, before)
+    )
+    return sum(1 for row in rows if json.loads(row["snapshot"])["is_paid"])
+
+
 # ----------------------------------------------------------------- the draft of the sale
 
 

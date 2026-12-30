@@ -6,7 +6,8 @@
   sudo rebel-status            everything it looks at, on one page
 
 It tells: the app does not answer / answers again; a backup failed or is too old (here, or on the PCs); the disk is almost full; the
-certificate is not renewed or browsers do not accept it; an update failed or was rolled back. Nothing else, and never anything from the data.
+certificate is not renewed or browsers do not accept it; an update failed or was rolled back; the web shop on Sazito refuses the key, was not
+read for 2 hours, or its webhook is silent. Nothing else, and never anything from the data.
 What could not be sent is sent later. It runs as root, so it is a file of its own that uses nothing of the app's code.
 Another channel (an SMS service) is one more function in CHANNELS."""
 
@@ -32,12 +33,17 @@ BACKUPS = Path("/srv/rebel-backups/database")
 PULL_KEYS = Path("/etc/rebel/pull_keys")
 TLS = Path("/etc/rebel/tls")
 TRUST = Path("/etc/rebel/emergency.crt")
+SAZITO_CONF = Path("/etc/rebel/sazito.conf")  # only looked for, never read
+SAZITO = Path("/run/rebel/sazito.json")  # the app writes it: times, codes and a count (api/sazito_pull.py)
 HOUR, DAY = 3600, 86400
 
 TRIES, BETWEEN = 3, 30  # a restart takes seconds and is no news
 BACKUP_HOURS = 13  # two missed ones
 PULL_HOURS = 24  # they fetch every 6
 DISK_PERCENT, DISK_GB = 10, 3
+SAZITO_HOURS = 2  # it is read every 10 minutes
+SAZITO_WARM = 900  # after a start or a new start moment the first read gets this long
+SAZITO_UNHEARD = 2  # one call can get lost
 CERTIFICATE_DAYS = 30  # it renews at 40, so renewing has failed for 10 days then
 
 EVENTS = {
@@ -242,6 +248,56 @@ def look_at_certificate(domain: str):
     return None
 
 
+SAZITO_REASONS = {
+    "UNREACHABLE": "سازیتو جواب نمی‌دهد", "RATE_LIMITED": "سازیتو خواسته کمتر خوانده شود", "BAD_ANSWER": "جواب سازیتو خوانا نیست",
+}
+
+
+def sazito() -> dict | None:
+    """What the app last wrote about the web shop; None when it is not connected or does not run."""
+    try:
+        seen = json.loads(SAZITO.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(seen, dict):
+        return None
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,30}", str(seen.get("error"))):
+        seen["error"] = None
+    return seen
+
+
+def look_at_sazito(state: dict) -> dict:
+    """{problem: what is wrong, or None when it is certain that all is well}. What cannot be told now is left out, so nothing changes about it."""
+    problems = state.setdefault("problems", {})
+    if not SAZITO_CONF.exists():  # not connected (any more): nothing to be told, not even that it is over
+        for key in ("sazito-key", "sazito-read", "sazito-webhook"):
+            problems.pop(key, None)
+        return {}
+    seen, now, found = sazito(), time.time(), {}
+    if seen is None:
+        return {}  # the app does not run, which is told by itself
+    error, last, since = seen["error"], seen.get("last_read"), seen.get("reading_since")
+    if error == "BAD_SETTINGS":
+        return {"sazito-key": ("تنظیمات اتصال به سازیتو روی سرور درست نیست و سفارش‌های سایت خوانده نمی‌شود: sudo rebel-sazito --setup", DAY)}
+    if error == "KEY_REFUSED":
+        found["sazito-key"] = ("سازیتو کلید API را قبول نمی‌کند و سفارش‌های تازهٔ سایت به پنل نمی‌آید. کلید تازه: sudo rebel-sazito --setup", DAY)
+    elif error is None and last:
+        found["sazito-key"] = None
+    if last and now - last < SAZITO_HOURS * HOUR:
+        found["sazito-read"] = None
+    elif error != "KEY_REFUSED" and since and now - since >= SAZITO_WARM and now - (last or since) >= SAZITO_HOURS * HOUR:
+        why = SAZITO_REASONS.get(error) or (f"سازیتو خطای {error[5:]} داد" if error and error.startswith("HTTP_") else "علت نامشخص")
+        found["sazito-read"] = (f"{int((now - (last or since)) / HOUR)} ساعت است که سفارش‌های سایت از سازیتو خوانده نشده است ({why}).", DAY)
+    if not seen.get("webhook_ready"):
+        problems.pop("sazito-webhook", None)
+    elif seen.get("unheard", 0) >= SAZITO_UNHEARD:
+        found["sazito-webhook"] = ("وب‌هوک سازیتو ساکت است: چند سفارش تازه را فقط خواندن دوره‌ای پیدا کرده است. سفارش‌ها می‌آیند، ولی تا ۱۰ دقیقه دیرتر. "
+                                   "در پنل سازیتو وب‌هوک را ببینید (راهنمای سرور، بخش ۲۰).", DAY)
+    elif "sazito-webhook" not in problems or (seen.get("last_webhook") or 0) > problems["sazito-webhook"]["since"]:
+        found["sazito-webhook"] = None  # over only when it was heard again, not because the app started anew
+    return found
+
+
 # ---------------------------------------------------------------- telling
 
 
@@ -255,6 +311,8 @@ def ago(seconds: float) -> str:
 GOOD_AGAIN = {
     "app": "پنل دوباره جواب می‌دهد", "backup": "پشتیبان‌گیری دوباره درست کار می‌کند", "pulls": "کامپیوترها دوباره پشتیبان‌ها را می‌گیرند",
     "disk": "دیسک دوباره جای کافی دارد", "certificate": "گواهی https دوباره درست است",
+    "sazito-key": "سازیتو کلید API را دوباره قبول می‌کند", "sazito-read": "سفارش‌های سایت دوباره از سازیتو خوانده می‌شود",
+    "sazito-webhook": "وب‌هوک سازیتو دوباره خبر می‌دهد",
 }
 
 
@@ -327,6 +385,10 @@ def watch() -> int:
             found[key] = look()
         except Exception as exc:  # one broken look must not silence the others, and says nothing about its own subject
             print(f"{key}: could not look ({type(exc).__name__}: {exc})")
+    try:
+        found.update(look_at_sazito(state))
+    except Exception as exc:
+        print(f"sazito: could not look ({type(exc).__name__})")
     if busy():
         found.pop("app", None)  # it began while we looked
     events = HOME / "events"
@@ -422,6 +484,20 @@ def test(conf: dict | None = None) -> int:
     return 0
 
 
+def sazito_line(state: dict, when) -> tuple[bool, str]:
+    if not SAZITO_CONF.exists():
+        return True, "not connected (sudo rebel-sazito --setup)"
+    seen = sazito()
+    if seen is None:
+        return False, "connected, but the app says nothing about it: is it running?"
+    problems = [key for key, problem in look_at_sazito({"problems": dict(state.get("problems", {}))}).items() if problem]
+    read = f"orders last read {when(seen.get('last_read'))}" if seen.get("reading_since") or seen.get("last_read") else "nothing is read before the start moment (the panel: settings, Sazito)"
+    hook = f"webhook last heard {when(seen.get('last_webhook'))}" if seen.get("webhook_ready") else "webhook not set up"
+    wrong = f", last error {seen['error']}" if seen["error"] else ""
+    silent = ", WEBHOOK SILENT: orders came that it did not tell of" if "sazito-webhook" in problems else ""
+    return not problems and not seen["error"], f"{read}, {hook}{wrong}{silent}"
+
+
 def status() -> int:
     state, conf = load(), settings(SETUP)
     domain, names, now = conf.get("DOMAIN", ""), pull_names(), time.time()
@@ -451,6 +527,7 @@ def status() -> int:
         line("certificate", days is not None and days >= CERTIFICATE_DAYS, f"{days} days left{', THE ONE FOR EMERGENCIES (sudo rebel-certificate)' if emergency() else ''}" if days is not None else f"browsers do not accept it: {why}")
     except OSError:
         line("certificate", False, "nothing answers on port 443")
+    line("sazito", *sazito_line(state, when))
     alerts = settings(CONF).get("CHANNEL")
     line("alerts", bool(alerts) and not state.get("failed"), (state.get("failed") or f"to {alerts}, last one {when(state.get('sent'))}") if alerts else "not set up: sudo rebel-watch --setup")
     failed = run("systemctl", "--failed", "--no-legend", "--plain").split("\n")[:-1]

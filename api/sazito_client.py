@@ -6,16 +6,21 @@ The settings (the shop's domain, the key, the webhook's secret token) come from 
 $CREDENTIALS_DIRECTORY/sazito.conf (the root-only /etc/rebel/sazito.conf of the server). There is no other way in: no option, no
 variable, no file on a PC. Without that file nothing is read from Sazito and the webhook is closed. They are never logged or answered.
 
-What the documents say, and not say: `GET /orders` answers a wrong key with 200 and an empty list, so an empty answer is believed only
-after `/orders/list`, which answers 401. The limits are not documented: pages are small, with a pause between them, and nothing is tried
-twice in a row (api/sazito_pull.py waits longer after each failure)."""
+`GET /orders` answers a wrong key with 200 and an empty list, so an empty answer is believed only after `/orders/list`, which answers 401.
+Sazito allows 60 requests a minute and at most 100 orders a page (its support, 2026-12-30). Every request of the app goes through `_get`,
+which sends at most MOST_REQUESTS in any PER_SECONDS and waits before the next one: the regular read, the nightly one, the webhook's and
+«دریافت الآن» together. It is a third of what is allowed, because a restarted app does not know what the one before it sent. Nothing is
+tried twice in a row (api/sazito_pull.py waits longer after each failure)."""
 
 import json
 import os
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,7 +28,8 @@ from pathlib import Path
 CONF_NAME = "sazito.conf"
 ORDERS, ORDERS_LIGHT = "/api/v1/orders", "/api/v1/orders/list"
 PATHS = frozenset({ORDERS, ORDERS_LIGHT})
-PAGE_SIZE = 20
+PAGE_SIZE = 50
+MOST_REQUESTS, PER_SECONDS = 20, 60.0
 PAUSE_SECONDS = 1.0
 TIMEOUT_SECONDS = 30
 MAX_PAGES = 200
@@ -41,6 +47,10 @@ class SazitoError(Exception):
         self.retry_after = retry_after
 
 
+class Stopped(Exception):
+    """The app is stopping while a request waited for its turn; it was not sent."""
+
+
 class ConfError(Exception):
     """The settings file cannot be used; the text names the line, never its value."""
 
@@ -49,11 +59,12 @@ class ConfError(Exception):
 class Conf:
     base: str = field(repr=False)
     key: str = field(repr=False)
-    webhook_token: str | None = field(default=None, repr=False)  # None until Sazito has turned the webhook on
+    webhook_token: str | None = field(default=None, repr=False)  # None until the webhook is made in Sazito's panel
 
 
 def read_conf() -> Conf | None:
-    """The settings systemd handed over; None when there are none (every PC, and a server that is not connected yet)."""
+    """The settings systemd handed over; None when there are none (every PC, and a server that is not connected yet: there systemd hands
+    over a file of only a comment, server/files/rebel.service)."""
     folder = os.environ.get("CREDENTIALS_DIRECTORY")
     path = Path(folder) / CONF_NAME if folder else None
     if path is None or not path.is_file():
@@ -64,6 +75,8 @@ def read_conf() -> Conf | None:
         raise ConfError("the file cannot be read") from None
     values = dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
     values = {name.strip(): value.strip() for name, value in values.items()}
+    if not values:
+        return None
     if not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", values.get("DOMAIN", "")):
         raise ConfError("DOMAIN")
     if not re.fullmatch(r"[\x21-\x7e]{8,}", values.get("API_KEY", "")):
@@ -100,9 +113,22 @@ def _retry_after(error: urllib.error.HTTPError) -> int | None:
 
 
 class SazitoClient:
-    def __init__(self, conf: Conf):
+    def __init__(self, conf: Conf, wait: Callable[[float], object] = time.sleep, clock: Callable[[], float] = time.monotonic):
+        """`wait(seconds)` runs when a request must wait for its turn; when it returns true (the app is stopping) that request is not sent."""
         self._conf = conf
+        self._wait, self._clock = wait, clock
+        self._sent: deque[float] = deque(maxlen=MOST_REQUESTS)
+        self._turn = threading.Lock()
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _OnlyGet, _NoRedirect)
+
+    def _take_turn(self) -> None:
+        """Returns when one more request may be sent, and counts it."""
+        with self._turn:
+            if len(self._sent) == MOST_REQUESTS:
+                wait = self._sent[0] + PER_SECONDS - self._clock()
+                if wait > 0 and self._wait(wait):
+                    raise Stopped
+            self._sent.append(self._clock())
 
     def _get(self, path: str, params: dict) -> dict:
         """The `result` of one answer."""
@@ -113,6 +139,7 @@ class SazitoClient:
             headers={"X-API-Key": self._conf.key, "Accept": "application/json", "User-Agent": "order-reader/1"},
             method="GET",
         )
+        self._take_turn()
         try:
             with self._opener.open(request, timeout=TIMEOUT_SECONDS) as answer:
                 body = answer.read(MAX_BYTES + 1)

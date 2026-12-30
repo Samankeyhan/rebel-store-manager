@@ -12,6 +12,13 @@ User=rebel
 Group=rebel
 WorkingDirectory=/srv/rebel/app
 EnvironmentFile=/etc/rebel/rebel.env
+# The key of the web shop (sudo rebel-sazito --setup). The app gets a copy that only it can read, in memory; the file itself stays root's.
+# The second line is what it gets while that file does not exist: without it the app would not start at all.
+LoadCredential=sazito.conf:/etc/rebel/sazito.conf
+SetCredential=sazito.conf:#not-connected
+# /run/rebel: how the reading of Sazito goes, for rebel-watch (times and codes, no data)
+RuntimeDirectory=rebel
+RuntimeDirectoryMode=0755
 # Not after an update that a power cut interrupted: rebel-recover.service puts that right first. (+: as root, outside the limits below)
 ExecCondition=+/usr/local/lib/rebel/may-start
 # One process on purpose: it makes the daily backup itself. --no-access-log: nginx keeps the log, without query strings.

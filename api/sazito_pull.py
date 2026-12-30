@@ -3,23 +3,28 @@
   45 days, because Sazito tells nobody when the items of an order are edited, and has no "changed since" filter.
 - The webhook (`announce`) names an order: it is read at once by its id. What the webhook's body says is never used.
 - «دریافت الآن» (`ask`) reads the last 3 days at once.
+All of it runs in this one thread through one client, which keeps the number of requests a minute (api/sazito_client.py).
 Nothing is asked of Sazito before the start moment (`sazito_link.import_from`) is set and has come, nor for orders before it.
 After a failure the thread waits 10, 20, 40, then 60 minutes; after a 429 also at least what Sazito asks for, «دریافت الآن» included.
 It only reads and fills the inbox (`db.sazito_orders.receive_orders`); a sale is only ever made by a manager.
-The log and `sazito_link.last_error` hold codes and counts, never a name, an amount, the address or the key."""
+For the server's watcher (server/files/rebel-watch) `$RUNTIME_DIRECTORY/sazito.json` says after every turn how it goes.
+The log, that file and `sazito_link.last_error` hold codes and counts, never a name, an amount, the address or the key."""
 
 import hmac
+import json
 import logging
+import os
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
-from api.sazito_client import RATE_LIMITED, Conf, ConfError, SazitoClient, SazitoError, read_conf
+from api.sazito_client import RATE_LIMITED, Conf, ConfError, SazitoClient, SazitoError, Stopped, read_conf
 from db.audit import AUTO_ACTOR_PREFIX, current_actor
 from db.connection import get_connection
 from db.errors import ConflictError, ErrorCode
 from db.sazito_mapping import get_link, note_read, note_webhook
-from db.sazito_orders import receive_orders
+from db.sazito_orders import count_unheard, receive_orders
 from db.timeutil import local_minute, now_utc
 
 log = logging.getLogger("rebel.sazito")
@@ -32,8 +37,11 @@ GATHER_SECONDS = 2  # Sazito sends two events for one change
 LONGEST_WAIT = 3600
 LONGEST_ASKED = 6 * 3600  # however long Sazito asks for
 AGAIN_SECONDS = 30  # between two «دریافت الآن»
-IDS_AT_ONCE = 20
+IDS_AT_ONCE = 50  # one page
 MOST_ANNOUNCED = 200
+
+UNHEARD_MINUTES = 30  # Sazito sends an event again for 5 minutes; an order it still did not name by then was not told
+BAD_SETTINGS = "BAD_SETTINGS"
 
 NOT_SET_UP, NO_START = "not_set_up", "no_start"
 
@@ -43,16 +51,34 @@ def _iso(moment: str) -> str:
     return moment.replace(" ", "T") + "Z"
 
 
+def _seconds(moment: str | None) -> float | None:
+    return None if moment is None else datetime.fromisoformat(moment).replace(tzinfo=UTC).timestamp()
+
+
+def _tell_watcher(**facts) -> None:
+    """In one move, and readable for everybody on the server: it holds times, codes and a count. Nowhere but on the server."""
+    folder = os.environ.get("RUNTIME_DIRECTORY")
+    if not folder:
+        return
+    try:
+        temp = Path(folder) / "sazito.json.new"
+        temp.write_text(json.dumps(facts), encoding="utf-8")
+        temp.chmod(0o644)
+        os.replace(temp, Path(folder) / "sazito.json")
+    except OSError as exc:  # the file grows old, and the watcher judges by the times in it
+        log.error("sazito: the watcher could not be told (%s)", type(exc).__name__)
+
+
 class SazitoPuller(threading.Thread):
     def __init__(self, db_path: str, conf: Conf, client: SazitoClient | None = None, clock=time.monotonic):
         super().__init__(name="sazito-pull", daemon=True)
         self._path = db_path
         self._token = conf.webhook_token
-        self._client = client or SazitoClient(conf)
         self._clock = clock
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._stop_event = threading.Event()
+        self._client = client or SazitoClient(conf, wait=self._stop_event.wait)
         self._announced: set[int] = set()
         self._webhook_came = self._asked = False
         self._asked_at: float | None = None
@@ -62,6 +88,8 @@ class SazitoPuller(threading.Thread):
         self._night_done: str | None = None
         self._unreadable: set[int] = set()
         self.running = False
+        self._alive_since = now_utc()
+        self._reading_since: str | None = None  # when this process first had a start moment that has come
 
     # ---------------------------------------------------------------- called by the API
 
@@ -102,6 +130,7 @@ class SazitoPuller(threading.Thread):
 
     def run(self) -> None:
         current_actor.set(AUTO_ACTOR_PREFIX + "sazito")
+        self._report()
         while not self._stop_event.is_set():
             self._wake.wait(max(0.0, self._next - self._clock()))
             self._wake.clear()
@@ -137,6 +166,27 @@ class SazitoPuller(threading.Thread):
         finally:
             with self._lock:
                 self.running = False
+        self._report()
+
+    def _report(self) -> None:
+        """For the watcher. `unheard`: paid orders the reads found and the webhook never named, placed since its last call (or since
+        this start); a webhook that works leaves none."""
+        if not os.environ.get("RUNTIME_DIRECTORY"):
+            return
+        try:
+            conn = get_connection(self._path)
+            try:
+                link = get_link(conn)
+                long_ago = (datetime.now(UTC) - timedelta(minutes=UNHEARD_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
+                unheard = count_unheard(conn, max(self._alive_since, link["last_webhook_at"] or ""), long_ago) if self._token else 0
+            finally:
+                conn.close()
+            _tell_watcher(
+                reading_since=_seconds(self._reading_since), last_read=_seconds(link["last_read_at"]), error=link["last_error"],
+                webhook_ready=self._token is not None, last_webhook=_seconds(link["last_webhook_at"]), unheard=unheard,
+            )
+        except Exception as exc:
+            log.error("sazito: the watcher could not be told (%s)", type(exc).__name__)
 
     def _read(self, conn, regular: bool) -> None:
         start = get_link(conn)["import_from"]
@@ -146,6 +196,7 @@ class SazitoPuller(threading.Thread):
                 self._announced.clear()
             self._next = self._clock() + EVERY_SECONDS
             return
+        self._reading_since = self._reading_since or now
         today, hour = local_minute(now, conn).split(" ")
         nightly = self._night_done != today and (hour >= NIGHT_HOUR or self._night_done is None)
         with self._lock:  # taken out first: one that is named again while it is read is read again
@@ -165,6 +216,8 @@ class SazitoPuller(threading.Thread):
                 since = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
                 since = _iso(max(since, start))
                 self._take(conn, "nightly" if nightly else "recent", {"start_date": since}, oldest=since)
+        except Stopped:
+            return
         except SazitoError as error:
             log.warning("sazito: read failed code=%s", error.code)
             self._wait_longer(error)  # first: what Sazito asks for holds even if the note cannot be written
@@ -216,6 +269,7 @@ def start_puller(db_path: str) -> None:
         conf = read_conf()
     except ConfError as error:
         log.error("sazito: the settings cannot be used: %s", error)
+        _tell_watcher(error=BAD_SETTINGS)
         return
     if conf is not None:
         _puller = SazitoPuller(db_path, conf)

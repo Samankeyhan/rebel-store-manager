@@ -1,5 +1,6 @@
 """api/sazito_pull.py: when Sazito is read, how it waits after a failure, and that nothing comes in before the start moment."""
 
+import json
 import logging
 import os
 import time
@@ -8,6 +9,7 @@ import pytest
 
 from api import sazito_pull
 from api.sazito_pull import SazitoPuller
+from api.sazito_client import SazitoClient
 from db.connection import get_connection, init_db
 from db.errors import ConflictError, ErrorCode
 from db.sazito_mapping import get_link, set_link_settings
@@ -153,7 +155,7 @@ def test_a_flood_of_events_is_bounded(puller, fake):
         puller.announce(number)
     fake.orders = [raw_order(n, created=days_ago(20)) for n in range(1, 1000)]
     _go(puller, 1)
-    assert len(fake.requests) == sazito_pull.MOST_ANNOUNCED / sazito_pull.IDS_AT_ONCE == 10
+    assert len(fake.requests) == sazito_pull.MOST_ANNOUNCED / sazito_pull.IDS_AT_ONCE == 4
 
 
 def test_an_order_named_while_sazito_fails_is_read_later(puller, fake, conn):
@@ -164,6 +166,38 @@ def test_an_order_named_while_sazito_fails_is_read_later(puller, fake, conn):
     assert _ids(conn) == [] and get_link(conn)["last_error"] == "HTTP_500"
     _go(puller, 600)
     assert _ids(conn) == [3] and get_link(conn)["last_error"] is None
+
+
+def test_all_reads_together_keep_to_the_share_of_a_minute(fake, path, conn, puller):
+    """The nightly read, webhook calls and «دریافت الآن», all at once: one client counts them all, and what must wait is still read."""
+    clock, sent, answer = puller._clock, [], fake._answer
+
+    def counted(handler):
+        sent.append(clock.now)
+        answer(handler)
+
+    fake._answer = counted
+    puller._client = SazitoClient(fake.conf, wait=lambda s: setattr(clock, "now", clock.now + s), clock=clock)
+    fake.orders = [raw_order(n, created=days_ago(1 + n / 1000)) for n in range(1, 1301)]
+    puller._night_done = None
+    for turn in range(12):
+        for number in range(1, 200):
+            puller.announce(number + turn)
+        puller._asked_at = None
+        puller.ask()
+        puller.turn()
+        clock.now += 1
+    assert len(sent) > 60 and len(_ids(conn)) == 1300
+    assert max(sum(1 for t in sent if start <= t < start + 60) for start in sent) <= 20
+
+
+def test_a_stop_while_a_read_waits_for_its_turn_is_no_failure(puller, fake, conn):
+    puller._client = SazitoClient(fake.conf, wait=lambda s: True, clock=puller._clock)
+    for _ in range(20):
+        puller._client.check_key()
+    puller.announce(3)
+    _go(puller, 30)
+    assert len(fake.requests) == 20 and get_link(conn)["last_error"] is None and get_link(conn)["last_read_at"] is None
 
 
 def test_an_id_filter_that_is_ignored_does_not_read_the_whole_shop(puller, fake):
@@ -248,11 +282,11 @@ def test_a_wrong_key_is_told_and_is_not_no_orders(path, fake, conn, puller):
 
 
 def test_what_was_read_before_a_failure_is_kept(puller, fake, conn):
-    fake.orders = [raw_order(n, created=days_ago(1 + n / 100)) for n in range(1, 31)]
+    fake.orders = [raw_order(n, created=days_ago(1 + n / 100)) for n in range(1, 61)]
     pages = fake._orders
     fake._orders = lambda path, query, ok: (500, {}) if query["page_number"] == "2" else pages(path, query, ok)
     _go(puller, 30)
-    assert len(_ids(conn)) == 20 and get_link(conn)["last_error"] == "HTTP_500"
+    assert len(_ids(conn)) == 50 and get_link(conn)["last_error"] == "HTTP_500"
 
 
 def test_an_unreadable_order_is_named_until_it_can_be_read(puller, fake, conn):
@@ -271,6 +305,66 @@ def test_a_database_that_cannot_be_written_never_stops_the_thread(puller, fake, 
         _go(puller, 30)
     assert puller.state()["running"] == 0 and puller.state()["next_read_in_seconds"] == 600
     assert "RuntimeError" in caplog.text and "Nobody" not in caplog.text
+
+
+# ---------------------------------------------------------------- what the server's watcher is told
+
+
+@pytest.fixture
+def told(tmp_path, monkeypatch):
+    monkeypatch.setenv("RUNTIME_DIRECTORY", str(tmp_path))
+    return lambda: json.loads((tmp_path / "sazito.json").read_text(encoding="utf-8"))
+
+
+def test_the_watcher_is_told_times_and_codes_only(puller, fake, conn, told, tmp_path):
+    fake.orders = [raw_order(1, created=days_ago(1))]
+    _go(puller, 30)
+    good = told()
+    assert set(good) == {"reading_since", "last_read", "error", "webhook_ready", "last_webhook", "unheard"}
+    assert abs(good["last_read"] - time.time()) < 5 and abs(good["reading_since"] - time.time()) < 5
+    assert (good["error"], good["webhook_ready"], good["last_webhook"], good["unheard"]) == (None, True, None, 0)
+    fake.failures = [(401, {}, b"")]
+    puller.announce(1)
+    _go(puller, 600)
+    assert told()["error"] == "KEY_REFUSED" and told()["last_read"] == good["last_read"] and told()["last_webhook"]
+    text = (tmp_path / "sazito.json").read_text(encoding="utf-8")
+    assert KEY not in text and TOKEN not in text and "127.0.0.1" not in text and not list(tmp_path.glob("*.new"))
+
+
+def test_before_the_start_moment_the_watcher_hears_that_nothing_is_read(puller, conn, told):
+    set_link_settings(conn, import_from=None)
+    _go(puller, 30)
+    assert told()["reading_since"] is None and told()["last_read"] is None
+
+
+def test_paid_orders_the_webhook_never_named_are_counted(puller, fake, conn, told):
+    puller._alive_since = "2026-01-01 00:00:00"
+    unpaid = raw_order(4, created=days_ago(0.1), payment_status="waiting_for_approval")
+    fake.orders = [raw_order(n, created=days_ago(0.1)) for n in (1, 2, 3)] + [unpaid]
+    _go(puller, 30)
+    assert told()["unheard"] == 0  # the webhook still has its half hour
+    conn.execute("UPDATE sazito_orders SET received_at = datetime('now', '-31 minutes')")
+    conn.commit()
+    _go(puller, 600)
+    assert told()["unheard"] == 3
+    puller.announce(None)  # it speaks again: what it missed before does not count any more
+    _go(puller, 1)
+    assert told()["unheard"] == 0
+
+
+def test_after_a_start_only_orders_placed_since_can_be_unheard(puller, fake, conn, told):
+    fake.orders = [raw_order(n, created=days_ago(1)) for n in (1, 2, 3)]
+    _go(puller, 30)
+    conn.execute("UPDATE sazito_orders SET received_at = datetime('now', '-31 minutes')")
+    conn.commit()
+    _go(puller, 600)
+    assert told()["unheard"] == 0
+
+
+def test_a_folder_that_cannot_be_written_stops_nothing(puller, fake, conn, tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("RUNTIME_DIRECTORY", str(tmp_path / "gone"))
+    _go(puller, 30)
+    assert get_link(conn)["last_read_at"] and "could not be told" in caplog.text
 
 
 # ---------------------------------------------------------------- asked for, logged, running

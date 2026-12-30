@@ -63,7 +63,7 @@ def test_only_the_two_addresses_of_orders_can_be_read(fake):
 
 
 def test_every_request_of_every_kind_of_read_is_a_get(fake):
-    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 46)]
+    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 121)]
     client = fake.client()
     _all(client), _all(client, {"ids": "3,4"}), _all(client, {"ids": "999"}), client.check_key()
     assert len(fake.requests) >= 6 and {method for method, _, _ in fake.requests} == {"GET"}
@@ -110,31 +110,61 @@ def test_the_key_header_is_sent_from_two_places_only():
 
 
 def test_the_pages_are_small_and_every_order_comes_once(fake):
-    fake.orders = [raw_order(n, created=days_ago(n / 100)) for n in range(1, 46)]
+    fake.orders = [raw_order(n, created=days_ago(n / 100)) for n in range(1, 106)]
     pauses = []
     pages = list(fake.client().order_pages({"start_date": "2026-01-01T00:00:00Z"}, lambda s: pauses.append(s)))
-    assert [len(p) for p in pages] == [20, 20, 5] and [o["id"] for p in pages for o in p] == list(range(1, 46))
-    assert pauses == [1.0, 1.0] and [q["page_size"] for _, _, q in fake.requests] == ["20"] * 3
+    assert [len(p) for p in pages] == [50, 50, 5] and [o["id"] for p in pages for o in p] == list(range(1, 106))
+    assert pauses == [1.0, 1.0] and [q["page_size"] for _, _, q in fake.requests] == ["50"] * 3
 
 
 def test_a_full_last_page_asks_for_nothing_more(fake):
-    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 21)]
-    assert len(_all(fake.client())) == 20 and len(fake.requests) == 1
+    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 51)]
+    assert len(_all(fake.client())) == 50 and len(fake.requests) == 1
 
 
 def test_it_stops_when_the_app_stops(fake):
-    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 46)]
-    assert [len(p) for p in fake.client().order_pages({}, lambda s: True)] == [20]
+    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 106)]
+    assert [len(p) for p in fake.client().order_pages({}, lambda s: True)] == [50]
+
+
+# ---------------------------------------------------------------- how many a minute
+
+
+def test_never_more_than_its_share_in_any_minute(fake):
+    """Sazito allows 60; the app keeps to a third, so that even two restarts within a minute stay below."""
+    now, sent, waited = [1000.0], [], []
+
+    def wait(seconds):
+        waited.append(seconds)
+        now[0] += seconds
+
+    client = SazitoClient(fake.conf, wait=wait, clock=lambda: now[0])
+    for number in range(90):
+        client.check_key()
+        sent.append(now[0])
+        now[0] += (0, 0.3, 7)[number % 3]
+    assert len(fake.requests) == 90 and waited
+    assert max(sum(1 for t in sent if start <= t < start + 60) for start in sent) == sazito_client.MOST_REQUESTS == 20
+    assert sazito_client.MOST_REQUESTS * 3 <= 60 and sazito_client.PAGE_SIZE <= 100
+
+
+def test_a_request_that_waits_is_not_sent_when_the_app_stops(fake):
+    client = SazitoClient(fake.conf, wait=lambda s: True, clock=lambda: 0.0)
+    for _ in range(20):
+        client.check_key()
+    with pytest.raises(sazito_client.Stopped):
+        client.check_key()
+    assert len(fake.requests) == 20
 
 
 def test_a_date_filter_that_is_ignored_does_not_read_the_whole_shop(fake):
     fake.orders, fake.ignores_dates = [raw_order(n, created=days_ago(n)) for n in range(1, 101)], True
-    assert len(_all(fake.client(), {"start_date": days_ago(3)}, oldest=days_ago(3))) == 20 and len(fake.requests) == 1
+    assert len(_all(fake.client(), {"start_date": days_ago(3)}, oldest=days_ago(3))) == 50 and len(fake.requests) == 1
 
 
 def test_a_list_that_never_ends_is_an_error(fake, monkeypatch):
     monkeypatch.setattr(sazito_client, "MAX_PAGES", 3)
-    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 101)]
+    fake.orders = [raw_order(n, created=days_ago(1)) for n in range(1, 202)]
     with pytest.raises(SazitoError, match="BAD_ANSWER"):
         _all(fake.client())
 
@@ -222,8 +252,16 @@ def test_a_good_file_is_https_and_its_secrets_are_not_printed(tmp_path, monkeypa
     assert read_conf().webhook_token is None
 
 
+def test_a_server_that_is_not_connected_hands_over_a_file_of_a_comment(tmp_path, monkeypatch):
+    unit = (ROOT / "server" / "files" / "rebel.service").read_text(encoding="utf-8")
+    _conf_file(tmp_path, monkeypatch, re.search(r"^SetCredential=sazito\.conf:(.*)$", unit, re.M).group(1))
+    assert read_conf() is None
+    _conf_file(tmp_path, monkeypatch, "")
+    assert read_conf() is None
+
+
 @pytest.mark.parametrize("text, named", [
-    ("", "DOMAIN"), (f"DOMAIN=http://shop.example\nAPI_KEY={KEY}", "DOMAIN"), ("DOMAIN=shop.example", "API_KEY"),
+    ("DOMAIN=", "DOMAIN"), (f"DOMAIN=http://shop.example\nAPI_KEY={KEY}", "DOMAIN"), ("DOMAIN=shop.example", "API_KEY"),
     ("DOMAIN=shop.example\nAPI_KEY=has space inside", "API_KEY"), (f"DOMAIN=shop.example\nAPI_KEY={KEY}\nWEBHOOK_TOKEN=short", "WEBHOOK_TOKEN"),
 ])
 def test_a_bad_file_is_told_by_the_name_of_the_line(tmp_path, monkeypatch, text, named):

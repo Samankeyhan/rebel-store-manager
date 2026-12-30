@@ -229,7 +229,7 @@ END
 if put_file /etc/systemd/system/rebel.service 644 root:root < "$HERE/files/rebel.service"; then
     systemctl daemon-reload; restart_app=yes
 fi
-for f in rebel-users rebel-update rebel-backup rebel-restore rebel-close rebel-certificate rebel-watch rebel-status; do
+for f in rebel-users rebel-update rebel-backup rebel-restore rebel-close rebel-certificate rebel-watch rebel-status rebel-sazito; do
     put_file /usr/local/sbin/$f 755 root:root < "$HERE/files/$f" || true
 done
 put_file /usr/local/sbin/rebel-ssh 755 root:root < "$HERE/harden-ssh.sh" || true
@@ -403,4 +403,5 @@ if sshd -T -C user=root,host=x,addr=203.0.113.1 2>/dev/null | grep -x 'passworda
 fi
 [ -f $CONF/alerts.conf ] || say " - Nobody gets alerts yet: sudo rebel-watch --setup"
 [ -s $CONF/pull_keys ] || say " - No PC fetches the backups yet: pull-backups.cmd (docs/RUNNING-server.md)"
+[ -f $CONF/sazito.conf ] || say " - The web shop is not connected: sudo rebel-sazito --setup"
 say "The first user: sudo rebel-users create      How it all is: sudo rebel-status"
