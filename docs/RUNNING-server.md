@@ -858,28 +858,30 @@ You need three things. Keep the last two in your password manager: they are pass
 |---|---|---|
 | 1 | The shop's address, without `www` | You know it |
 | 2 | The **API key** | Sazito's panel: «تنظیمات» → «توسعه‌دهندگان» → «کلید Admin API». Only the main manager sees it |
-| 3 | The **webhook's token** (usually begins with `szt_wbh_`) | You get it when you make the webhook, below |
+| 3 | The **webhook's token** (usually begins with `szt_wbh_`) | Sazito makes it and shows it when you save the webhook, below |
 
 The API key can do **everything** in the shop: change prices, stock and orders. Sazito has no smaller one. So: never in a chat, an email, a screenshot or a file on a PC;
 only in the password manager and, by the command below, in one file on the server that only `root` can read.
 
 ### 1. Make the webhook in Sazito's panel
 
-In «تنظیمات» → «توسعه‌دهندگان», the part for webhooks:
+In «تنظیمات» → «توسعه‌دهندگان», the part for webhooks. The form has three things (seen on 2026-12-30):
 
 | Field | What to enter |
 |---|---|
-| Address (endpoint URL) | `https://rebelify.ir/api/hooks/sazito` |
 | Name | `panel`, or whatever tells you later what it is |
-| Events | `order_create` and `order_update`, nothing else |
-| Permissions | Only what is about **orders**, and only **reading** or **seeing** them. Nothing about products, customers, accounting or settings, and nothing that writes |
-| Token or secret | If Sazito makes it: copy it now, it may be shown only once. If you must invent it: 40 random letters and digits from the password manager |
+| Address | `https://rebelify.ir/api/hooks/sazito` (it must begin with `https`) |
+| Events | «ایجاد سفارش» (`order_create`) and «به‌روزرسانی سفارش» (`order_update`), nothing else |
+
+There is no field for a token and there are no permissions to choose. When you save, **Sazito makes the token and shows it**: copy it into the password manager at once,
+it may be shown only once.
 
 - **A webhook is already there?** A shop has only one. If it belongs to another service (accounting, SMS), do not change it: ask in the planning chat first. The panel also works without
   the webhook, up to 10 minutes later.
-- Sazito's documents do not describe this page, so its words may differ. If a permission is unclear, choose the smaller one: the test in step 3 shows whether it is enough. The panel uses only
-  the **number** of the order from the call and reads the order itself with the key.
-- The token must arrive in the header `Webhook-Token`. That is what Sazito's documents say it does; if the page lets you choose a header, enter that name.
+- Sazito calls from the moment you save. Until the server knows the token (step 2) it refuses these calls. That harms nothing: the regular reads find the orders. Afterwards look in Sazito's
+  panel that the webhook is still active, and do the test of step 3.
+- The panel uses only the **number** of the order from the call and reads the order itself with the key. The token arrives in the header `Webhook-Token`.
+- **A new token** (the webhook was made again): `--setup` again, Enter at the address and the key, and the new token.
 
 ### 2. Enter the three on the server
 
@@ -888,11 +890,13 @@ In «تنظیمات» → «توسعه‌دهندگان», the part for webhooks
 ssh -t rebel sudo rebel-sazito --setup
 ```
 
-It asks for the address, the key and the token. **Nothing shows while you paste** (right click pastes). It tries the key, saves all three, and restarts the app (some seconds).
+It asks for the address, the key and the token. **Nothing shows while you type or paste, not even the address**; that is normal (right click pastes). It tries the key, saves all three, and
+restarts the app (some seconds). Use a PowerShell window from the Start menu, and switch the keyboard to **English**.
 
 | Message | Meaning |
 |---|---|
 | `The key works. Saved.` | Done |
+| `That is not an address like example.com` | What arrived was empty or not an address, often because the keyboard was Persian. Write the address in Notepad, copy it, and paste it with a right click |
 | `Sazito does not accept this key for this address` | Nothing was saved. A wrong key, or the address of another shop. Again |
 | `Sazito does not answer at this address` | A typing mistake in the address, or Sazito is away. Type `yes` only if you are sure of the address |
 
@@ -914,11 +918,11 @@ sudo grep hooks/sazito /var/log/nginx/rebel-access.log | tail
 
 | At the end of the lines | Meaning |
 |---|---|
-| No line at all | Sazito sends nothing here: look at the address, the events and the permissions in its panel |
+| No line at all | Sazito sends nothing here: look in its panel whether the webhook is active, and at the address and the events |
 | `401` | It came, but with another token: `--setup` again and paste the token. Still `401`: the token comes in another header; send the text of Sazito's webhook page (**without** the token) to the planning chat |
 | `301` | The address in Sazito's panel begins with `http://` or with `www`. It must be exactly the one of step 1 |
-| `403` | It was not a `POST`. A visit with the browser shows this too |
-| `200` | It arrived and was accepted |
+| `403` | It was not a `POST` (a visit with the browser shows this too), or the app is a version from before the web shop was connected |
+| `200` | It arrived and was accepted. One change often sends two calls |
 | `502` or `503` | The app was away, or too many came at once. Sazito tries again up to 5 times |
 
 ### 4. Choose the start moment
@@ -927,7 +931,8 @@ The start moment is the border: orders placed **before** it are never taken (you
 
 1. Choose a quiet hour. Type every order that is in Sazito up to now by hand, as always.
 2. Look up in Sazito **when the last one you typed was placed**, and take a time just after it. Example: the last typed order is from 14:20, the next one does not exist yet or is from
-   15:05: choose 14:30.
+   15:05: choose 14:30. The panel shows when an order was typed, not when it was placed. The moment after the last one was *typed* is safe too, when Sazito shows no order before it that
+   nobody typed.
 3. «تنظیمات» → «سازیتو» → «شروع دریافت»: day and time, «ذخیرهٔ زمان شروع».
 4. From then on nobody types web shop orders by hand any more. Tell everybody.
 
@@ -947,12 +952,15 @@ The start moment is the border: orders placed **before** it are never taken (you
 
 ### Release day, in one line each
 
-1. The day before: put the API key in the password manager, and look at the webhook page in Sazito's panel without saving anything (is one there already? which permissions?).
-2. Update the server (section 8).
-3. Make the webhook (step 1), and right after it `sudo rebel-sazito --setup` (step 2).
-4. Test the webhook with a note (step 3).
-5. Type the open orders by hand, then set the start moment (step 4).
-6. Test with an order (step 5). `rebel-status`.
+Done on 2026-12-30, with version `88146ba5`; the last line is still open.
+
+- [x] The day before: put the API key in the password manager, and look in Sazito's panel whether a webhook is there already.
+- [x] Update the server (section 8).
+- [x] Make the webhook (step 1), and `sudo rebel-sazito --setup` (step 2).
+- [x] Type the open orders by hand, then set the start moment (step 4): 2026-12-30, 18:00.
+- [x] Test the webhook with a note (step 3): it arrived at 18:40.
+- [x] `rebel-status`: every line `ok`. A backup is on the owner's PC.
+- [ ] The first real order (step 5): it comes in, its products are chosen, the amounts are right, and it is confirmed.
 
 **Going back:** `sudo rebel-sazito --remove` stops the reading at once, and orders are typed by hand again. What was confirmed stays.
 On the laptop (section 16) there is no key, so nothing comes in there.

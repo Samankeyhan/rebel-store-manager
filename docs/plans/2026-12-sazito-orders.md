@@ -1,7 +1,7 @@
 # Sazito order import: plan and status
 
 Branch `feature/sazito-import`, from `main` at 49136fe. Migration 024. The rules are in `docs/accounting-rules.md` section 29, the server side in
-`docs/RUNNING-server.md` section 20. Not merged; the owner decides.
+`docs/RUNNING-server.md` section 20. Merged and released on 2026-12-30 (88146ba).
 
 | Part | What | State |
 |---|---|---|
@@ -9,8 +9,8 @@ Branch `feature/sazito-import`, from `main` at 49136fe. Migration 024. The rules
 | 1 | `db/`: the inbox, the mappings, confirming through `record_order` | done, accepted |
 | 2 | `api/`: the GET-only client, the reader, the webhook, the routes | done, accepted |
 | 3 | Screens: the queue on the orders page, the settings card | done, accepted; bug hunt accepted (2b74210) |
-| 4 | Server: `rebel-sazito`, nginx, `rebel-status`, Bale alerts, the guide | built, waits for the owner |
-| 5 | Rehearsal of the update on the newest backup, then the release | not started |
+| 4 | Server: `rebel-sazito`, nginx, `rebel-status`, Bale alerts, the guide | done, accepted |
+| 5 | Rehearsal of the update on the newest backup, then the release | released 2026-12-30, start moment 18:00; the first real order is still to come |
 
 ## What Sazito's support answered (2026-12-30)
 
@@ -19,7 +19,7 @@ Branch `feature/sazito-import`, from `main` at 49136fe. Migration 024. The rules
 - There is no read-only or limited API key. The client can send only GET, and a test holds that.
 - At most 100 orders a page (20 when not said), 60 requests a minute. The app reads 50 a page and sends at most 20 a minute, all reads together.
 - Reading an order does not change its "seen" status on Sazito. The doubt about this from part 0 is over.
-- The webhook is made by the shop in Sazito's panel (address, name, permissions, events), without a ticket.
+- The webhook is made by the shop in Sazito's panel, without a ticket.
 
 ## Decided
 
@@ -32,8 +32,10 @@ Branch `feature/sazito-import`, from `main` at 49136fe. Migration 024. The rules
 
 ## Open
 
-- The page of the webhook in Sazito's panel is not described in its documents, public wiki included: which permissions it offers is seen on release day (guide, section 20, step 1).
-- That the token arrives in `Webhook-Token` is what the documents say; the test with a note (step 3) proves it.
+- The first real order: the products are chosen then (the settings list only products that came in an order).
+
+Settled on release day: the webhook's form has a name, an https address and the two events, no permissions and no token field; Sazito makes the token and shows it. The token arrives in
+`Webhook-Token`, as the documents say: a changed note reached the app and was accepted.
 
 ## Later, each a slice of its own
 
